@@ -1,4 +1,4 @@
-name: PR Title Lint
+name: PR Verification
 
 on:
   pull_request:
@@ -8,7 +8,7 @@ permissions:
   pull-requests: read
 
 jobs:
-  validate:
+  validate-title:
     runs-on: ubuntu-latest
     steps:
       - uses: amannn/action-semantic-pull-request@v5
@@ -28,3 +28,17 @@ jobs:
             chore
             revert
           requireScope: false
+
+  validate-issue-link:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const body = context.payload.pull_request.body || '';
+            const issuePattern = /(fixes|closes|resolves)\s+(#\d+|https:\/\/github\.com\/[^\/]+\/[^\/]+\/issues\/\d+)/i;
+            if (!issuePattern.test(body)) {
+              core.setFailed(
+                'Missing linked issue. Please include a reference such as "Fixes #<number>" or "Closes #<number>" in the PR description.'
+              );
+            }
