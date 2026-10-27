@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Architecture Decision Records (ADRs)
+    url: https://github.com/yassine20011/skillgap/tree/main/docs/decisions
+    about: Review established architectural decisions before proposing major changes.
+  - name: API Contracts
+    url: https://github.com/yassine20011/skillgap/tree/main/docs/api-contracts
+    about: Check existing service API contracts.

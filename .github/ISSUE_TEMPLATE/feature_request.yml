@@ -1,0 +1,43 @@
+name: Feature Request
+description: Propose a new feature, user story, or enhancement
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: service
+    attributes:
+      label: Target Component
+      description: Where will this feature live?
+      options:
+        - frontend (Angular)
+        - backend (Spring Boot)
+        - ml-service (FastAPI)
+        - mlops / datasets
+        - infrastructure (Docker / K8s / Compose)
+        - cross-cutting (multiple services)
+    validations:
+      required: true
+  - type: textarea
+    id: user-story
+    attributes:
+      label: User Story
+      description: Formulate as "As a [role], I want [goal], so that [benefit]".
+      placeholder: "As a student, I want to view skill gap recommendations so that I can prioritize my learning."
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance-criteria
+    attributes:
+      label: Acceptance Criteria
+      description: What specific conditions must be met for this feature to be considered complete?
+      placeholder: |
+        - [ ] API endpoint POST /api/v1/... responds with 200 and schema
+        - [ ] UI displays recommendations list with pagination
+        - [ ] Unit and integration tests pass
+    validations:
+      required: true
+  - type: textarea
+    id: additional-context
+    attributes:
+      label: Additional Context / Mockups
+      description: Any wireframes, API mockups, or architectural notes.
