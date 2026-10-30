@@ -1,1 +1,66 @@
-services: {}
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: skillgap-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: skillgap
+      POSTGRES_USER: skillgap
+      POSTGRES_PASSWORD: skillgap
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U skillgap -d skillgap"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - skillgap-net
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: skillgap-backend
+    restart: unless-stopped
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/skillgap
+      SPRING_DATASOURCE_USERNAME: skillgap
+      SPRING_DATASOURCE_PASSWORD: skillgap
+      SERVER_PORT: 8080
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://localhost:8080/api/v1/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - skillgap-net
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: skillgap-frontend
+    restart: unless-stopped
+    ports:
+      - "4200:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - skillgap-net
+
+volumes:
+  postgres_data:
+
+networks:
+  skillgap-net:
+    driver: bridge

@@ -36,9 +36,9 @@ jobs:
         with:
           script: |
             const body = context.payload.pull_request.body || '';
-            const issuePattern = /(fixes|closes|resolves)\s+(#\d+|https:\/\/github\.com\/[^\/]+\/[^\/]+\/issues\/\d+)/i;
+            const issuePattern = /(fixes|closes|resolves|refs|addresses|part\s+of)\s+(#\d+|https:\/\/github\.com\/[^\/]+\/[^\/]+\/issues\/\d+)/i;
             if (!issuePattern.test(body)) {
               core.setFailed(
-                'Missing linked issue. Please include a reference such as "Fixes #<number>" or "Closes #<number>" in the PR description.'
+                'Missing linked issue. Please include a reference such as "Fixes #<number>", "Closes #<number>", or "Refs #<number>" in the PR description.'
               );
             }
