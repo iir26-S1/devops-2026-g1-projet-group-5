@@ -1,0 +1,365 @@
+openapi: 3.0.3
+info:
+  title: SkillGap Backend API
+  description: Core REST API for authentication, user profiles, skill taxonomies, and assessments.
+  version: 1.0.0
+servers:
+  - url: http://localhost:8080/api/v1
+    description: Local development server
+
+paths:
+  /auth/register:
+    post:
+      summary: Register a new user account
+      operationId: registerUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: User created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '400':
+          $ref: '#/components/responses/ErrorResponse'
+        '409':
+          $ref: '#/components/responses/ErrorResponse'
+
+  /auth/login:
+    post:
+      summary: Authenticate user and obtain JWT token
+      operationId: loginUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '401':
+          $ref: '#/components/responses/ErrorResponse'
+
+  /users/me:
+    get:
+      summary: Get authenticated user profile
+      operationId: getCurrentUser
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: User profile details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '401':
+          $ref: '#/components/responses/ErrorResponse'
+
+  /jobs:
+    get:
+      summary: List all target professions
+      operationId: listJobs
+      responses:
+        '200':
+          description: List of jobs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/JobResponse'
+
+  /jobs/{id}:
+    get:
+      summary: Get details and required skills for a target profession
+      operationId: getJobById
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Job details with expected skill levels
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobDetailResponse'
+        '404':
+          $ref: '#/components/responses/ErrorResponse'
+
+  /assessments/start:
+    post:
+      summary: Start a new skill assessment for a target job
+      operationId: startAssessment
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartAssessmentRequest'
+      responses:
+        '201':
+          description: Assessment session initialized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssessmentSessionResponse'
+        '400':
+          $ref: '#/components/responses/ErrorResponse'
+
+  /assessments/{id}/submit:
+    post:
+      summary: Submit answers for an assessment session
+      operationId: submitAssessment
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmitAssessmentRequest'
+      responses:
+        '200':
+          description: Assessment evaluated and results computed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssessmentResultResponse'
+        '400':
+          $ref: '#/components/responses/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/ErrorResponse'
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  responses:
+    ErrorResponse:
+      description: Standard problem detail response
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+
+  schemas:
+    RegisterRequest:
+      type: object
+      required:
+        - email
+        - password
+        - fullName
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 8
+        fullName:
+          type: string
+
+    LoginRequest:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+
+    AuthResponse:
+      type: object
+      properties:
+        token:
+          type: string
+        tokenType:
+          type: string
+          example: Bearer
+        expiresInSeconds:
+          type: integer
+        user:
+          $ref: '#/components/schemas/UserResponse'
+
+    UserResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+        email:
+          type: string
+          format: email
+        fullName:
+          type: string
+        role:
+          type: string
+          enum: [LEARNER, ADMIN]
+        targetJobId:
+          type: integer
+          nullable: true
+
+    JobResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        description:
+          type: string
+        category:
+          type: string
+
+    JobDetailResponse:
+      allOf:
+        - $ref: '#/components/schemas/JobResponse'
+        - type: object
+          properties:
+            skills:
+              type: array
+              items:
+                $ref: '#/components/schemas/SkillExpectation'
+
+    SkillExpectation:
+      type: object
+      properties:
+        skillId:
+          type: integer
+        name:
+          type: string
+        targetLevel:
+          type: integer
+          minimum: 1
+          maximum: 5
+
+    StartAssessmentRequest:
+      type: object
+      required:
+        - jobId
+      properties:
+        jobId:
+          type: integer
+
+    AssessmentSessionResponse:
+      type: object
+      properties:
+        assessmentId:
+          type: integer
+        jobId:
+          type: integer
+        questions:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuestionItem'
+
+    QuestionItem:
+      type: object
+      properties:
+        id:
+          type: integer
+        skillId:
+          type: integer
+        prompt:
+          type: string
+        options:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuestionOption'
+
+    QuestionOption:
+      type: object
+      properties:
+        id:
+          type: integer
+        text:
+          type: string
+
+    SubmitAssessmentRequest:
+      type: object
+      required:
+        - answers
+      properties:
+        answers:
+          type: array
+          items:
+            $ref: '#/components/schemas/AnswerSubmission'
+
+    AnswerSubmission:
+      type: object
+      required:
+        - questionId
+        - selectedOptionId
+      properties:
+        questionId:
+          type: integer
+        selectedOptionId:
+          type: integer
+
+    AssessmentResultResponse:
+      type: object
+      properties:
+        assessmentId:
+          type: integer
+        overallScorePercent:
+          type: number
+        skillScores:
+          type: array
+          items:
+            $ref: '#/components/schemas/SkillScore'
+
+    SkillScore:
+      type: object
+      properties:
+        skillId:
+          type: integer
+        skillName:
+          type: string
+        currentLevel:
+          type: integer
+        targetLevel:
+          type: integer
+        gap:
+          type: integer
+
+    ProblemDetail:
+      type: object
+      properties:
+        type:
+          type: string
+          example: about:blank
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string

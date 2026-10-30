@@ -1,0 +1,181 @@
+openapi: 3.0.3
+info:
+  title: SkillGap ML Service API
+  description: Machine learning service for skill gap prediction and personalized learning path recommendations.
+  version: 1.0.0
+servers:
+  - url: http://localhost:8000/api/v1
+    description: Local ML service server
+
+paths:
+  /health:
+    get:
+      summary: Service health check
+      operationId: checkHealth
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthStatus'
+
+  /predict-gaps:
+    post:
+      summary: Predict skill gaps and identify high-priority deficiency areas
+      operationId: predictSkillGaps
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GapPredictionRequest'
+      responses:
+        '200':
+          description: Skill gap analysis results
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GapPredictionResponse'
+        '422':
+          description: Validation error
+
+  /recommend-learning-path:
+    post:
+      summary: Generate personalized learning module recommendations
+      operationId: recommendLearningPath
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LearningPathRequest'
+      responses:
+        '200':
+          description: Recommended learning curriculum
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LearningPathResponse'
+        '422':
+          description: Validation error
+
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+          example: healthy
+        modelVersion:
+          type: string
+          example: v1.0.0
+
+    GapPredictionRequest:
+      type: object
+      required:
+        - learnerId
+        - targetJobId
+        - skillAssessments
+      properties:
+        learnerId:
+          type: integer
+        targetJobId:
+          type: integer
+        skillAssessments:
+          type: array
+          items:
+            $ref: '#/components/schemas/SkillInput'
+
+    SkillInput:
+      type: object
+      required:
+        - skillId
+        - currentScore
+        - requiredScore
+      properties:
+        skillId:
+          type: integer
+        skillName:
+          type: string
+        currentScore:
+          type: number
+          minimum: 0
+          maximum: 100
+        requiredScore:
+          type: number
+          minimum: 0
+          maximum: 100
+
+    GapPredictionResponse:
+      type: object
+      properties:
+        learnerId:
+          type: integer
+        targetJobId:
+          type: integer
+        overallReadinessIndex:
+          type: number
+          minimum: 0
+          maximum: 1
+        priorityGaps:
+          type: array
+          items:
+            $ref: '#/components/schemas/PriorityGapItem'
+
+    PriorityGapItem:
+      type: object
+      properties:
+        skillId:
+          type: integer
+        skillName:
+          type: string
+        severity:
+          type: string
+          enum: [CRITICAL, MODERATE, LOW]
+        gapScore:
+          type: number
+
+    LearningPathRequest:
+      type: object
+      required:
+        - learnerId
+        - prioritySkillIds
+      properties:
+        learnerId:
+          type: integer
+        prioritySkillIds:
+          type: array
+          items:
+            type: integer
+        maxRecommendations:
+          type: integer
+          default: 5
+
+    LearningPathResponse:
+      type: object
+      properties:
+        learnerId:
+          type: integer
+        recommendations:
+          type: array
+          items:
+            $ref: '#/components/schemas/CourseRecommendation'
+
+    CourseRecommendation:
+      type: object
+      properties:
+        courseId:
+          type: string
+        title:
+          type: string
+        targetSkillId:
+          type: integer
+        estimatedHours:
+          type: integer
+        difficulty:
+          type: string
+          enum: [BEGINNER, INTERMEDIATE, ADVANCED]
+        confidenceScore:
+          type: number
