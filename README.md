@@ -21,9 +21,11 @@ infrastructure/
 ├── kubernetes/           Kubernetes manifests
 └── monitoring/           Monitoring configuration
 docs/
+├── specifications/      Functional and technical specifications (Cahier des charges)
+├── backlog/             Product backlog and user stories
 ├── architecture/        Architecture documentation
-├── api-contracts/       API contracts
-└── decisions/           Architecture decision records
+├── api-contracts/       OpenAPI 3.0 service contracts
+└── decisions/           Architecture decision records (ADRs)
 compose.yaml              Local service orchestration
 ```
 
