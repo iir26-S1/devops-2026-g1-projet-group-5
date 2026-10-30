@@ -55,8 +55,10 @@ jobs:
         run: |
           if [ -f package.json ]; then
             pnpm install
-            pnpm run lint --if-present
-            pnpm test --if-present -- --watch=false --browsers=ChromeHeadlessCI
+            if grep -q '"lint":' package.json; then
+              pnpm run lint
+            fi
+            pnpm test --watch=false --browsers=ChromeHeadlessCI
             pnpm run build
           else
             echo "Frontend not yet initialized. Skipping checks."
