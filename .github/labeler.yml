@@ -1,0 +1,36 @@
+frontend:
+  - changed-files:
+      - any-glob-to-any-file: 'frontend/**'
+
+backend:
+  - changed-files:
+      - any-glob-to-any-file: 'backend/**'
+
+ml-service:
+  - changed-files:
+      - any-glob-to-any-file: 'ml-service/**'
+
+mlops:
+  - changed-files:
+      - any-glob-to-any-file: 'mlops/**'
+
+datasets:
+  - changed-files:
+      - any-glob-to-any-file: 'datasets/**'
+
+infrastructure:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'infrastructure/**'
+          - 'compose.yaml'
+          - '**/Dockerfile*'
+
+docs:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'docs/**'
+          - '*.md'
+
+ci:
+  - changed-files:
+      - any-glob-to-any-file: '.github/**'

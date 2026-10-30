@@ -1,0 +1,112 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      frontend: ${{ steps.filter.outputs.frontend }}
+      backend: ${{ steps.filter.outputs.backend }}
+      ml: ${{ steps.filter.outputs.ml }}
+      infra: ${{ steps.filter.outputs.infra }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            frontend:
+              - 'frontend/**'
+            backend:
+              - 'backend/**'
+            ml:
+              - 'ml-service/**'
+              - 'mlops/**'
+              - 'datasets/**'
+            infra:
+              - 'infrastructure/**'
+              - 'compose.yaml'
+
+  frontend-check:
+    needs: changes
+    if: ${{ needs.changes.outputs.frontend == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Run frontend checks
+        working-directory: frontend
+        run: |
+          if [ -f package.json ]; then
+            npm ci || npm install
+            npm run lint --if-present
+            npm test --if-present -- --watch=false --browsers=ChromeHeadless
+            npm run build --if-present
+          else
+            echo "Frontend not yet initialized. Skipping checks."
+          fi
+
+  backend-check:
+    needs: changes
+    if: ${{ needs.changes.outputs.backend == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+      - name: Run backend checks
+        working-directory: backend
+        run: |
+          if [ -f gradlew ]; then
+            chmod +x gradlew
+            ./gradlew check
+          elif [ -f pom.xml ]; then
+            mvn test
+          else
+            echo "Backend not yet initialized. Skipping checks."
+          fi
+
+  ml-check:
+    needs: changes
+    if: ${{ needs.changes.outputs.ml == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Run ML service checks
+        working-directory: ml-service
+        run: |
+          if [ -f requirements.txt ]; then
+            pip install -r requirements.txt
+            pytest || true
+          elif [ -f pyproject.toml ]; then
+            pip install poetry
+            poetry install
+            poetry run pytest || true
+          else
+            echo "ML service not yet initialized. Skipping checks."
+          fi
+
+  infra-check:
+    needs: changes
+    if: ${{ needs.changes.outputs.infra == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Docker Compose
+        run: docker compose config

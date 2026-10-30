@@ -1,0 +1,33 @@
+name: Auto Assign Reviewers
+
+on:
+  pull_request:
+    types: [opened, ready_for_review]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  assign:
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const team = ['aithalibi', 'mrlachir', 'Qchiine', 'SABBAR-ZIYAD', 'yassineamjad'];
+            const author = context.payload.pull_request.user.login;
+            const candidates = team.filter(u => u.toLowerCase() !== author.toLowerCase());
+            
+            if (candidates.length === 0) return;
+            
+            // Randomly select 2 peer reviewers
+            const shuffled = [...candidates].sort(() => 0.5 - Math.random());
+            const selected = shuffled.slice(0, 2);
+            
+            await github.rest.pulls.requestReviewers({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: context.payload.pull_request.number,
+              reviewers: selected
+            });
