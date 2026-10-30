@@ -1,0 +1,9 @@
+# Cursor Rules - SkillGap Project
+
+- Never commit directly to main; work on dedicated branches off main.
+- Use Conventional Commits (<type>(<scope>): <description>).
+- Do not write trivial or obvious comments. Only use brief single-line comments for non-obvious logic (e.g., `// Disk discovery`). Avoid em dashes and decorative separators.
+- Respect API contracts defined in docs/api-contracts/ (backend-api.yaml and ml-service-api.yaml).
+- No `any` type in TypeScript/Angular.
+- No empty catch blocks or stubbed TODO code.
+- Write unit tests for new business logic.
