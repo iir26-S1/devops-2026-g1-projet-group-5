@@ -30,6 +30,10 @@ Critères d'acceptation :
 
 Coordination : Backend et Frontend.
 
+Dépendances :
+- Prérequis : Aucun (Point d'entrée utilisateur).
+- Bloque : US-02 (Se connecter et gérer son profil).
+
 ## US-02. Se connecter et gérer son profil
 
 En tant qu'utilisateur, je veux me connecter et consulter mon profil afin d'accéder à mes informations et à mes fonctionnalités autorisées.
@@ -45,6 +49,10 @@ Critères d'acceptation :
 - Un utilisateur ne consulte ni ne modifie les informations privées d'un autre utilisateur.
 
 Coordination : Backend, avec contribution du Frontend et du responsable QA.
+
+Dépendances :
+- Prérequis : US-01 (Créer un compte).
+- Bloque : US-03 (Choisir un métier cible), US-15 (Administrer les utilisateurs et les accès).
 
 # EPIC 2. Métiers et référentiel de compétences
 
@@ -64,6 +72,10 @@ Critères d'acceptation :
 
 Coordination : Backend et Frontend.
 
+Dépendances :
+- Prérequis : US-02 (Se connecter), US-04 (Gérer les métiers et les compétences).
+- Bloque : US-06 (Passer un QCM).
+
 ## US-04. Gérer les métiers et les compétences
 
 En tant qu'administrateur, je veux gérer le référentiel des métiers et des compétences afin de maintenir les exigences professionnelles à jour.
@@ -79,6 +91,10 @@ Critères d'acceptation :
 - Un utilisateur non autorisé ne modifie pas le référentiel.
 
 Coordination : Backend et Base de données.
+
+Dépendances :
+- Prérequis : Aucun (Peut être amorcé via migration/seeding initial).
+- Bloque : US-03 (Choisir un métier cible), US-05 (Gérer la banque de questions), US-14 (Gérer les ressources d'apprentissage).
 
 # EPIC 3. Évaluations par QCM
 
@@ -98,6 +114,10 @@ Critères d'acceptation :
 
 Coordination : Backend et Base de données.
 
+Dépendances :
+- Prérequis : US-04 (Gérer les métiers et les compétences).
+- Bloque : US-06 (Passer un QCM).
+
 ## US-06. Passer un QCM
 
 En tant qu'apprenant, je veux répondre aux questions d'une évaluation afin de mesurer mes connaissances.
@@ -115,6 +135,10 @@ Critères d'acceptation :
 
 Coordination : Backend et Frontend.
 
+Dépendances :
+- Prérequis : US-03 (Choisir un métier cible), US-05 (Gérer la banque de questions).
+- Bloque : US-07 (Consulter les résultats et les lacunes).
+
 ## US-07. Consulter les résultats et les lacunes
 
 En tant qu'apprenant, je veux consulter mes résultats par compétence afin d'identifier les compétences à améliorer.
@@ -130,6 +154,10 @@ Critères d'acceptation :
 - Les résultats sont enregistrés et restent consultables par l'apprenant concerné.
 
 Coordination : Backend, Frontend et QA.
+
+Dépendances :
+- Prérequis : US-06 (Passer un QCM).
+- Bloque : US-08 (Recevoir des recommandations personnalisées), US-12 (Consulter l'historique et réévaluer ses compétences).
 
 # EPIC 4. Recommandations et parcours d'apprentissage
 
@@ -150,6 +178,10 @@ Critères d'acceptation :
 
 Coordination : ML/MLOps et Backend.
 
+Dépendances :
+- Prérequis : US-07 (Consulter les résultats et les lacunes), US-17 (Valider un nouveau modèle avant sa mise en service).
+- Bloque : US-09 (Maintenir les recommandations en cas d'échec ML), US-10 (Consulter un parcours d'apprentissage).
+
 ## US-09. Maintenir les recommandations lorsque le service ML échoue
 
 En tant qu'apprenant, je veux recevoir des recommandations alternatives lorsque le service ML est indisponible afin de poursuivre mon parcours.
@@ -166,6 +198,10 @@ Critères d'acceptation :
 
 Coordination : Backend, ML/MLOps et DevOps.
 
+Dépendances :
+- Prérequis : US-08 (Recevoir des recommandations personnalisées).
+- Bloque : Aucun (Mécanisme de résilience/sécurité opérationnelle).
+
 ## US-10. Consulter un parcours d'apprentissage
 
 En tant qu'apprenant, je veux obtenir un parcours d'apprentissage ordonné afin de progresser étape par étape vers mon objectif professionnel.
@@ -181,6 +217,10 @@ Critères d'acceptation :
 - Le parcours est enregistré et consultable ultérieurement.
 
 Coordination : Backend, Frontend et ML/MLOps.
+
+Dépendances :
+- Prérequis : US-08 (Recevoir des recommandations personnalisées), US-14 (Gérer les ressources d'apprentissage).
+- Bloque : US-11 (Suivre la progression).
 
 # EPIC 5. Suivi et tableaux de bord
 
@@ -200,6 +240,10 @@ Critères d'acceptation :
 
 Coordination : Backend et Frontend.
 
+Dépendances :
+- Prérequis : US-10 (Consulter un parcours d'apprentissage).
+- Bloque : US-13 (Consulter le tableau de bord).
+
 ## US-12. Consulter l'historique et réévaluer ses compétences
 
 En tant qu'apprenant, je veux conserver l'historique de mes évaluations afin de comparer mes résultats dans le temps.
@@ -216,6 +260,10 @@ Critères d'acceptation :
 
 Coordination : Backend, Frontend et QA.
 
+Dépendances :
+- Prérequis : US-07 (Consulter les résultats et les lacunes).
+- Bloque : US-13 (Consulter le tableau de bord).
+
 ## US-13. Consulter le tableau de bord
 
 En tant qu'apprenant, je veux visualiser mes compétences, mes recommandations et ma progression afin de comprendre l'état de mon apprentissage.
@@ -231,6 +279,10 @@ Critères d'acceptation :
 - Un état vide est présenté lorsque l'apprenant n'a pas encore effectué d'évaluation.
 
 Coordination : Frontend et Backend.
+
+Dépendances :
+- Prérequis : US-11 (Suivre la progression), US-12 (Consulter l'historique).
+- Bloque : Aucun (Tableau de bord de synthèse).
 
 # EPIC 6. Administration fonctionnelle
 
@@ -250,6 +302,10 @@ Critères d'acceptation :
 
 Coordination : Backend, Frontend et Base de données.
 
+Dépendances :
+- Prérequis : US-04 (Gérer les métiers et les compétences).
+- Bloque : US-10 (Consulter un parcours d'apprentissage).
+
 ## US-15. Administrer les utilisateurs et les accès
 
 En tant qu'administrateur autorisé, je veux gérer les comptes et les rôles afin de protéger les fonctionnalités réservées.
@@ -265,6 +321,10 @@ Critères d'acceptation :
 - Aucun utilisateur ne peut s'attribuer lui-même des privilèges administratifs.
 
 Coordination : Backend, sécurité et QA.
+
+Dépendances :
+- Prérequis : US-02 (Se connecter et gérer son profil).
+- Bloque : Aucun (Administration des privilèges système).
 
 # EPIC 7. ML et MLOps
 
@@ -284,6 +344,10 @@ Critères d'acceptation :
 
 Coordination : ML/MLOps.
 
+Dépendances :
+- Prérequis : Aucun (Démarrage autonome du pipeline MLOps).
+- Bloque : US-17 (Valider un nouveau modèle avant sa mise en service).
+
 ## US-17. Valider un nouveau modèle avant sa mise en service
 
 En tant que responsable ML, je veux comparer un nouveau modèle à une baseline et au modèle en service afin d'éviter la promotion d'un modèle insuffisamment performant.
@@ -301,6 +365,10 @@ Critères d'acceptation :
 - Le modèle approuvé est versionné avant son déploiement.
 
 Coordination : ML/MLOps et QA.
+
+Dépendances :
+- Prérequis : US-16 (Tracer les expériences et les modèles).
+- Bloque : US-08 (Recevoir des recommandations personnalisées).
 
 ## US-18. Fournir un service de prédiction
 
