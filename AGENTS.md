@@ -10,6 +10,7 @@ These rules apply to all AI coding agents (Antigravity, Copilot, Cursor, Claude 
 - **Robust Error Handling**: Never swallow exceptions with empty catch blocks. Always log structured errors and return appropriate RFC 7807 problem details or standard HTTP status codes.
 - **Code Reuse & Zero Duplication (DRY)**: Actively search and inspect existing code before writing any new function. Reuse existing methods, classes, and utilities. Never duplicate logic. If existing logic needs small adjustments, refactor it cleanly rather than creating parallel copies.
 - **No Silent Fallbacks or Mock Degradation (Fail-Fast)**: Do not write fallback mechanisms, fake return values, or degraded mock states to bypass errors. The solution must be fully correct and functional, or fail explicitly with structured errors. Never mask underlying defects with default fallbacks.
+- **No Emojis**: Never include emojis in source code, inline comments, commit messages, pull request titles/descriptions, issue trackers, or technical documentation. Maintain a sober, professional engineering standard.
 - **Minimal Dependencies**: Do not introduce new third-party libraries or npm/pip/maven dependencies without team alignment. Use standard library or already installed packages whenever possible.
 
 ## 2. API Contract Compliance
