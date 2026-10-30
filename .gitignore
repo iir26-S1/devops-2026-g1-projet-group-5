@@ -1,0 +1,40 @@
+# Build and dependency artifacts
+target/
+**/target/
+node_modules/
+**/node_modules/
+.angular/
+**/.angular/
+dist/
+**/dist/
+coverage/
+**/coverage/
+
+# Python / ML artifacts
+__pycache__/
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+**/.pytest_cache/
+.venv/
+**/.venv/
+venv/
+**/venv/
+
+# Environment and sensitive files
+.env
+.env.*
+*.log
+*.pem
+*.key
+
+# IDEs and editors
+.idea/
+*.iml
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db
