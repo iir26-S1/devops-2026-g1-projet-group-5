@@ -1,0 +1,28 @@
+<header class="app-header">
+  <div class="header-container">
+    <a routerLink="/" class="logo">
+      <span class="logo-mark">SG</span>
+      <span class="logo-text">SkillGap</span>
+    </a>
+    <nav class="nav-links">
+      <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Home</a>
+      <a routerLink="/jobs" routerLinkActive="active">Careers</a>
+      <a routerLink="/assessments" routerLinkActive="active">Assessments</a>
+      <a routerLink="/learning-path" routerLinkActive="active">Learning Path</a>
+    </nav>
+    <div class="header-actions">
+      <a routerLink="/login" class="btn btn-secondary">Sign In</a>
+      <a routerLink="/register" class="btn btn-primary">Get Started</a>
+    </div>
+  </div>
+</header>
+
+<main class="app-main">
+  <router-outlet></router-outlet>
+</main>
+
+<footer class="app-footer">
+  <div class="footer-container">
+    <p>&copy; 2026 SkillGap Platform - DevOps Group 5. All rights reserved.</p>
+  </div>
+</footer>
