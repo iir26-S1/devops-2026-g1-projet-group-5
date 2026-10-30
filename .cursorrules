@@ -6,4 +6,6 @@
 - Respect API contracts defined in docs/api-contracts/ (backend-api.yaml and ml-service-api.yaml).
 - No `any` type in TypeScript/Angular.
 - No empty catch blocks or stubbed TODO code.
+- Reuse existing functions and classes across the project. Never duplicate logic.
+- No silent fallbacks or degraded mock returns to mask errors. Solve correctly or fail fast.
 - Write unit tests for new business logic.

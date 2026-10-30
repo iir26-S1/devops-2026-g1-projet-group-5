@@ -8,6 +8,8 @@ These rules apply to all AI coding agents (Antigravity, Copilot, Cursor, Claude 
 - **Strict Typing**: Never use `any` or loose untyped objects in TypeScript/Angular. In Spring Boot, use explicit DTO records or classes with Bean Validation annotations. In FastAPI, enforce Pydantic schemas with type hints on all endpoints.
 - **No Incomplete Code**: Do not commit placeholder stubs, dummy functions with `pass`, or `TODO` shortcuts. Implement complete, working logic or do not commit.
 - **Robust Error Handling**: Never swallow exceptions with empty catch blocks. Always log structured errors and return appropriate RFC 7807 problem details or standard HTTP status codes.
+- **Code Reuse & Zero Duplication (DRY)**: Actively search and inspect existing code before writing any new function. Reuse existing methods, classes, and utilities. Never duplicate logic. If existing logic needs small adjustments, refactor it cleanly rather than creating parallel copies.
+- **No Silent Fallbacks or Mock Degradation (Fail-Fast)**: Do not write fallback mechanisms, fake return values, or degraded mock states to bypass errors. The solution must be fully correct and functional, or fail explicitly with structured errors. Never mask underlying defects with default fallbacks.
 - **Minimal Dependencies**: Do not introduce new third-party libraries or npm/pip/maven dependencies without team alignment. Use standard library or already installed packages whenever possible.
 
 ## 2. API Contract Compliance
