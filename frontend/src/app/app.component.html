@@ -1,28 +1,36 @@
-<header class="app-header">
-  <div class="header-container">
-    <a routerLink="/" class="logo">
-      <span class="logo-mark">SG</span>
-      <span class="logo-text">SkillGap</span>
-    </a>
-    <nav class="nav-links">
-      <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Home</a>
-      <a routerLink="/jobs" routerLinkActive="active">Careers</a>
-      <a routerLink="/assessments" routerLinkActive="active">Assessments</a>
-      <a routerLink="/learning-path" routerLinkActive="active">Learning Path</a>
-    </nav>
-    <div class="header-actions">
-      <a routerLink="/login" class="btn btn-secondary">Sign In</a>
-      <a routerLink="/register" class="btn btn-primary">Get Started</a>
-    </div>
+<header class="sticky top-0 z-50 bg-surface-0 border-b border-surface-200">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <p-menubar [model]="menuItems" breakpoint="768px" styleClass="border-none bg-transparent p-0">
+      <ng-template pTemplate="start">
+        <a routerLink="/" class="flex items-center gap-2.5 no-underline mr-4 sm:mr-8">
+          <span class="w-8 h-8 rounded bg-primary text-white font-extrabold flex items-center justify-center text-sm">SG</span>
+          <span class="brand-text text-xl font-bold text-surface-900 tracking-tight font-sans">SkillGap</span>
+          <span class="hidden xs:inline-flex text-[11px] font-mono text-surface-500 border border-surface-200 px-1.5 py-0.5 rounded">v1.0</span>
+        </a>
+      </ng-template>
+
+      <ng-template pTemplate="end">
+        <div class="flex items-center gap-2">
+          <p-button label="Sign In" icon="pi pi-user" [text]="true" severity="secondary" size="small" class="hidden sm:inline-flex"></p-button>
+          <p-button label="Get Started" icon="pi pi-arrow-right" iconPos="right" severity="primary" size="small"></p-button>
+        </div>
+      </ng-template>
+    </p-menubar>
   </div>
 </header>
 
-<main class="app-main">
+<main class="min-h-[calc(100vh-140px)]">
   <router-outlet></router-outlet>
 </main>
 
-<footer class="app-footer">
-  <div class="footer-container">
-    <p>&copy; 2026 SkillGap Platform - DevOps Group 5. All rights reserved.</p>
+<footer class="border-t border-surface-200 bg-surface-50 py-8 px-4 sm:px-6 lg:px-8">
+  <div class="max-w-7xl mx-auto flex flex-wrap justify-between items-center gap-4">
+    <div class="flex items-center gap-2">
+      <span class="w-6 h-6 rounded bg-primary text-white text-xs font-bold flex items-center justify-center">SG</span>
+      <span class="text-sm font-bold text-surface-900">SkillGap Platform</span>
+    </div>
+    <p class="text-xs text-surface-500 m-0">2026 SkillGap Platform • DevOps 2026 Group 5. PrimeNG Aura & Tailwind CSS.</p>
   </div>
 </footer>
+
+<app-confirm-dialog-host></app-confirm-dialog-host>
