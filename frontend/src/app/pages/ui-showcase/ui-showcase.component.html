@@ -1,0 +1,539 @@
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col gap-10">
+
+  <!-- Showcase Header -->
+  <app-page-header
+    eyebrow="Platform Architecture / Component Registry"
+    title="Shared Component Design System & Telemetry Showcase"
+    description="Interactive verification console demonstrating Groups A, B, and C reusable domain primitives and telemetry patterns with strict contract compliance.">
+    <div actions class="flex items-center gap-2">
+      <span class="inline-flex items-center px-2 py-1 rounded-xs border border-surface-200 bg-surface-50 text-surface-600 font-mono text-xs">
+        Phase 7.2 Catalog
+      </span>
+      <p-button
+        label="Test Confirmation Modal"
+        icon="pi pi-check-circle"
+        severity="secondary"
+        size="small"
+        (onClick)="triggerConfirmDemo()">
+      </p-button>
+    </div>
+  </app-page-header>
+
+  <!-- Section Quick Links Bar -->
+  <nav class="flex items-center gap-2 border-b border-surface-200 pb-3 overflow-x-auto text-xs font-mono">
+    <a
+      href="#group-c"
+      class="px-3 py-1.5 rounded-xs border border-surface-200 bg-surface-0 hover:bg-surface-50 text-surface-700 no-underline transition-colors shrink-0 font-medium">
+      Group C: Workflow Telemetry & Milestones
+    </a>
+    <a
+      href="#group-b"
+      class="px-3 py-1.5 rounded-xs border border-surface-200 bg-surface-0 hover:bg-surface-50 text-surface-700 no-underline transition-colors shrink-0 font-medium">
+      Group B: Competency & Skill Gap Metrics
+    </a>
+    <a
+      href="#group-a"
+      class="px-3 py-1.5 rounded-xs border border-surface-200 bg-surface-0 hover:bg-surface-50 text-surface-700 no-underline transition-colors shrink-0 font-medium">
+      Group A: Foundational UI Primitives
+    </a>
+  </nav>
+
+  <!-- ========================================================================= -->
+  <!-- GROUP C: WORKFLOW TELEMETRY & CURRICULUM DOMAIN PRIMITIVES               -->
+  <!-- ========================================================================= -->
+  <section id="group-c" class="flex flex-col gap-6 scroll-mt-20">
+    <div class="flex flex-col gap-1 border-b border-surface-200 pb-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-bold text-surface-900 font-sans tracking-tight">
+          Group C: Workflow Telemetry & Curriculum Primitives
+        </h2>
+        <span class="text-xs font-mono text-surface-500">Telemetry & Learning Domain</span>
+      </div>
+      <p class="text-xs text-surface-600 max-w-3xl leading-relaxed">
+        Autonomous autosave telemetry, determinate and indeterminate assessment progress bars, recommendation provenance badges, and curriculum milestone cards.
+      </p>
+    </div>
+
+    <!-- 1. Assessment Autosave Telemetry -->
+    <div class="flex flex-col gap-3">
+      <div class="flex items-center justify-between flex-wrap gap-2">
+        <h3 class="text-xs font-mono font-semibold uppercase tracking-wider text-surface-700">
+          1. Assessment Autosave State Machine
+        </h3>
+        <!-- Live state switcher controls -->
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <span class="text-xs font-mono text-surface-500 mr-1">Simulate:</span>
+          <button
+            type="button"
+            (click)="setSaveState('saving')"
+            class="px-2 py-0.5 rounded-xs border border-surface-200 bg-surface-50 hover:bg-surface-100 text-surface-700 font-mono text-xs cursor-pointer">
+            Saving
+          </button>
+          <button
+            type="button"
+            (click)="setSaveState('saved')"
+            class="px-2 py-0.5 rounded-xs border border-surface-200 bg-surface-50 hover:bg-surface-100 text-surface-700 font-mono text-xs cursor-pointer">
+            Saved
+          </button>
+          <button
+            type="button"
+            (click)="setSaveState('failed')"
+            class="px-2 py-0.5 rounded-xs border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 font-mono text-xs cursor-pointer">
+            Failed
+          </button>
+          <button
+            type="button"
+            (click)="setSaveState('idle')"
+            class="px-2 py-0.5 rounded-xs border border-surface-200 bg-surface-50 hover:bg-surface-100 text-surface-700 font-mono text-xs cursor-pointer">
+            Idle
+          </button>
+        </div>
+      </div>
+
+      <div class="border border-surface-200 bg-surface-0 rounded-xs p-4 flex flex-col gap-4">
+        <!-- Live Interactive Status -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-surface-200">
+          <div class="flex flex-col gap-0.5">
+            <span class="text-xs font-medium text-surface-900">Live Active Session Telemetry</span>
+            <span class="text-xs text-surface-500 font-mono">Reacts to network transitions and autosave cycles</span>
+          </div>
+          <app-assessment-save-status
+            [status]="liveSaveStatus()"
+            [lastSavedText]="liveLastSaved()"
+            [errorMessage]="liveErrorMessage()"
+            [allowRetry]="liveAllowRetry()"
+            (retry)="onRetrySave()">
+          </app-assessment-save-status>
+        </div>
+
+        <!-- Static Exhaustive State Showcase -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+          <div class="flex flex-col gap-1 p-3 rounded-xs border border-surface-200 bg-surface-50/50">
+            <span class="font-mono text-surface-500 text-xs uppercase">State: Saving</span>
+            <app-assessment-save-status status="saving"></app-assessment-save-status>
+          </div>
+          <div class="flex flex-col gap-1 p-3 rounded-xs border border-surface-200 bg-surface-50/50">
+            <span class="font-mono text-surface-500 text-xs uppercase">State: Saved with Timestamp</span>
+            <app-assessment-save-status status="saved" lastSavedText="14:32:05"></app-assessment-save-status>
+          </div>
+          <div class="flex flex-col gap-1 p-3 rounded-xs border border-surface-200 bg-surface-50/50">
+            <span class="font-mono text-surface-500 text-xs uppercase">State: Idle / Ready</span>
+            <app-assessment-save-status status="idle"></app-assessment-save-status>
+          </div>
+          <div class="flex flex-col gap-1 p-3 rounded-xs border border-surface-200 bg-surface-50/50">
+            <span class="font-mono text-surface-500 text-xs uppercase">State: Failed with Retry Trigger</span>
+            <app-assessment-save-status
+              status="failed"
+              errorMessage="Connection timeout"
+              [allowRetry]="true"
+              (retry)="onRetrySave()">
+            </app-assessment-save-status>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. Assessment Progress Telemetry -->
+    <div class="flex flex-col gap-3">
+      <h3 class="text-xs font-mono font-semibold uppercase tracking-wider text-surface-700">
+        2. Assessment Session Progress Telemetry
+      </h3>
+      <div class="border border-surface-200 bg-surface-0 rounded-xs p-4 flex flex-col gap-5">
+        <!-- Determinate Mode -->
+        <div class="flex flex-col gap-2 p-3 rounded-xs border border-surface-200 bg-surface-50/30">
+          <span class="text-xs font-mono font-semibold uppercase tracking-wider text-surface-700">
+            Determinate Progress Mode
+          </span>
+          <app-assessment-progress
+            [currentIndex]="7"
+            [totalQuestions]="18"
+            competencyTopic="Container Orchestration (Kubernetes)">
+          </app-assessment-progress>
+        </div>
+
+        <!-- Clamped Over-Budget Mode -->
+        <div class="flex flex-col gap-2 p-3 rounded-xs border border-surface-200 bg-surface-50/30">
+          <span class="text-xs font-mono font-semibold uppercase tracking-wider text-surface-700">
+            Clamped Bound Mode (Index 20 > Total 18)
+          </span>
+          <app-assessment-progress
+            [currentIndex]="20"
+            [totalQuestions]="18"
+            statusText="100% Clamped"
+            competencyTopic="Linux Systems & Automation">
+          </app-assessment-progress>
+        </div>
+
+        <!-- Indeterminate Mode -->
+        <div class="flex flex-col gap-2 p-3 rounded-xs border border-surface-200 bg-surface-50/30">
+          <span class="text-xs font-mono font-semibold uppercase tracking-wider text-surface-700">
+            Indeterminate Mode (Total Questions Unknown)
+          </span>
+          <app-assessment-progress
+            [currentIndex]="3"
+            [totalQuestions]="null"
+            statusText="Animated Pulse"
+            competencyTopic="Cloud Native Security">
+          </app-assessment-progress>
+        </div>
+
+        <!-- Empty Session State -->
+        <div class="flex flex-col gap-2 p-3 rounded-xs border border-surface-200 bg-surface-50/30">
+          <span class="text-xs font-mono font-semibold uppercase tracking-wider text-surface-700">
+            Empty Session State (Total Questions = 0)
+          </span>
+          <app-assessment-progress
+            [currentIndex]="1"
+            [totalQuestions]="0"
+            statusText="Progressbar Omitted"
+            competencyTopic="Observability">
+          </app-assessment-progress>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. Recommendation Engine Provenance -->
+    <div class="flex flex-col gap-3">
+      <h3 class="text-xs font-mono font-semibold uppercase tracking-wider text-surface-700">
+        3. Recommendation Engine Provenance & Telemetry
+      </h3>
+      <div class="border border-surface-200 bg-surface-0 rounded-xs p-4 flex flex-col gap-4">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- ML Model Online -->
+          <div class="flex flex-col gap-1.5 p-3 rounded-xs border border-surface-200 bg-surface-50/50">
+            <span class="text-xs font-mono text-surface-500 uppercase">ML Model (Operational Status: Online)</span>
+            <app-provenance-indicator
+              source="ML_MODEL"
+              modelStatus="ONLINE">
+            </app-provenance-indicator>
+          </div>
+
+          <!-- Rule Engine Degraded with DAG explanation -->
+          <div class="flex flex-col gap-1.5 p-3 rounded-xs border border-surface-200 bg-surface-50/50">
+            <span class="text-xs font-mono text-surface-500 uppercase">Deterministic Rule Engine (Status: Degraded)</span>
+            <app-provenance-indicator
+              source="RULE_ENGINE"
+              modelStatus="DEGRADED"
+              [compact]="false">
+            </app-provenance-indicator>
+          </div>
+
+          <!-- Rule Engine Fallback Compact -->
+          <div class="flex flex-col gap-1.5 p-3 rounded-xs border border-surface-200 bg-surface-50/50">
+            <span class="text-xs font-mono text-surface-500 uppercase">Compact Mode (Status: Fallback)</span>
+            <app-provenance-indicator
+              source="RULE_ENGINE"
+              modelStatus="FALLBACK"
+              [compact]="true">
+            </app-provenance-indicator>
+          </div>
+
+          <!-- Null Source Fallback (Curriculum Roadmap) -->
+          <div class="flex flex-col gap-1.5 p-3 rounded-xs border border-surface-200 bg-surface-50/50">
+            <span class="text-xs font-mono text-surface-500 uppercase">Pending Schema Fallback (Source = null)</span>
+            <app-provenance-indicator
+              [source]="null"
+              [compact]="true">
+            </app-provenance-indicator>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. Learning Milestone Nodes -->
+    <div class="flex flex-col gap-3">
+      <h3 class="text-xs font-mono font-semibold uppercase tracking-wider text-surface-700">
+        4. Learning Curriculum Milestones & Module Tracking
+      </h3>
+      <div class="flex flex-col gap-4">
+        <!-- Milestone 1: Assessed with Gap -->
+        <app-learning-milestone
+          [milestone]="milestone1()"
+          (resourceToggle)="onMilestone1Toggle($event)">
+        </app-learning-milestone>
+
+        <!-- Milestone 2: Unassessed with Target Requirement -->
+        <app-learning-milestone
+          [milestone]="milestone2()"
+          (resourceToggle)="onMilestone2Toggle($event)">
+        </app-learning-milestone>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================================= -->
+  <!-- GROUP B: COMPETENCY & SKILL GAP METRICS                                    -->
+  <!-- ========================================================================= -->
+  <section id="group-b" class="flex flex-col gap-6 scroll-mt-20 pt-6 border-t border-surface-200">
+    <div class="flex flex-col gap-1 border-b border-surface-200 pb-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-bold text-surface-900 font-sans tracking-tight">
+          Group B: Competency Progression & Skill Gap Indicators
+        </h2>
+        <span class="text-xs font-mono text-surface-500">Core Domain Primitives</span>
+      </div>
+      <p class="text-xs text-surface-600 max-w-3xl leading-relaxed">
+        Mastery tiers L1 through L5, five-segment steppers differentiating attained vs deficit gaps, and arithmetic delta indicators.
+      </p>
+    </div>
+
+    <!-- 1. Skill Level Mastery Tiers (L1 to L5) -->
+    <div class="flex flex-col gap-3">
+      <h3 class="text-xs font-mono font-semibold uppercase tracking-wider text-surface-700">
+        1. Mastery Tiers (Observed & Target Variants with Official Rubrics)
+      </h3>
+      <div class="border border-surface-200 bg-surface-0 rounded-xs p-4 flex flex-col gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
+          <div class="flex flex-col gap-1.5 p-2 rounded-xs border border-surface-200 bg-surface-50/50">
+            <span class="text-xs font-mono font-semibold text-surface-600">Level 1</span>
+            <app-skill-level-indicator [level]="1" variant="target" [showDescriptor]="true"></app-skill-level-indicator>
+            <app-skill-level-indicator [level]="1" variant="observed"></app-skill-level-indicator>
+          </div>
+          <div class="flex flex-col gap-1.5 p-2 rounded-xs border border-surface-200 bg-surface-50/50">
+            <span class="text-xs font-mono font-semibold text-surface-600">Level 2</span>
+            <app-skill-level-indicator [level]="2" variant="target" [showDescriptor]="true"></app-skill-level-indicator>
+            <app-skill-level-indicator [level]="2" variant="observed"></app-skill-level-indicator>
+          </div>
+          <div class="flex flex-col gap-1.5 p-2 rounded-xs border border-surface-200 bg-surface-50/50">
+            <span class="text-xs font-mono font-semibold text-surface-600">Level 3</span>
+            <app-skill-level-indicator [level]="3" variant="target" [showDescriptor]="true"></app-skill-level-indicator>
+            <app-skill-level-indicator [level]="3" variant="observed"></app-skill-level-indicator>
+          </div>
+          <div class="flex flex-col gap-1.5 p-2 rounded-xs border border-surface-200 bg-surface-50/50">
+            <span class="text-xs font-mono font-semibold text-surface-600">Level 4</span>
+            <app-skill-level-indicator [level]="4" variant="target" [showDescriptor]="true"></app-skill-level-indicator>
+            <app-skill-level-indicator [level]="4" variant="observed"></app-skill-level-indicator>
+          </div>
+          <div class="flex flex-col gap-1.5 p-2 rounded-xs border border-surface-200 bg-surface-50/50">
+            <span class="text-xs font-mono font-semibold text-surface-600">Level 5</span>
+            <app-skill-level-indicator [level]="5" variant="target" [showDescriptor]="true"></app-skill-level-indicator>
+            <app-skill-level-indicator [level]="5" variant="observed"></app-skill-level-indicator>
+          </div>
+        </div>
+
+        <!-- Unassessed State -->
+        <div class="flex items-center gap-3 pt-3 border-t border-surface-200 text-xs">
+          <span class="font-mono font-medium text-surface-700">Unassessed Observed State:</span>
+          <app-skill-level-indicator [level]="null" variant="observed"></app-skill-level-indicator>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. Competency Steppers -->
+    <div class="flex flex-col gap-3">
+      <h3 class="text-xs font-mono font-semibold uppercase tracking-wider text-surface-700">
+        2. Five-Segment Competency Steppers
+      </h3>
+      <div class="border border-surface-200 bg-surface-0 rounded-xs p-4 flex flex-col gap-3">
+        <!-- Critical Gap -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 py-2 border-b border-surface-200">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-mono font-medium text-surface-900 w-36">Critical Gap (2 / 4):</span>
+            <span class="text-xs text-surface-500">Solid 1-2, dashed deficit 3-4</span>
+          </div>
+          <app-competency-stepper [observedLevel]="2" [targetLevel]="4"></app-competency-stepper>
+        </div>
+
+        <!-- Moderate Gap -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 py-2 border-b border-surface-200">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-mono font-medium text-surface-900 w-36">Moderate Gap (3 / 4):</span>
+            <span class="text-xs text-surface-500">Solid 1-3, dashed deficit 4</span>
+          </div>
+          <app-competency-stepper [observedLevel]="3" [targetLevel]="4"></app-competency-stepper>
+        </div>
+
+        <!-- Ready State -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 py-2 border-b border-surface-200">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-mono font-medium text-surface-900 w-36">Role Ready (4 / 4):</span>
+            <span class="text-xs text-surface-500">Solid 1-4, zero dashed deficits</span>
+          </div>
+          <app-competency-stepper [observedLevel]="4" [targetLevel]="4"></app-competency-stepper>
+        </div>
+
+        <!-- Unassessed State -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 py-2">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-mono font-medium text-surface-900 w-36">Unassessed (null / 3):</span>
+            <span class="text-xs text-surface-500">Zero attained/deficit fill, neutral marker at 3</span>
+          </div>
+          <app-competency-stepper [observedLevel]="null" [targetLevel]="3"></app-competency-stepper>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. Skill Gap Indicators & Triple Metric Row -->
+    <div class="flex flex-col gap-3">
+      <h3 class="text-xs font-mono font-semibold uppercase tracking-wider text-surface-700">
+        3. Skill Gap Delta Badges & Composite Metric Rows
+      </h3>
+      <div class="border border-surface-200 bg-surface-0 rounded-xs p-4 flex flex-col gap-3">
+        <!-- Row 1: Kubernetes (Critical Gap) -->
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 py-3 border-b border-surface-200">
+          <div class="flex flex-col gap-1">
+            <span class="text-sm font-semibold text-surface-900">Container Orchestration (Kubernetes)</span>
+            <div class="flex items-center gap-2">
+              <app-skill-level-indicator [level]="2" variant="observed"></app-skill-level-indicator>
+              <span class="text-xs text-surface-300">|</span>
+              <app-skill-level-indicator [level]="4" variant="target"></app-skill-level-indicator>
+            </div>
+          </div>
+          <div class="flex items-center gap-4 flex-wrap">
+            <app-competency-stepper [observedLevel]="2" [targetLevel]="4"></app-competency-stepper>
+            <app-skill-gap-indicator [observedLevel]="2" [targetLevel]="4" displayMode="full"></app-skill-gap-indicator>
+          </div>
+        </div>
+
+        <!-- Row 2: CI/CD Pipelines (Moderate Gap) -->
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 py-3 border-b border-surface-200">
+          <div class="flex flex-col gap-1">
+            <span class="text-sm font-semibold text-surface-900">Continuous Delivery (GitLab / GitHub Actions)</span>
+            <div class="flex items-center gap-2">
+              <app-skill-level-indicator [level]="3" variant="observed"></app-skill-level-indicator>
+              <span class="text-xs text-surface-300">|</span>
+              <app-skill-level-indicator [level]="4" variant="target"></app-skill-level-indicator>
+            </div>
+          </div>
+          <div class="flex items-center gap-4 flex-wrap">
+            <app-competency-stepper [observedLevel]="3" [targetLevel]="4"></app-competency-stepper>
+            <app-skill-gap-indicator [observedLevel]="3" [targetLevel]="4" displayMode="full"></app-skill-gap-indicator>
+          </div>
+        </div>
+
+        <!-- Row 3: Observability (Role Ready) -->
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 py-3 border-b border-surface-200">
+          <div class="flex flex-col gap-1">
+            <span class="text-sm font-semibold text-surface-900">Observability & Metrics (Prometheus / Grafana)</span>
+            <div class="flex items-center gap-2">
+              <app-skill-level-indicator [level]="4" variant="observed"></app-skill-level-indicator>
+              <span class="text-xs text-surface-300">|</span>
+              <app-skill-level-indicator [level]="4" variant="target"></app-skill-level-indicator>
+            </div>
+          </div>
+          <div class="flex items-center gap-4 flex-wrap">
+            <app-competency-stepper [observedLevel]="4" [targetLevel]="4"></app-competency-stepper>
+            <app-skill-gap-indicator [observedLevel]="4" [targetLevel]="4" displayMode="full"></app-skill-gap-indicator>
+          </div>
+        </div>
+
+        <!-- Row 4: Cloud Architecture (Unassessed) -->
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 py-3">
+          <div class="flex flex-col gap-1">
+            <span class="text-sm font-semibold text-surface-900">Cloud Architecture (AWS Well-Architected)</span>
+            <div class="flex items-center gap-2">
+              <app-skill-level-indicator [level]="null" variant="observed"></app-skill-level-indicator>
+              <span class="text-xs text-surface-300">|</span>
+              <app-skill-level-indicator [level]="4" variant="target"></app-skill-level-indicator>
+            </div>
+          </div>
+          <div class="flex items-center gap-4 flex-wrap">
+            <app-competency-stepper [observedLevel]="null" [targetLevel]="4"></app-competency-stepper>
+            <app-skill-gap-indicator [observedLevel]="null" [targetLevel]="4" displayMode="full"></app-skill-gap-indicator>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================================= -->
+  <!-- GROUP A: FOUNDATIONAL SHARED UI PRIMITIVES                               -->
+  <!-- ========================================================================= -->
+  <section id="group-a" class="flex flex-col gap-6 scroll-mt-20 pt-6 border-t border-surface-200">
+    <div class="flex flex-col gap-1 border-b border-surface-200 pb-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-bold text-surface-900 font-sans tracking-tight">
+          Group A: Foundational Shared UI Primitives
+        </h2>
+        <span class="text-xs font-mono text-surface-500">Core UI Layer</span>
+      </div>
+      <p class="text-xs text-surface-600 max-w-3xl leading-relaxed">
+        Generic visual indicators, form field layout containers, standard empty states, and system error representations.
+      </p>
+    </div>
+
+    <!-- 1. Generic Status Indicators -->
+    <div class="flex flex-col gap-3">
+      <h3 class="text-xs font-mono font-semibold uppercase tracking-wider text-surface-700">
+        1. Generic Status Indicators (5 Semantic Variants)
+      </h3>
+      <div class="border border-surface-200 bg-surface-0 rounded-xs p-4 flex flex-wrap items-center gap-3">
+        <app-status-indicator variant="danger" label="Critical Deficit" glyph="[!]"></app-status-indicator>
+        <app-status-indicator variant="warning" label="Moderate Gap" glyph="[-]"></app-status-indicator>
+        <app-status-indicator variant="success" label="Role Ready" glyph="[o]"></app-status-indicator>
+        <app-status-indicator variant="neutral" label="Unassessed" glyph="[.]"></app-status-indicator>
+        <app-status-indicator variant="info" label="In Progress" glyph="[~]"></app-status-indicator>
+      </div>
+    </div>
+
+    <!-- 2. Form Field Containers -->
+    <div class="flex flex-col gap-3">
+      <h3 class="text-xs font-mono font-semibold uppercase tracking-wider text-surface-700">
+        2. Form Field Composition (Hint, Error & Required Validation States)
+      </h3>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- Valid Field with Hint -->
+        <div class="border border-surface-200 bg-surface-0 rounded-xs p-4">
+          <app-form-field
+            label="Corporate Identity Email"
+            inputId="field-email-valid"
+            [required]="true"
+            hint="Used for single sign-on authentication and verification notifications.">
+            <input
+              id="field-email-valid"
+              type="email"
+              [value]="emailInput()"
+              class="w-full px-3 py-2 border border-surface-200 rounded-xs text-xs text-surface-900 bg-surface-50/50 focus:bg-surface-0 focus:border-primary focus:outline-none transition-colors" />
+          </app-form-field>
+        </div>
+
+        <!-- Invalid Field with Error Message -->
+        <div class="border border-surface-200 bg-surface-0 rounded-xs p-4">
+          <app-form-field
+            label="Candidate GitHub Workspace Handle"
+            inputId="field-handle-invalid"
+            [required]="true"
+            error="Please enter a valid GitHub organization handle (alphanumeric and dashes only).">
+            <input
+              id="field-handle-invalid"
+              type="text"
+              [value]="invalidInput()"
+              aria-invalid="true"
+              class="w-full px-3 py-2 border border-red-300 rounded-xs text-xs text-red-900 bg-red-50/30 focus:border-red-500 focus:outline-none transition-colors" />
+          </app-form-field>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. Empty & Error States -->
+    <div class="flex flex-col gap-3">
+      <h3 class="text-xs font-mono font-semibold uppercase tracking-wider text-surface-700">
+        3. Empty & Error Display States
+      </h3>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- Empty State -->
+        <div class="border border-surface-200 bg-surface-0 rounded-xs p-4">
+          <app-empty-state
+            title="No Assessments Recorded"
+            description="You haven't initiated any competency benchmarks for Cloud & Infrastructure yet."
+            actionLabel="Start Baseline Assessment"
+            icon="pi pi-play"
+            (actionClick)="triggerConfirmDemo()">
+          </app-empty-state>
+        </div>
+
+        <!-- Error State -->
+        <div class="border border-surface-200 bg-surface-0 rounded-xs p-4">
+          <app-error-state
+            title="Telemetry Stream Unreachable"
+            message="Unable to synchronize candidate evaluation score stream with the remote cluster. Remote upstream gateway connection timed out after 30000ms."
+            [statusCode]="503"
+            actionLabel="Retry Synchronization"
+            (retry)="triggerConfirmDemo()">
+          </app-error-state>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</div>

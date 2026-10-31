@@ -1,0 +1,456 @@
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 flex flex-col gap-16">
+
+  <!-- Hero Section: Value Proposition & Live Competency Matrix -->
+  <section class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
+
+    <!-- Hero Left: Objective Value Proposition -->
+    <div class="lg:col-span-7 flex flex-col gap-6">
+      <div class="flex flex-col gap-3">
+        <h1 class="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-surface-900 tracking-tight leading-tight font-sans m-0">
+          Systematic Competency Benchmarks for Engineering Roles
+        </h1>
+        <p class="text-base sm:text-lg text-surface-600 leading-relaxed max-w-2xl font-sans m-0">
+          Benchmark practical capabilities against production baselines. Terraform: L2 observed against L4 target. Kubernetes: L4 against L5 target. Pinpoint exact deltas and bridge them with ordered remediation sprints.
+        </p>
+      </div>
+
+      <!-- Target Role Switcher -->
+      <div class="flex flex-col gap-2 pt-1">
+        <span class="text-xs font-mono text-surface-500">
+          target_role: select baseline to simulate assessment:
+        </span>
+        <div class="flex flex-wrap gap-2">
+          @for (benchmark of benchmarks; track benchmark.id) {
+            <button
+              type="button"
+              (click)="selectTrack(benchmark.id)"
+              [class.bg-primary]="selectedTrackId() === benchmark.id"
+              [class.text-white]="selectedTrackId() === benchmark.id"
+              [class.border-primary]="selectedTrackId() === benchmark.id"
+              [class.bg-surface-0]="selectedTrackId() !== benchmark.id"
+              [class.text-surface-700]="selectedTrackId() !== benchmark.id"
+              [class.border-surface-200]="selectedTrackId() !== benchmark.id"
+              class="px-3 py-1.5 rounded text-xs font-mono font-medium border transition-colors cursor-pointer hover:border-surface-400">
+              [{{ benchmark.id }}] {{ benchmark.title }}
+            </button>
+          }
+        </div>
+      </div>
+
+      <!-- Action Button -->
+      <div class="pt-1">
+        <p-button
+          label="Run Assessment"
+          icon="pi pi-arrow-right"
+          iconPos="right"
+          severity="primary"
+          size="large"
+          styleClass="rounded font-sans">
+        </p-button>
+      </div>
+
+      <!-- Proof & Trust Points -->
+      <div class="pt-4 border-t border-surface-200 grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs font-sans text-surface-600">
+        <div class="flex items-start gap-2">
+          <span class="w-1.5 h-1.5 rounded-full bg-primary mt-1.5 shrink-0"></span>
+          <span><strong class="text-surface-900">Deterministic Evaluation:</strong> Architecture scenarios and code assessments rather than trivia quizzes.</span>
+        </div>
+        <div class="flex items-start gap-2">
+          <span class="w-1.5 h-1.5 rounded-full bg-primary mt-1.5 shrink-0"></span>
+          <span><strong class="text-surface-900">Graph Remediation:</strong> Curriculum ordered strictly by skill dependencies and prerequisites.</span>
+        </div>
+      </div>
+
+      <!-- What Your Assessment Delivers: Direct on-page layout -->
+      <div class="pt-6 border-t border-surface-200 flex flex-col gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-6">
+          <div class="flex flex-col gap-1">
+            <span class="font-mono text-xs font-semibold text-primary">01 / GRANULAR DELTAS</span>
+            <h3 class="text-sm font-semibold text-surface-900 font-sans m-0">Exact Proficiency Levels</h3>
+            <p class="text-xs text-surface-600 leading-relaxed font-sans m-0">
+              Deterministic L1–L5 capability scoring measured against verified industry role profiles.
+            </p>
+          </div>
+          <div class="flex flex-col gap-1">
+            <span class="font-mono text-xs font-semibold text-primary">02 / TARGETED SPRINTS</span>
+            <h3 class="text-sm font-semibold text-surface-900 font-sans m-0">Prerequisite Sprints</h3>
+            <p class="text-xs text-surface-600 leading-relaxed font-sans m-0">
+              Remediation tasks addressing only unresolved gaps in dependency order.
+            </p>
+          </div>
+          <div class="flex flex-col gap-1">
+            <span class="font-mono text-xs font-semibold text-primary">03 / VERIFIED PROFILE</span>
+            <h3 class="text-sm font-semibold text-surface-900 font-sans m-0">Objective Skill Proof</h3>
+            <p class="text-xs text-surface-600 leading-relaxed font-sans m-0">
+              Concrete capability report shareable directly with technical hiring teams.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Hero Right: Live Competency Matrix Console Panel -->
+    <div id="competency-matrix-sandbox" class="lg:col-span-5 bg-surface-0 rounded border border-surface-200 p-4 sm:p-5 flex flex-col gap-4 scroll-mt-24">
+
+      <!-- Panel Header -->
+      <div class="flex flex-col gap-1 pb-3 border-b border-surface-200">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-mono font-medium text-surface-500 uppercase tracking-wider">LIVE COMPETENCY MATRIX</span>
+          <span class="text-xs font-mono text-surface-500">{{ currentBenchmark().totalCompetencies }} Core Skills</span>
+        </div>
+        <h2 class="text-base sm:text-lg font-bold text-surface-900 m-0 font-sans">
+          {{ currentBenchmark().title }}
+        </h2>
+        <span class="text-xs text-surface-500 font-mono">
+          Domain: {{ currentBenchmark().track }} &bull; {{ currentBenchmark().illustrativeProfile }}
+        </span>
+      </div>
+
+      <!-- Radar Visualization (Custom SVG) -->
+      <div class="py-2 flex flex-col items-center border-b border-surface-200">
+        <div class="w-full flex items-center justify-between text-[11px] font-mono text-surface-500 mb-1">
+          <span>ROLE PROFILE RADAR</span>
+          <div class="flex items-center gap-3">
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-[1.5px] bg-surface-500 inline-block border-t border-dashed border-surface-700"></span>Target (L4-L5)</span>
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-[1.5px] bg-primary inline-block"></span>Observed</span>
+          </div>
+        </div>
+        <svg viewBox="0 0 240 240" class="w-full max-w-[240px] h-auto overflow-visible select-none">
+          @for (ring of radarGridRings(); track ring) {
+            <polygon [attr.points]="ring" fill="none" stroke="#E5DFD5" stroke-width="1" />
+          }
+          @for (spoke of radarSpokes(); track $index) {
+            <line [attr.x1]="spoke.x1" [attr.y1]="spoke.y1" [attr.x2]="spoke.x2" [attr.y2]="spoke.y2" stroke="#E5DFD5" stroke-width="1" stroke-dasharray="2 2" />
+          }
+          <polygon [attr.points]="radarTargetPoints()" fill="rgba(140, 130, 117, 0.08)" stroke="#8C8275" stroke-width="1.2" stroke-dasharray="3 3" />
+          <polygon [attr.points]="radarCurrentPoints()" fill="rgba(30, 64, 175, 0.14)" stroke="#1E40AF" stroke-width="1.8" />
+          @for (dot of radarCurrentDots(); track $index) {
+            <circle [attr.cx]="dot.x" [attr.cy]="dot.y" r="3" fill="#1E40AF" />
+          }
+          @for (axis of radarAxes(); track axis.label) {
+            <text [attr.x]="axis.x" [attr.y]="axis.y" [attr.text-anchor]="axis.anchor" fill="#525252" class="text-[9px] font-mono select-none" dominant-baseline="central">{{ axis.label }}</text>
+          }
+        </svg>
+      </div>
+
+      <!-- Readiness Score Bar -->
+      <div class="flex flex-col gap-2 pb-3 border-b border-surface-200">
+        <div class="flex items-center justify-between text-xs font-mono">
+          <span class="text-surface-700">Role Readiness</span>
+          <span class="font-bold text-surface-900 text-sm">{{ currentBenchmark().readinessPercentage }}%</span>
+        </div>
+        <p-progressbar
+          [value]="currentBenchmark().readinessPercentage"
+          [showValue]="false"
+          styleClass="h-1.5 rounded-none">
+        </p-progressbar>
+        <div class="flex items-center justify-between text-[11px] font-mono text-surface-500 pt-0.5">
+          <span>Target Baseline: 85%</span>
+          <span class="text-surface-700 font-semibold">{{ readyCount() }} Ready &bull; {{ gapCount() }} Deltas</span>
+        </div>
+      </div>
+
+      <!-- Evaluated Competency Breakdown: Flat hairline rows -->
+      <div class="flex flex-col gap-3">
+        <div class="flex items-center justify-between text-xs font-mono text-surface-500">
+          <span>COMPETENCY BREAKDOWN</span>
+          <span>SCALE: L1 – L5</span>
+        </div>
+        <div class="flex flex-col divide-y divide-surface-200">
+          @for (skill of currentBenchmark().skillMatrix; track skill.name) {
+            <div class="py-3 flex flex-col gap-1.5 first:pt-0 last:pb-0">
+              <!-- Row Header: Skill Name, Category, Status -->
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex flex-col">
+                  <span class="text-sm font-semibold text-surface-900 font-sans leading-snug">
+                    {{ skill.name }}
+                  </span>
+                  <span class="text-[11px] font-mono text-surface-500">
+                    Category: {{ skill.category }}
+                  </span>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0 pt-0.5">
+                  @if (skill.status === 'critical-gap') {
+                    <span class="w-1.5 h-1.5 rounded-full bg-red-600 inline-block"></span>
+                    <span class="font-mono text-xs font-semibold text-red-600">Δ -{{ skill.targetLevel - skill.currentLevel }} Priority Gap</span>
+                  } @else if (skill.status === 'moderate-gap') {
+                    <span class="w-1.5 h-1.5 rounded-full bg-amber-600 inline-block"></span>
+                    <span class="font-mono text-xs font-semibold text-amber-600">Δ -{{ skill.targetLevel - skill.currentLevel }} Moderate Gap</span>
+                  } @else {
+                    <span class="w-1.5 h-1.5 rounded-full bg-surface-500 inline-block"></span>
+                    <span class="font-mono text-xs font-semibold text-surface-600">Target Met</span>
+                  }
+                </div>
+              </div>
+
+              <!-- Single Horizontal Track with Current & Target Level Markers and Filled Gap -->
+              <div class="flex flex-col gap-1 pt-1">
+                <div class="relative h-4 flex items-center">
+                  <!-- Hairline Track Line -->
+                  <div class="absolute left-0 right-0 h-[2px] bg-surface-200"></div>
+                  <!-- 5 Level Ticks -->
+                  @for (tick of levelTicks; track tick) {
+                    <div class="absolute w-[1px] h-2 bg-surface-300 top-1/2 -translate-y-1/2 -translate-x-1/2" [style.left]="getLevelPercent(tick) + '%'"></div>
+                  }
+                  <!-- Filled Gap between Current and Target -->
+                  @if (skill.currentLevel < skill.targetLevel) {
+                    <div
+                      class="absolute h-[3px] top-1/2 -translate-y-1/2 transition-all"
+                      [class.bg-red-500]="skill.status === 'critical-gap'"
+                      [class.bg-amber-500]="skill.status === 'moderate-gap'"
+                      [class.bg-primary]="skill.status === 'proficient'"
+                      [style.left]="getGapLeft(skill.currentLevel, skill.targetLevel) + '%'"
+                      [style.width]="getGapWidth(skill.currentLevel, skill.targetLevel) + '%'">
+                    </div>
+                  }
+                  <!-- Current Level Marker (Circle) -->
+                  <div class="absolute -translate-x-1/2 top-1/2 -translate-y-1/2 z-10" [style.left]="getLevelPercent(skill.currentLevel) + '%'">
+                    <div class="w-2.5 h-2.5 rounded-full bg-primary border-2 border-surface-0 shadow-2xs"></div>
+                  </div>
+                  <!-- Target Level Marker (Tick notch) -->
+                  <div class="absolute -translate-x-1/2 top-1/2 -translate-y-1/2 z-10" [style.left]="getLevelPercent(skill.targetLevel) + '%'">
+                    <div class="w-1 h-3 bg-surface-800 rounded-xs"></div>
+                  </div>
+                </div>
+                <!-- Level Indicator Text -->
+                <div class="flex items-center justify-between text-[11px] font-mono text-surface-500">
+                  <span>Observed: <strong class="text-surface-900">L{{ skill.currentLevel }}/5</strong></span>
+                  <span>Target: <strong class="text-surface-900">L{{ skill.targetLevel }}/5</strong></span>
+                </div>
+              </div>
+
+              <!-- Plain Description (No Box, No Background, No Card) -->
+              <p class="text-xs text-surface-600 m-0 leading-relaxed font-sans">
+                {{ skill.gapDescription }}
+              </p>
+            </div>
+          }
+        </div>
+      </div>
+
+      <!-- Actionable Next Action -->
+      <div class="pt-3 border-t border-surface-200 flex flex-col gap-1">
+        <div class="flex items-center gap-1.5 text-xs font-mono font-semibold text-primary">
+          <span>[next-action]</span>
+        </div>
+        <p class="text-xs text-surface-700 m-0 leading-relaxed font-sans">
+          {{ currentBenchmark().recommendedAction }}
+        </p>
+      </div>
+
+    </div>
+
+  </section>
+
+
+  <!-- Section 2: How SkillGap Works for Students & Job Seekers -->
+  <section class="flex flex-col gap-8 py-4">
+    <div class="flex flex-col gap-2 max-w-2xl">
+      <span class="text-xs font-semibold uppercase tracking-wider text-primary">
+        Structured Progression Model
+      </span>
+      <h2 class="text-2xl sm:text-3xl font-bold text-surface-900 tracking-tight">
+        How SkillGap Prepares You for Real Engineering Roles
+      </h2>
+      <p class="text-sm sm:text-base text-surface-600 leading-relaxed">
+        A deterministic three-stage evaluation cycle designed to eliminate hiring ambiguity and help you master the exact capabilities engineering teams require.
+      </p>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+      
+      <!-- Stage 1 -->
+      <div class="flex flex-col gap-4 p-6 rounded-2xl border border-surface-200 bg-surface-0 shadow-xs">
+        <div class="w-10 h-10 rounded-xl bg-surface-100 border border-surface-200 text-surface-800 flex items-center justify-center font-bold text-sm">
+          01
+        </div>
+        <div class="flex flex-col gap-2">
+          <h3 class="text-lg font-bold text-surface-900 m-0">
+            Multi-Modal Assessment
+          </h3>
+          <p class="text-sm text-surface-600 leading-relaxed m-0">
+            Test your capabilities through practical scenarios: debugging broken deployment pipelines, refactoring API schemas, or resolving distributed state synchronization issues.
+          </p>
+        </div>
+        <div class="pt-3 border-t border-surface-100 flex items-center gap-2 text-xs font-medium text-surface-500">
+          <i class="pi pi-code text-primary"></i>
+          <span>Scenario-based engineering tests</span>
+        </div>
+      </div>
+
+      <!-- Stage 2 -->
+      <div class="flex flex-col gap-4 p-6 rounded-2xl border border-surface-200 bg-surface-0 shadow-xs">
+        <div class="w-10 h-10 rounded-xl bg-surface-100 border border-surface-200 text-surface-800 flex items-center justify-center font-bold text-sm">
+          02
+        </div>
+        <div class="flex flex-col gap-2">
+          <h3 class="text-lg font-bold text-surface-900 m-0">
+            Ontology Gap Mapping
+          </h3>
+          <p class="text-sm text-surface-600 leading-relaxed m-0">
+            Our assessment engine matches your outputs against verified skill ontologies, producing an objective score report with granular proficiency levels across every required domain.
+          </p>
+        </div>
+        <div class="pt-3 border-t border-surface-100 flex items-center gap-2 text-xs font-medium text-surface-500">
+          <i class="pi pi-sitemap text-primary"></i>
+          <span>Standardized competency taxonomy</span>
+        </div>
+      </div>
+
+      <!-- Stage 3 -->
+      <div class="flex flex-col gap-4 p-6 rounded-2xl border border-surface-200 bg-surface-0 shadow-xs">
+        <div class="w-10 h-10 rounded-xl bg-surface-100 border border-surface-200 text-surface-800 flex items-center justify-center font-bold text-sm">
+          03
+        </div>
+        <div class="flex flex-col gap-2">
+          <h3 class="text-lg font-bold text-surface-900 m-0">
+            Targeted Learning Sprints
+          </h3>
+          <p class="text-sm text-surface-600 leading-relaxed m-0">
+            Receive prioritized remediation tasks. Instead of repeating tutorials on topics you already know, spend your time mastering the specific delta preventing you from role readiness.
+          </p>
+        </div>
+        <div class="pt-3 border-t border-surface-100 flex items-center gap-2 text-xs font-medium text-surface-500">
+          <i class="pi pi-chart-line text-primary"></i>
+          <span>Measurable weekly skill growth</span>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- Section 3: Industry Role Benchmarks Catalog -->
+  <section id="role-benchmarks-catalog" class="flex flex-col gap-6 py-4">
+    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      <div class="flex flex-col gap-1 max-w-2xl">
+        <span class="text-xs font-semibold uppercase tracking-wider text-primary">
+          Benchmark Profiles
+        </span>
+        <h2 class="text-2xl sm:text-3xl font-bold text-surface-900 tracking-tight">
+          Current Technology Role Benchmarks
+        </h2>
+        <p class="text-sm text-surface-600">
+          Explore standardized competency profiles currently supported in the SkillGap evaluation catalog.
+        </p>
+      </div>
+      <p-tag value="Illustrative Scenarios" severity="info" [rounded]="true"></p-tag>
+    </div>
+
+    <!-- Responsive Table Container -->
+    <div class="overflow-x-auto rounded-2xl border border-surface-200 bg-surface-0 shadow-xs">
+      <table class="w-full text-left border-collapse text-sm">
+        <thead>
+          <tr class="border-b border-surface-200 bg-surface-50 text-surface-700 text-xs font-semibold uppercase tracking-wider">
+            <th class="py-3.5 px-4 sm:px-6">Role Profile</th>
+            <th class="py-3.5 px-4 sm:px-6">Domain</th>
+            <th class="py-3.5 px-4 sm:px-6">Core Competencies</th>
+            <th class="py-3.5 px-4 sm:px-6">Sample Readiness</th>
+            <th class="py-3.5 px-4 sm:px-6 text-right">Action</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-surface-100">
+          @for (benchmark of benchmarks; track benchmark.id) {
+            <tr class="hover:bg-surface-50/60 transition-colors">
+              <td class="py-4 px-4 sm:px-6 font-semibold text-surface-900">
+                <div class="flex flex-col">
+                  <span>{{ benchmark.title }}</span>
+                  <span class="text-xs font-normal text-surface-500">
+                    {{ benchmark.totalCompetencies }} standard skill indicators
+                  </span>
+                </div>
+              </td>
+              <td class="py-4 px-4 sm:px-6 text-surface-600">
+                {{ benchmark.track }}
+              </td>
+              <td class="py-4 px-4 sm:px-6">
+                <div class="flex flex-wrap gap-1.5 max-w-md">
+                  @for (skill of benchmark.coreCompetencies; track skill) {
+                    <span class="px-2 py-0.5 rounded text-xs bg-surface-100 text-surface-700 font-medium">
+                      {{ skill }}
+                    </span>
+                  }
+                </div>
+              </td>
+              <td class="py-4 px-4 sm:px-6">
+                <div class="flex items-center gap-2.5">
+                  <span class="font-bold text-surface-900 text-xs sm:text-sm">
+                    {{ benchmark.readinessPercentage }}%
+                  </span>
+                  <div class="w-20 bg-surface-200 rounded-full h-1.5 overflow-hidden">
+                    <div
+                      class="bg-primary h-full rounded-full"
+                      [style.width.%]="benchmark.readinessPercentage">
+                    </div>
+                  </div>
+                </div>
+              </td>
+              <td class="py-4 px-4 sm:px-6 text-right">
+                <button
+                  type="button"
+                  (click)="inspectTrack(benchmark.id)"
+                  class="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:text-primary-emphasis px-3 py-1.5 rounded-lg border border-surface-200 hover:border-primary/50 transition-colors bg-surface-0 cursor-pointer">
+                  <span>Inspect Matrix</span>
+                  <i class="pi pi-arrow-up-right text-xs"></i>
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Section 4: Distinct Recruiter & Hiring Team Entry Point -->
+  <section class="rounded-3xl border border-surface-200 bg-surface-900 text-white p-6 sm:p-10 lg:p-12 relative overflow-hidden">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+      
+      <div class="lg:col-span-8 flex flex-col gap-4">
+        <div class="inline-flex items-center gap-2 self-start px-3 py-1 rounded-full bg-surface-800 border border-surface-700 text-surface-300 text-xs font-medium">
+          <i class="pi pi-briefcase text-primary-300 text-xs"></i>
+          <span>For Hiring Managers & Technical Recruiters</span>
+        </div>
+
+        <h2 class="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-white tracking-tight leading-snug">
+          Screen Candidates with Objective Skill Proof, Not Resumes
+        </h2>
+
+        <p class="text-surface-300 text-sm sm:text-base leading-relaxed max-w-2xl">
+          Reduce technical interviewing cycles by evaluating candidates on standardized role competencies. SkillGap provides verified assessment reports, eliminating guesswork and resume inflation.
+        </p>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
+          <div class="flex flex-col gap-1 p-3 rounded-xl bg-surface-800/60 border border-surface-700">
+            <span class="text-xs font-bold text-white">Verified Taxonomy</span>
+            <span class="text-xs text-surface-400">Standardized competence indicators aligned with real engineering jobs.</span>
+          </div>
+          <div class="flex flex-col gap-1 p-3 rounded-xl bg-surface-800/60 border border-surface-700">
+            <span class="text-xs font-bold text-white">Reduced Cycle Time</span>
+            <span class="text-xs text-surface-400">Directly identify qualified candidates who meet your team's baseline.</span>
+          </div>
+          <div class="flex flex-col gap-1 p-3 rounded-xl bg-surface-800/60 border border-surface-700">
+            <span class="text-xs font-bold text-white">Actionable Insights</span>
+            <span class="text-xs text-surface-400">Granular proficiency scores across languages, cloud, and architecture.</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="lg:col-span-4 flex flex-col sm:flex-row lg:flex-col gap-3 justify-center">
+        <p-button
+          label="Request Recruiter Access"
+          icon="pi pi-building"
+          severity="primary"
+          size="large">
+        </p-button>
+        <button
+          type="button"
+          class="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-lg border border-surface-600 text-white text-base font-semibold hover:bg-surface-800 transition-colors cursor-pointer bg-transparent">
+          <i class="pi pi-file-pdf"></i>
+          <span>View Sample Candidate Report</span>
+        </button>
+      </div>
+
+    </div>
+  </section>
+
+
+</div>
