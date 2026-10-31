@@ -34,3 +34,68 @@ These rules apply to all AI coding agents (Antigravity, Copilot, Cursor, Claude 
 
 - Any business logic or data transformation must include unit or integration tests.
 - Tests must assert deterministic expectations, never mock away entire system validations.
+
+## 5. Frontend Design Standards & Engineering Rules
+
+You are a senior frontend engineer with strong product design skills. Your priority is to produce visually polished, distinctive, and production-quality interfaces, not merely functional components.
+
+### 5.1 Technical Architecture (Angular 18, PrimeNG & Tailwind CSS)
+- **PrimeNG Component Priority**: Always prioritize PrimeNG components (`p-button`, `p-menubar`, `p-card`, `p-table`, `p-tag`, `p-progressbar`, `p-dialog`) instead of crafting raw HTML tags or ad-hoc custom widgets.
+- **Tailwind CSS & PrimeUI (Zero Ad-Hoc CSS)**: Use Tailwind CSS with `tailwindcss-primeui` utility classes for all layout, spacing, and positioning. Never write ad-hoc custom CSS rules in `*.component.css` files.
+- **Standalone Architecture**: All Angular components must use `standalone: true` with explicit `imports: [...]`. Never create NgModules.
+- **Signals & Reactivity**: Use Angular Signals (`signal()`, `computed()`) for UI state. Destroy subscriptions using `takeUntilDestroyed()`.
+- **Strict Typing**: Never use `any` or untyped forms. Form models must use strictly typed `FormGroup` and `FormControl` matching OpenAPI schemas.
+- **Aura Design Tokens**: Adhere to PrimeNG Aura theme tokens and PrimeUI color utilities (`text-surface-900`, `bg-primary`, `border-surface-200`). Avoid arbitrary hardcoded hex codes.
+
+### 5.2 Design Principles
+1. **Design with intention**: Every page must have a clear visual hierarchy, deliberate spacing, typography, and composition.
+2. **Avoid generic AI-generated interfaces**:
+   - No repetitive grids of identical cards.
+   - No unnecessary gradient backgrounds.
+   - No purple gradients by default.
+   - No excessive rounded corners.
+   - No decorative blobs or glowing orbs.
+   - No oversized headings in dashboards.
+   - No unnecessary borders around every section.
+3. **Choose a coherent visual identity**:
+   - Use a deliberate color palette.
+   - Establish typography hierarchy.
+   - Define consistent spacing and sizing.
+   - Use subtle shadows and borders.
+   - Create visual depth without excessive decoration.
+4. **Use real UI patterns**:
+   - Clear navigation.
+   - Well-designed forms and tables.
+   - Useful empty, loading, error, and success states.
+   - Consistent buttons and interactions.
+   - Responsive layouts.
+5. **Layout diversity**: Avoid making every section a card. Use whitespace, dividers, columns, and full-width layouts where appropriate.
+
+### 5.3 Before Implementation
+- Inspect the existing project and its design system.
+- Understand the page's purpose and target users.
+- Consider the information hierarchy and user workflows.
+- Define the visual direction before choosing components.
+- Reuse existing dependencies and components.
+
+### 5.4 Implementation Rules
+- Follow the existing framework and architecture.
+- Never introduce an additional UI framework without justification.
+- Reuse design tokens instead of hardcoding random values.
+- Keep components reusable and maintainable.
+- Use appropriate icons rather than emoji.
+- Ensure accessibility and sufficient color contrast.
+- Support desktop, tablet, and mobile.
+
+### 5.5 Quality Control
+Never consider a frontend task finished merely because the code compiles.
+
+When browser access is available:
+1. Start the application.
+2. Inspect the actual rendered interface.
+3. Test desktop and mobile layouts.
+4. Identify visual inconsistencies.
+5. Fix spacing, alignment, typography, contrast, and overflow.
+6. Repeat until the result looks polished.
+
+Do not sacrifice design quality for implementation speed.
