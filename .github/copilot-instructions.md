@@ -18,3 +18,9 @@ Follow these strict rules when generating code, tests, or documentation:
 ## Git Standards
 - Follow Conventional Commits: `<type>(<scope>): <description>`.
 - Always assume changes belong on a dedicated branch branched off `main`.
+
+## Frontend Design Standards
+- Adhere strictly to Section 5 of AGENTS.md.
+- Prioritize PrimeNG components and Tailwind CSS with tailwindcss-primeui (zero ad-hoc component CSS).
+- Avoid generic AI interfaces (no purple gradients, no decorative blobs, no redundant card grids).
+- Never consider a frontend task finished merely because the code compiles; inspect rendered UI and polish layout, contrast, and typography.
