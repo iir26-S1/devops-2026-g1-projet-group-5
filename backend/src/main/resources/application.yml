@@ -23,3 +23,7 @@ management:
     web:
       exposure:
         include: health,info
+
+skillgap:
+  cors:
+    allowed-origin: ${SKILLGAP_CORS_ALLOWED_ORIGIN:http://localhost:4200}
