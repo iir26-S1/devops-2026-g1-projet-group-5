@@ -36,6 +36,31 @@ jobs:
               - 'infrastructure/**'
               - 'compose.yaml'
 
+  security-secrets:
+    name: Secret Scanning (Gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Run Gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  security-sast:
+    name: SAST Code Analysis (Semgrep)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run Semgrep SAST
+        run: |
+          docker run --rm -v "${{ github.workspace }}:/src" semgrep/semgrep semgrep scan \
+            --config "p/security-audit" \
+            --config "p/owasp-top-ten" \
+            --error \
+            backend frontend/src ml-service
+
   frontend-check:
     needs: changes
     if: ${{ needs.changes.outputs.frontend == 'true' }}
@@ -55,6 +80,7 @@ jobs:
         run: |
           if [ -f package.json ]; then
             pnpm install
+            pnpm audit --audit-level=high
             if grep -q '"lint":' package.json; then
               pnpm run lint
             fi
@@ -81,9 +107,29 @@ jobs:
             chmod +x gradlew
             ./gradlew check
           elif [ -f pom.xml ]; then
-            mvn test
+            mvn -B test
           else
             echo "Backend not yet initialized. Skipping checks."
+          fi
+      - name: Run SonarQube analysis
+        if: ${{ env.SONAR_TOKEN != '' }}
+        working-directory: backend
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL || 'https://sonarcloud.io' }}
+          SONAR_PROJECT_KEY: ${{ vars.SONAR_PROJECT_KEY || secrets.SONAR_PROJECT_KEY || '' }}
+          SONAR_ORGANIZATION: ${{ vars.SONAR_ORGANIZATION || secrets.SONAR_ORGANIZATION || '' }}
+        run: |
+          if [ -f pom.xml ]; then
+            SONAR_ARGS="-Dsonar.host.url=${SONAR_HOST_URL} -Dsonar.token=${SONAR_TOKEN}"
+            if [ -n "${SONAR_PROJECT_KEY}" ]; then
+              SONAR_ARGS="${SONAR_ARGS} -Dsonar.projectKey=${SONAR_PROJECT_KEY}"
+            fi
+            if [ -n "${SONAR_ORGANIZATION}" ]; then
+              SONAR_ARGS="${SONAR_ARGS} -Dsonar.organization=${SONAR_ORGANIZATION}"
+            fi
+            mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar ${SONAR_ARGS}
           fi
 
   ml-check:
@@ -100,10 +146,13 @@ jobs:
         run: |
           if [ -f requirements.txt ]; then
             pip install -r requirements.txt
+            pip install pip-audit
+            pip-audit -r requirements.txt
             pytest || true
           elif [ -f pyproject.toml ]; then
             pip install poetry
             poetry install
+            poetry run pip-audit
             poetry run pytest || true
           else
             echo "ML service not yet initialized. Skipping checks."
