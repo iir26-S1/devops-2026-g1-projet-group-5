@@ -23,10 +23,11 @@ Priorité : P0.
 Critères d'acceptation :
 
 - L'utilisateur renseigne les informations obligatoires du formulaire d'inscription.
-- Le système refuse une adresse e-mail déjà associée à un compte.
+- Le système ne crée pas de second compte pour une adresse e-mail déjà associée à un compte.
+- La réponse à une demande valide ne révèle pas si l'adresse e-mail est déjà associée à un compte.
 - Le mot de passe est stocké sous forme hachée, jamais en clair.
 - Le compte est créé lorsque toutes les validations réussissent.
-- Le système affiche un message compréhensible en cas d'erreur.
+- Le système affiche un message compréhensible en cas d'erreur et une confirmation neutre après une demande valide.
 
 Coordination : Backend et Frontend.
 

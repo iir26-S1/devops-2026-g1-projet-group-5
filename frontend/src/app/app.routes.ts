@@ -4,6 +4,11 @@ import { HomeComponent } from './pages/home/home.component';
 export const routes: Routes = [
   { path: '', component: HomeComponent, pathMatch: 'full' },
   {
+    path: 'register',
+    loadComponent: () =>
+      import('./features/auth/pages/register/register.component').then((m) => m.RegisterComponent)
+  },
+  {
     path: 'ui-showcase',
     loadComponent: () =>
       import('./pages/ui-showcase/ui-showcase.component').then((m) => m.UiShowcaseComponent)

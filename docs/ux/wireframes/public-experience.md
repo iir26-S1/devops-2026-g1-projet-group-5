@@ -422,7 +422,7 @@ This document specifies the low-fidelity wireframes, structural zoning, informat
 |                                                                                                    |
 |                         +----------------------------------------------------+                     |
 |                         | Full Name                                          |                     |
-|                         | [ Yassine Amjad                                  ] |                     |
+|                         | [ First name Last name                           ] |                     |
 |                         +----------------------------------------------------+                     |
 |                         | Email Address                                      |                     |
 |                         | [ candidate@engineering.org                      ] |                     |
