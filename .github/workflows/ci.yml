@@ -44,9 +44,8 @@ jobs:
         with:
           fetch-depth: 0
       - name: Run Gitleaks
-        uses: gitleaks/gitleaks-action@v2
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          docker run --rm -v "${{ github.workspace }}:/src" zricethezav/gitleaks:latest detect --source="/src" --verbose
 
   security-sast:
     name: SAST Code Analysis (Semgrep)
@@ -122,14 +121,19 @@ jobs:
           SONAR_ORGANIZATION: ${{ vars.SONAR_ORGANIZATION || secrets.SONAR_ORGANIZATION || '' }}
         run: |
           if [ -f pom.xml ]; then
-            SONAR_ARGS="-Dsonar.host.url=${SONAR_HOST_URL} -Dsonar.token=${SONAR_TOKEN}"
-            if [ -n "${SONAR_PROJECT_KEY}" ]; then
-              SONAR_ARGS="${SONAR_ARGS} -Dsonar.projectKey=${SONAR_PROJECT_KEY}"
+            if [ "${SONAR_HOST_URL}" = "https://sonarcloud.io" ] && [ -z "${SONAR_ORGANIZATION}" ]; then
+              echo "Notice: SonarCloud scan skipped because SONAR_ORGANIZATION variable/secret is not set."
+              echo "Configure SONAR_ORGANIZATION and SONAR_PROJECT_KEY in GitHub repository secrets/variables to enable analysis."
+            else
+              SONAR_ARGS="-Dsonar.host.url=${SONAR_HOST_URL} -Dsonar.token=${SONAR_TOKEN}"
+              if [ -n "${SONAR_PROJECT_KEY}" ]; then
+                SONAR_ARGS="${SONAR_ARGS} -Dsonar.projectKey=${SONAR_PROJECT_KEY}"
+              fi
+              if [ -n "${SONAR_ORGANIZATION}" ]; then
+                SONAR_ARGS="${SONAR_ARGS} -Dsonar.organization=${SONAR_ORGANIZATION}"
+              fi
+              mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar ${SONAR_ARGS}
             fi
-            if [ -n "${SONAR_ORGANIZATION}" ]; then
-              SONAR_ARGS="${SONAR_ARGS} -Dsonar.organization=${SONAR_ORGANIZATION}"
-            fi
-            mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar ${SONAR_ARGS}
           fi
 
   ml-check:
