@@ -103,7 +103,7 @@ class RegistrationControllerIntegrationTest {
                                 }
                                 """))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.title").value("Registration details are invalid"))
+                .andExpect(jsonPath("$.title").value("Request validation failed"))
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.detail").isNotEmpty());
 

@@ -38,11 +38,11 @@
             <div class="flex flex-col gap-3">
               <h2 class="m-0 text-2xl font-bold tracking-tight text-surface-900">Request accepted</h2>
               <p class="m-0 text-sm leading-6 text-surface-600">
-                Your registration request has been processed. For your privacy, we do not confirm whether an email address is already registered.
+                We've processed your registration request. For security reasons, we don't disclose whether an account already exists for this email address.
               </p>
             </div>
             <div class="border-y border-surface-200 py-4 text-sm text-surface-600">
-              If this address was available, your learner account is ready. If you have used it before, sign in with your existing account.
+              If this email address is eligible for registration, your learner account is ready. Otherwise, sign in using your existing account.
             </div>
             <p-button
               label="Explore role benchmarks"
@@ -151,6 +151,11 @@
 
             <p class="m-0 text-center text-xs leading-5 text-surface-500">
               By creating an account, you confirm that the information provided belongs to you.
+            </p>
+
+            <p class="m-0 text-center text-sm text-surface-600">
+              Already have an account?
+              <a routerLink="/login" class="font-semibold text-primary hover:underline">Sign in</a>
             </p>
           </form>
         }

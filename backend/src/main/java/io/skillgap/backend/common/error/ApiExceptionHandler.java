@@ -26,7 +26,7 @@ public class ApiExceptionHandler {
 
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, detail);
         problem.setType(URI.create("https://skillgap.io/problems/validation-error"));
-        problem.setTitle("Registration details are invalid");
+        problem.setTitle("Request validation failed");
         problem.setInstance(URI.create(request.getRequestURI()));
         return ResponseEntity.badRequest().body(problem);
     }

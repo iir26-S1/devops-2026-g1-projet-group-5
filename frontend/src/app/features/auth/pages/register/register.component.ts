@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   AbstractControl,
   FormControl,
@@ -48,10 +49,13 @@ const matchingPasswordsValidator: ValidatorFn = (control: AbstractControl): Vali
   selector: 'app-register',
   standalone: true,
   imports: [ReactiveFormsModule, RouterLink, Button, InputText, Password, FormFieldComponent],
-  templateUrl: './register.component.html'
+  templateUrl: './register.component.html',
+  changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class RegisterComponent {
   private readonly authApi = inject(AuthApiService);
+  private readonly destroyRef = inject(DestroyRef);
+  private destroyed = false;
 
   readonly submitting = signal(false);
   readonly registrationAccepted = signal(false);
@@ -79,6 +83,12 @@ export class RegisterComponent {
     { validators: matchingPasswordsValidator }
   );
 
+  constructor() {
+    this.destroyRef.onDestroy(() => {
+      this.destroyed = true;
+    });
+  }
+
   async submit(): Promise<void> {
     this.form.markAllAsTouched();
     this.form.updateValueAndValidity();
@@ -88,7 +98,6 @@ export class RegisterComponent {
 
     this.submitting.set(true);
     this.serverError.set(null);
-    this.form.controls.email.setErrors(null);
 
     const request: RegisterRequest = {
       fullName: this.form.controls.fullName.value.trim(),
@@ -97,12 +106,20 @@ export class RegisterComponent {
     };
 
     try {
-      await firstValueFrom(this.authApi.register(request));
-      this.registrationAccepted.set(true);
+      await firstValueFrom(
+        this.authApi.register(request).pipe(takeUntilDestroyed(this.destroyRef))
+      );
+      if (!this.destroyed) {
+        this.registrationAccepted.set(true);
+      }
     } catch (error: unknown) {
-      this.handleRegistrationError(error);
+      if (!this.destroyed) {
+        this.handleRegistrationError(error);
+      }
     } finally {
-      this.submitting.set(false);
+      if (!this.destroyed) {
+        this.submitting.set(false);
+      }
     }
   }
 

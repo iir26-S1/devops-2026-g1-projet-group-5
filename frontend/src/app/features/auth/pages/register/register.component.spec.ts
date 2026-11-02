@@ -77,7 +77,21 @@ describe('RegisterComponent', () => {
     const content = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(component.registrationAccepted()).toBeTrue();
     expect(content).toContain('Request accepted');
+    expect(content).toContain(
+      "We've processed your registration request. For security reasons, we don't disclose whether an account already exists for this email address."
+    );
+    expect(content).toContain(
+      'If this email address is eligible for registration, your learner account is ready. Otherwise, sign in using your existing account.'
+    );
     expect(content).not.toContain('candidate@engineering.org');
+  });
+
+  it('links existing users to sign in', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    const signInLink = host.querySelector<HTMLAnchorElement>('a[href="/login"]');
+
+    expect(signInLink).not.toBeNull();
+    expect(signInLink?.textContent?.trim()).toBe('Sign in');
   });
 
   it('shows an actionable server validation message', async () => {
@@ -93,7 +107,7 @@ describe('RegisterComponent', () => {
     request.flush(
       {
         type: 'https://skillgap.io/problems/validation-error',
-        title: 'Registration details are invalid',
+        title: 'Request validation failed',
         status: 400,
         detail: 'Check the registration details and try again.',
         instance: '/api/v1/auth/register'
@@ -104,5 +118,24 @@ describe('RegisterComponent', () => {
 
     expect(component.serverError()).toBe('Check the registration details and try again.');
     expect(component.registrationAccepted()).toBeFalse();
+  });
+
+  it('cancels an in-flight registration when destroyed', async () => {
+    component.form.setValue({
+      fullName: 'Candidate User',
+      email: 'candidate@engineering.org',
+      password: 'secure-password',
+      confirmPassword: 'secure-password'
+    });
+
+    const submission = component.submit();
+    const request = httpTesting.expectOne(`${environment.apiUrl}/auth/register`);
+
+    fixture.destroy();
+    await submission;
+
+    expect(request.cancelled).toBeTrue();
+    expect(component.registrationAccepted()).toBeFalse();
+    expect(component.serverError()).toBeNull();
   });
 });
