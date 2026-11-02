@@ -22,7 +22,6 @@ classDiagram
       +string passwordHash
       +string fullName
       +UserRole role
-      +int? targetJobId
     }
     class UserRole {
       <<enumeration>>
@@ -42,10 +41,6 @@ classDiagram
     }
     class SkillExpectation {
       +int targetLevel
-    }
-    class CompetencyDependency {
-      +int prerequisiteSkillId
-      +int dependentSkillId
     }
     class Question {
       +int id
@@ -126,25 +121,24 @@ classDiagram
     User --> UserRole : has
     User "0..*" --> "0..1" Job : selects target
     Job "1" *-- "1..*" SkillExpectation : defines baseline
-    Skill "1" <-- "0..*" SkillExpectation : measures
-    Skill "1" <-- "0..*" CompetencyDependency : prerequisite
-    Skill "1" <-- "0..*" CompetencyDependency : dependent
-    Skill "1" <-- "0..*" Question : assesses
+    SkillExpectation "0..*" --> "1" Skill : measures
+    Skill "0..*" --> "0..*" Skill : requires prerequisite
+    Question "0..*" --> "1" Skill : assesses
     Question "1" *-- "2..*" QuestionOption : offers
     User "1" --> "0..*" Assessment : takes
-    Job "1" <-- "0..*" Assessment : targets
+    Assessment "0..*" --> "1" Job : targets
     Assessment "1" *-- "1..*" AssessmentQuestion : contains
-    Question "1" <-- "0..*" AssessmentQuestion : selected question
+    AssessmentQuestion "0..*" --> "1" Question : references
     AssessmentQuestion "1" --> "0..1" Answer : receives
-    QuestionOption "1" <-- "0..*" Answer : chosen option
+    Answer "0..*" --> "1" QuestionOption : selects
     Assessment "1" *-- "0..1" AssessmentResult : produces
     AssessmentResult "1" *-- "1..*" SkillScore : summarizes
-    Skill "1" <-- "0..*" SkillScore : scored skill
+    SkillScore "0..*" --> "1" Skill : scored skill
     User "1" --> "0..*" LearningPath : receives
-    AssessmentResult "0..1" <-- "0..*" LearningPath : based on
+    LearningPath "0..*" --> "0..1" AssessmentResult : based on
     LearningPath "1" *-- "1..*" LearningPathItem : orders
-    Skill "1" <-- "0..*" LearningPathItem : develops
-    LearningResource "0..*" <-- "0..*" LearningPathItem : recommends
+    LearningPathItem "0..*" --> "1" Skill : develops
+    LearningPathItem "0..*" --> "0..*" LearningResource : recommends
     LearningResource "0..*" --> "0..*" Skill : mapped to
     LearningPath "0..*" --> "0..1" ModelVersion : produced by
 ```
@@ -159,7 +153,7 @@ This is the target MVP boundary. Internal ML/DevOps operators interact with deli
 flowchart LR
     learner["Learner / Candidate"]
     admin["Platform Administrator"]
-    ml["ML Recommendation Service"]
+    ml["ML Recommendation Service (System Actor)"]
 
     subgraph skillgap["SkillGap platform"]
       ucRegister([Register account])
@@ -198,12 +192,12 @@ flowchart LR
     admin --> ucManageQuestions
     admin --> ucManageResources
     admin --> ucValidateDag
-    ml --> ucRecommend
+    ucRecommend --- ml
 
-    ucStart -. "requires selected job and authenticated learner" .-> ucSelect
-    ucSubmit -. "includes" .-> ucScore
-    ucRecommend -. "uses" .-> ucScore
-    ucManageJobs -. "includes" .-> ucValidateDag
+    ucStart -. "<<include>>" .-> ucSelect
+    ucSubmit -. "<<include>>" .-> ucScore
+    ucRecommend -. "<<include>>" .-> ucScore
+    ucManageJobs -. "<<include>>" .-> ucValidateDag
 ```
 
 `Save and resume assessment` and `Track learning progress` are explicit product requirements, but their backend operations are absent from the current OpenAPI contract. Resource catalog management is P1, so it is shown for scope visibility and should not be read as committed MVP UI.
@@ -302,7 +296,7 @@ sequenceDiagram
     participant API as Spring Boot API
     participant DB as PostgreSQL
     participant ML as FastAPI ML service
-    participant Rules as Deterministic rule engine
+    participant Rules as Spring Boot API (Internal Rule Engine)
 
     Learner->>UI: Open recommendations for assessment result
     UI->>API: Request personalized learning path (designed flow)
@@ -383,11 +377,13 @@ flowchart TD
     Score --> Save[Persist answers and assessment result]
     Save --> Report[Show competency diagnostic]
     Report --> End((End))
-    Present -. "Pause/resume and autosave are specified, but API support is not yet defined." .-> Pause[Pause or leave session]
+    Present -. "Pause session" .-> Pause[Pause or leave session]
     Pause -. "Resume within 30 days" .-> Present
     Pause -. "Inactive over 30 days" .-> Expired[Warn and offer a fresh session]
     Expired --> Begin
 ```
+
+*Note: Pause/resume and per-answer autosave are specified in product documentation, but corresponding API endpoints are pending contract definition.*
 
 ### 4.2 Recommendation and remediation activity
 
