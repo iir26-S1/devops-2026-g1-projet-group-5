@@ -9,6 +9,7 @@ dist/
 **/dist/
 coverage/
 **/coverage/
+graphify-out/
 
 # Python / ML artifacts
 __pycache__/
