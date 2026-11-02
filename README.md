@@ -23,7 +23,7 @@ infrastructure/
 docs/
 ├── specifications/      Functional and technical specifications (Cahier des charges)
 ├── backlog/             Product backlog and user stories
-├── architecture/        Architecture documentation
+├── architecture/        Architecture documentation, including [UML diagrams](docs/architecture/uml.md)
 ├── api-contracts/       OpenAPI 3.0 service contracts
 └── decisions/           Architecture decision records (ADRs)
 compose.yaml              Local service orchestration
