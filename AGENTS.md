@@ -11,7 +11,7 @@ These rules apply to all AI coding agents (Antigravity, Copilot, Cursor, Claude 
 - **Code Reuse & Zero Duplication (DRY)**: Actively search and inspect existing code before writing any new function. Reuse existing methods, classes, and utilities. Never duplicate logic. If existing logic needs small adjustments, refactor it cleanly rather than creating parallel copies.
 - **No Silent Fallbacks or Mock Degradation (Fail-Fast)**: Do not write fallback mechanisms, fake return values, or degraded mock states to bypass errors. The solution must be fully correct and functional, or fail explicitly with structured errors. Never mask underlying defects with default fallbacks.
 - **No Emojis**: Never include emojis in source code, inline comments, commit messages, pull request titles/descriptions, issue trackers, or technical documentation. Maintain a sober, professional engineering standard.
-- **Minimal Dependencies**: Do not introduce new third-party libraries or npm/pip/maven dependencies without team alignment. Use standard library or already installed packages whenever possible.
+- **Dependencies & Boilerplate Reduction**: Avoid introducing unnecessary third-party libraries without team alignment. However, developer productivity libraries that eliminate boilerplate and reduce code complexity (such as Project Lombok in Spring Boot) are permitted and encouraged, provided annotation processors are properly configured in build tooling.
 
 ## 2. API Contract Compliance
 
