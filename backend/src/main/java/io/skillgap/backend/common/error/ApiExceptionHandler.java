@@ -1,5 +1,6 @@
 package io.skillgap.backend.common.error;
 
+import io.skillgap.backend.authentication.service.AuthenticationFailedException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
 import java.util.stream.Collectors;
@@ -13,11 +14,27 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @RestControllerAdvice
 public class ApiExceptionHandler {
 
+    @ExceptionHandler(AuthenticationFailedException.class)
+    public ResponseEntity<ProblemDetail> handleAuthenticationFailure(
+            AuthenticationFailedException exception,
+            HttpServletRequest request
+    ) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, exception.getMessage());
+        problem.setType(URI.create("https://skillgap.io/problems/authentication-failed"));
+        problem.setTitle("Authentication failed");
+        problem.setInstance(URI.create(request.getRequestURI()));
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(problem);
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ProblemDetail> handleValidation(
             MethodArgumentNotValidException exception,
             HttpServletRequest request
     ) {
+        if ("loginRequest".equals(exception.getBindingResult().getObjectName())) {
+            return handleAuthenticationFailure(new AuthenticationFailedException(), request);
+        }
+
         String detail = exception.getBindingResult().getAllErrors().stream()
                 .map(error -> error.getDefaultMessage() == null ? "Invalid request" : error.getDefaultMessage())
                 .distinct()

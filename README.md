@@ -31,8 +31,16 @@ compose.yaml              Local service orchestration
 
 ## Getting started
 
-The application services are scaffolded but not implemented yet. Once service
-images are available, start the local stack with:
+Copy the environment template and replace the JWT secret with a Base64-encoded
+value that decodes to at least 32 bytes:
+
+```bash
+cp .env.example .env
+openssl rand -base64 32
+```
+
+Set the generated value as `SKILLGAP_JWT_SECRET` in `.env`, then start the
+local stack:
 
 ```bash
 docker compose up --build

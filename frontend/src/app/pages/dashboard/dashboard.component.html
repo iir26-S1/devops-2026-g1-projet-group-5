@@ -1,0 +1,71 @@
+<section class="min-h-[calc(100vh-140px)] bg-surface-50 px-5 py-10 sm:px-8 sm:py-14 lg:px-12 lg:py-16">
+  <div class="mx-auto max-w-6xl">
+    @let state = profileState();
+    @if (state.status === 'ready') {
+      @let user = state.user;
+      <header class="grid gap-6 border-b border-surface-200 pb-10 lg:grid-cols-[1fr_auto] lg:items-end">
+        <div class="max-w-3xl">
+          <h1 class="m-0 text-3xl font-bold tracking-tight text-surface-900 sm:text-4xl">
+            Welcome back, {{ user.fullName }}.
+          </h1>
+          <p class="mb-0 mt-3 max-w-2xl text-sm leading-6 text-surface-600 sm:text-base">
+            Your protected workspace is active. Choose a target role when the profession catalog becomes available, then begin a diagnostic assessment.
+          </p>
+        </div>
+        <span class="font-mono text-xs font-semibold text-primary">{{ user.role }}</span>
+      </header>
+
+      <div class="grid gap-12 py-10 lg:grid-cols-12">
+        <section class="lg:col-span-7" aria-labelledby="profile-heading">
+          <h2 id="profile-heading" class="m-0 text-lg font-semibold text-surface-900">Account profile</h2>
+          <dl class="mb-0 mt-5 border-y border-surface-200">
+            <div class="grid gap-1 border-b border-surface-200 py-4 sm:grid-cols-[10rem_1fr] sm:items-center">
+              <dt class="text-xs font-semibold uppercase tracking-wide text-surface-500">Full name</dt>
+              <dd class="m-0 text-sm font-medium text-surface-900">{{ user.fullName }}</dd>
+            </div>
+            <div class="grid gap-1 border-b border-surface-200 py-4 sm:grid-cols-[10rem_1fr] sm:items-center">
+              <dt class="text-xs font-semibold uppercase tracking-wide text-surface-500">Email</dt>
+              <dd class="m-0 text-sm text-surface-700">{{ user.email }}</dd>
+            </div>
+            <div class="grid gap-1 py-4 sm:grid-cols-[10rem_1fr] sm:items-center">
+              <dt class="text-xs font-semibold uppercase tracking-wide text-surface-500">Account role</dt>
+              <dd class="m-0 text-sm text-surface-700">{{ user.role === 'LEARNER' ? 'Learner' : 'Administrator' }}</dd>
+            </div>
+          </dl>
+        </section>
+
+        <aside class="border-t border-surface-200 pt-8 lg:col-span-5 lg:border-l lg:border-t-0 lg:pl-10 lg:pt-0">
+          <h2 class="m-0 text-lg font-semibold text-surface-900">Next step</h2>
+          <p class="mb-6 mt-3 text-sm leading-6 text-surface-600">
+            Role selection and assessments are delivered by the next user stories. Your authenticated session is ready for those protected workflows.
+          </p>
+          <p-button
+            label="Return home"
+            icon="pi pi-arrow-left"
+            routerLink="/"
+            severity="secondary"
+            [outlined]="true">
+          </p-button>
+        </aside>
+      </div>
+    } @else if (state.status === 'error') {
+      <div class="border-y border-red-200 bg-red-50 px-4 py-8 text-red-800" role="alert">
+        <h1 class="m-0 text-xl font-semibold">Profile unavailable</h1>
+        <p class="mb-5 mt-2 text-sm leading-6">
+          Your protected profile could not be loaded. Please try again or sign in again if the problem continues.
+        </p>
+        <p-button
+          label="Try again"
+          icon="pi pi-refresh"
+          severity="danger"
+          [outlined]="true"
+          (onClick)="retry()">
+        </p-button>
+      </div>
+    } @else {
+      <div class="border-y border-surface-200 py-10" role="status">
+        <p class="m-0 text-sm text-surface-600">Loading your protected profile...</p>
+      </div>
+    }
+  </div>
+</section>

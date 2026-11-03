@@ -4,6 +4,28 @@ export interface RegisterRequest {
   fullName: string;
 }
 
+export interface LoginRequest {
+  email: string;
+  password: string;
+}
+
+export type UserRole = 'LEARNER' | 'ADMIN';
+
+export interface UserResponse {
+  id: number;
+  email: string;
+  fullName: string;
+  role: UserRole;
+  targetJobId: number | null;
+}
+
+export interface AuthResponse {
+  token: string;
+  tokenType: string;
+  expiresInSeconds: number;
+  user: UserResponse;
+}
+
 export interface ProblemDetail {
   type: string;
   title: string;
