@@ -1,0 +1,162 @@
+@startuml SkillGap_Domain_Class_Model
+!include _theme.puml
+
+title SkillGap - Target MVP Domain Class Model
+hide methods
+skinparam classAttributeIconSize 0
+
+enum UserRole {
+  LEARNER
+  ADMIN
+}
+
+enum AssessmentStatus {
+  DRAFT
+  IN_PROGRESS
+  PAUSED
+  SUBMITTED
+  EVALUATING
+  COMPLETED
+  EXPIRED
+  FAILED
+}
+
+enum MilestoneStatus {
+  LOCKED
+  AVAILABLE
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum RecommendationSource {
+  ML_MODEL
+  RULE_ENGINE
+}
+
+class UserAccount <<implemented core>> {
+  id: Long
+  email: String
+  passwordHash: String
+  fullName: String
+  role: UserRole
+}
+
+class JobProfile <<target>> {
+  id: Long
+  title: String
+  description: String
+  category: String
+}
+
+class Competency <<target>> {
+  id: Long
+  name: String
+  description: String
+}
+
+class JobCompetencyExpectation <<target>> {
+  id: Long
+  targetLevel: Integer
+}
+
+class CompetencyDependency <<target>> {
+  id: Long
+}
+
+class Question <<target>> {
+  id: Long
+  prompt: String
+  scenario: String
+  active: Boolean
+}
+
+class QuestionOption <<target>> {
+  id: Long
+  text: String
+  correct: Boolean
+}
+
+class AssessmentSession <<target>> {
+  id: Long
+  status: AssessmentStatus
+  startedAt: Instant
+  lastSavedAt: Instant
+  completedAt: Instant
+}
+
+class AssessmentAnswer <<target>> {
+  id: Long
+  answeredAt: Instant
+}
+
+class CompetencyResult <<target>> {
+  id: Long
+  observedLevel: Integer
+  targetLevel: Integer
+  gap: Integer
+  scorePercent: Decimal
+}
+
+class LearningPath <<target>> {
+  id: Long
+  recommendationSource: RecommendationSource
+  modelStatus: String
+  generatedAt: Instant
+}
+
+class LearningMilestone <<target>> {
+  id: Long
+  sequence: Integer
+  targetLevel: Integer
+  status: MilestoneStatus
+  completedAt: Instant
+}
+
+class LearningResource <<target>> {
+  id: String
+  title: String
+  provider: String
+  url: URI
+  difficulty: String
+  language: String
+  accessType: String
+  verifiedAt: LocalDate
+}
+
+UserAccount --> UserRole
+UserAccount "0..*" --> "0..1" JobProfile : selects target
+UserAccount "1" -- "0..*" AssessmentSession : owns
+JobProfile "1" -- "1..*" JobCompetencyExpectation
+Competency "1" -- "0..*" JobCompetencyExpectation
+Competency "prerequisite 1" <-- "0..*" CompetencyDependency
+Competency "dependent 1" <-- "0..*" CompetencyDependency
+Competency "1" -- "0..*" Question
+Question "1" *-- "2..*" QuestionOption
+AssessmentSession "0..*" --> "1" JobProfile : evaluates against
+AssessmentSession "1" *-- "0..*" AssessmentAnswer
+AssessmentAnswer "0..*" --> "1" Question
+AssessmentAnswer "0..*" --> "1" QuestionOption : selected
+AssessmentSession "1" *-- "0..*" CompetencyResult
+CompetencyResult "0..*" --> "1" Competency
+AssessmentSession "1" -- "0..1" LearningPath : produces
+LearningPath "1" *-- "1..*" LearningMilestone
+LearningMilestone "0..*" --> "1" Competency
+LearningMilestone "0..*" -- "0..*" LearningResource
+LearningResource "0..*" --> "1" Competency : teaches
+
+note right of CompetencyDependency
+  The backend validates this relationship as a DAG
+  and rejects cycles before recommendations consume it.
+end note
+
+note bottom of CompetencyResult
+  observedLevel and targetLevel are L1..L5.
+  gap = targetLevel - observedLevel.
+end note
+
+note bottom of UserAccount
+  Only this entity and UserRole currently exist in code.
+  Remaining classes capture the approved target MVP model.
+end note
+
+@enduml

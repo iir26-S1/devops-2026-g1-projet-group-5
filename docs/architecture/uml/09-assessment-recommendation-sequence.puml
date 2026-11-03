@@ -1,0 +1,89 @@
+@startuml SkillGap_Assessment_Recommendation_Sequence
+!include _theme.puml
+
+title SkillGap - Assessment, Diagnosis and Recommendation Sequence (Target MVP)
+autonumber
+
+actor Learner
+boundary "Angular SPA" as spa
+boundary "Spring REST API" as api
+control "Assessment Engine" as assessment
+control "Gap Calculator" as gap
+control "Learning Path Orchestrator" as orchestrator
+database "PostgreSQL" as db
+boundary "FastAPI ML Service" as ml
+control "Deterministic Rule Engine" as rules
+collections "Metrics and Logs" as telemetry
+
+Learner -> spa : Select target job
+spa -> api : POST /api/v1/assessments/start {jobId}\nAuthorization: Bearer JWT
+api -> assessment : createSession(learnerId, jobId)
+assessment -> db : Load job expectations and question bank
+db --> assessment : Competencies, target levels, questions
+assessment -> db : Persist assessment session
+assessment --> api : Session and question items
+api --> spa : 201 AssessmentSessionResponse
+
+loop Each answered question
+  Learner -> spa : Select option
+  spa -> api : Autosave answer [contract extension required]
+  api -> assessment : Validate ownership and answer
+  assessment -> db : Upsert answer and lastSavedAt
+  db --> assessment : saved
+  assessment --> spa : Save confirmation
+end
+
+opt Pause and resume [contract extension required]
+  Learner -> spa : Pause session
+  spa -> api : Persist PAUSED state
+  api -> db : Save status and inactivity expiry
+  Learner -> spa : Resume later
+  spa -> api : Load resumable session
+  api --> spa : Saved answers and next question
+end
+
+Learner -> spa : Submit final answers
+spa -> api : POST /api/v1/assessments/{id}/submit
+api -> assessment : validateAndScore(session, answers)
+assessment -> db : Load correct options and expectations
+db --> assessment : Scoring inputs
+assessment -> gap : Calculate observed L1..L5 and deltas
+gap --> assessment : Competency results
+assessment -> db : Persist results and SUBMITTED state
+assessment -> orchestrator : generatePath(learner, job, gaps)
+orchestrator -> db : Load validated competency DAG and resources
+db --> orchestrator : Prerequisites and catalog
+orchestrator -> ml : POST /api/v1/predict-gaps
+
+alt ML prediction and recommendation succeed within timeout
+  ml --> orchestrator : Priority gaps
+  orchestrator -> ml : POST /api/v1/recommend-learning-path
+  ml --> orchestrator : Ranked course recommendations
+  orchestrator -> orchestrator : Enforce prerequisite topological order
+  orchestrator -> db : Persist path, source=ML_MODEL
+  orchestrator -> telemetry : Record latency, model version and success
+else ML unavailable, invalid or too slow
+  orchestrator -> telemetry : Record degradation and fallback activation
+  orchestrator -> rules : Generate deterministic path from gaps and DAG
+  rules --> orchestrator : Ordered recommendations
+  orchestrator -> db : Persist path, source=RULE_ENGINE
+  orchestrator -> telemetry : Increment fallback metric
+else ML and rule engine both fail
+  orchestrator -> telemetry : Record terminal failure
+  orchestrator --> api : Recommendation failure
+  api --> spa : RFC 7807 problem response
+end
+
+orchestrator --> assessment : Learning path metadata
+assessment -> db : Mark session COMPLETED
+assessment --> api : Diagnostic results and path metadata
+api --> spa : 200 AssessmentResultResponse
+spa --> Learner : Show gaps and personalized path
+
+note right of api
+  Current backend-api.yaml returns assessment scores only.
+  Autosave, pause/resume and recommendation provenance
+  require contract-first additions before implementation.
+end note
+
+@enduml

@@ -1,0 +1,54 @@
+@startuml SkillGap_Assessment_State_Machine
+!include _theme.puml
+
+title SkillGap - Assessment Session State Machine (Target MVP)
+hide empty description
+
+[*] --> DRAFT : POST /assessments/start
+DRAFT : Session created
+DRAFT : Questions selected
+
+DRAFT --> IN_PROGRESS : learner begins
+IN_PROGRESS : Answer selection enabled
+IN_PROGRESS : Each answer is autosaved
+
+IN_PROGRESS --> PAUSED : pause and exit
+PAUSED : Answers retained
+PAUSED : 30-day inactivity policy applies
+PAUSED --> IN_PROGRESS : resume before expiry
+
+DRAFT --> EXPIRED : inactivity window elapsed
+PAUSED --> EXPIRED : inactivity window elapsed
+IN_PROGRESS --> EXPIRED : inactivity window elapsed
+
+IN_PROGRESS --> SUBMITTED : final submission
+SUBMITTED : Answers become immutable
+SUBMITTED --> EVALUATING : validation succeeds
+SUBMITTED --> IN_PROGRESS : validation fails and is recoverable
+
+EVALUATING : Calculate observed levels and gaps
+EVALUATING : Generate learning path
+EVALUATING --> COMPLETED : results and path persisted
+EVALUATING --> FAILED : ML and deterministic fallback both fail
+
+FAILED --> EVALUATING : explicit retry
+COMPLETED --> [*]
+EXPIRED --> [*]
+
+note right of EXPIRED
+  Expiration closes the active session. Product UX states
+  that server-confirmed answers are retained according to
+  policy rather than silently deleted.
+end note
+
+note right of COMPLETED
+  A reassessment creates a new session and preserves
+  the prior completed result for future comparison.
+end note
+
+note bottom of IN_PROGRESS
+  State endpoints and persistence semantics are target
+  behavior not yet specified in backend-api.yaml.
+end note
+
+@enduml

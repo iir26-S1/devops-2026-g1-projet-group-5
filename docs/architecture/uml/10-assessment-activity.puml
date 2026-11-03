@@ -1,0 +1,67 @@
+@startuml SkillGap_Assessment_Activity
+!include _theme.puml
+
+title SkillGap - End-to-End Learner Assessment Activity
+
+start
+:Browse target jobs;
+:Review L1-L5 competency expectations;
+
+if (Authenticated?) then (no)
+  :Register or sign in;
+endif
+
+:Select target job;
+:Start diagnostic session;
+:Load baseline questions;
+
+repeat
+  :Present scenario-based QCM item;
+  :Select one option;
+  :Validate and autosave answer;
+  if (Pause requested?) then (yes)
+    :Persist PAUSED state;
+    :Exit assessment workspace;
+    :Resume saved session within policy window;
+  endif
+  :Update competency evidence;
+  if (Confidence requires follow-up?) then (yes)
+    :Add adaptive follow-up question;
+  endif
+repeat while (Questions remain?) is (yes)
+
+:Submit assessment;
+:Calculate score and observed L1-L5 level per competency;
+:Calculate gap = target level - observed level;
+:Load validated competency prerequisite DAG;
+:Request ML gap priorities and recommendations;
+
+if (ML result valid within latency budget?) then (yes)
+  :Order model recommendations by prerequisites;
+  :Set source to ML_MODEL;
+else (no)
+  :Emit degradation log and metric;
+  :Run deterministic rule engine;
+  if (Fallback succeeds?) then (yes)
+    :Order fallback recommendations by prerequisites;
+    :Set source to RULE_ENGINE and degraded status;
+  else (no)
+    :Return RFC 7807 failure;
+    stop
+  endif
+endif
+
+:Persist results and learning path;
+:Display readiness summary and competency gaps;
+:Open personalized learning path;
+:Complete milestones and resources;
+
+stop
+
+note right
+  Assessment sessions are untimed and are expected
+  to contain approximately 14 to 24 questions for a
+  typical role profile. These are pilot assumptions.
+end note
+
+@enduml

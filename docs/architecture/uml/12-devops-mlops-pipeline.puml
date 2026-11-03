@@ -1,0 +1,72 @@
+@startuml SkillGap_DevOps_MLOps_Pipeline
+!include _theme.puml
+
+title SkillGap - CI/CD and MLOps Delivery Activity
+
+|Contributor|
+start
+:Create feat/fix/docs/chore branch from main;
+:Implement code, contract or infrastructure change;
+:Open pull request linked to an issue;
+
+|GitHub Actions|
+:Validate conventional PR title;
+:Build Angular, Spring Boot and FastAPI artifacts;
+:Run unit, integration and contract tests;
+:Run static analysis and security checks;
+
+if (Application checks pass?) then (no)
+  :Block merge and publish diagnostics;
+  stop
+else (yes)
+endif
+
+if (Model change included?) then (yes)
+  |MLOps Pipeline|
+  :Train with versioned dataset and parameters;
+  :Record experiment metadata and model artifact;
+  :Evaluate deterministic quality and regression gates;
+  if (Model promotion gate passes?) then (no)
+    :Reject candidate model;
+    stop
+  else (yes)
+    :Mark model version approved;
+  endif
+endif
+
+|Reviewer|
+:Review contract, code, tests and evidence;
+if (Approved?) then (no)
+  :Request changes;
+  stop
+else (yes)
+  :Merge to protected main;
+endif
+
+|GitHub Actions|
+:Build immutable container images;
+:Generate SBOM and image metadata;
+:Push images to registry;
+:Deploy to target environment;
+:Run health and smoke checks;
+
+if (Deployment healthy?) then (no)
+  :Stop promotion and roll back release;
+  stop
+else (yes)
+  :Promote release;
+endif
+
+|Observability|
+:Scrape service and model metrics;
+:Centralize structured logs;
+:Alert on SLO, error and fallback thresholds;
+stop
+
+note right
+  The repository currently implements a baseline GitHub
+  Actions CI workflow. Kubernetes, Terraform, full MLOps
+  automation and the observability stack are target scope.
+end note
+
+@enduml

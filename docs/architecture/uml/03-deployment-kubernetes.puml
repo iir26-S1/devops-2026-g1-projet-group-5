@@ -1,0 +1,78 @@
+@startuml SkillGap_Kubernetes_Deployment
+!include _theme.puml
+
+title SkillGap - Target Kubernetes Deployment
+left to right direction
+
+cloud "Internet" as internet
+
+node "Kubernetes Cluster" as cluster {
+  node "Ingress Layer" {
+    component "Ingress Controller\nTLS termination and routing" as ingress
+  }
+
+  node "Frontend Workload" {
+    artifact "frontend image" as frontendImage
+    component "Frontend Service" as frontendService
+    node "Angular / Nginx Pod(s)" as frontendPod
+  }
+
+  node "Backend Workload" {
+    artifact "backend image" as backendImage
+    component "Backend Service" as backendService
+    node "Spring Boot Pod(s)" as backendPod
+  }
+
+  node "ML Workload" {
+    artifact "ml-service image" as mlImage
+    component "ML Internal Service" as mlService
+    node "FastAPI Pod(s)" as mlPod
+  }
+
+  node "Data Layer" {
+    database "PostgreSQL\nPersistent volume" as postgres
+    folder "Model Artifact Store\nVersioned, read-only mount" as modelStore
+  }
+
+  node "Observability Namespace" {
+    component "Prometheus" as prometheus
+    component "Grafana" as grafana
+    component "Log Collector" as collector
+  }
+
+  frontendImage ..> frontendPod : deployed as
+  backendImage ..> backendPod : deployed as
+  mlImage ..> mlPod : deployed as
+  frontendPod -- frontendService
+  backendPod -- backendService
+  mlPod -- mlService
+}
+
+cloud "Container Registry" as registry
+actor "Platform Operator" as operator
+
+internet --> ingress : HTTPS 443
+ingress --> frontendService : /
+ingress --> backendService : /api/v1
+backendPod --> postgres : JDBC / TLS
+backendPod --> mlService : HTTP REST, cluster-internal
+mlPod --> modelStore : Load approved model
+backendPod --> prometheus : /actuator/prometheus
+mlPod --> prometheus : /metrics
+frontendPod --> collector : access logs
+backendPod --> collector : structured logs
+mlPod --> collector : structured logs
+prometheus --> grafana
+operator --> grafana : dashboards and alerts
+registry --> frontendImage
+registry --> backendImage
+registry --> mlImage
+
+note bottom of cluster
+  This is the specified target deployment. The current
+  infrastructure/kubernetes directory is not implemented yet.
+  Secrets, probes, resource limits, network policies and
+  autoscaling must be defined before production deployment.
+end note
+
+@enduml

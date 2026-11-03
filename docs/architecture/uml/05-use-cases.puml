@@ -1,0 +1,84 @@
+@startuml SkillGap_Use_Cases
+!include _theme.puml
+
+title SkillGap - Main Use Cases
+left to right direction
+
+actor Visitor
+actor "Learner / Candidate" as Learner
+actor "Pedagogical Administrator" as Admin
+actor "MLOps / DevOps Operator" as Operator
+
+Learner --|> Visitor
+
+rectangle "SkillGap Platform" {
+  usecase "Browse target jobs" as UC_Browse
+  usecase "View competency\nexpectations" as UC_Expectations
+  usecase "Register account" as UC_Register
+  usecase "Authenticate" as UC_Login
+  usecase "Select target job" as UC_Select
+  usecase "Start assessment" as UC_Start
+  usecase "Complete adaptive QCM" as UC_Assess
+  usecase "Autosave and resume\nsession" as UC_Save
+  usecase "Submit assessment" as UC_Submit
+  usecase "Calculate competency\ngaps" as UC_Gaps
+  usecase "Generate personalized\nlearning path" as UC_Path
+  usecase "Apply deterministic\nfallback" as UC_Fallback
+  usecase "Review diagnostic\nresults" as UC_Results
+  usecase "Track milestone\ncompletion" as UC_Progress
+
+  usecase "Manage job and\ncompetency taxonomy" as UC_Taxonomy
+  usecase "Manage question bank" as UC_Questions
+  usecase "Manage learning\nresource catalog" as UC_Resources
+
+  usecase "Train and version model" as UC_Train
+  usecase "Evaluate promotion gate" as UC_Evaluate
+  usecase "Deploy platform" as UC_Deploy
+  usecase "Monitor metrics and logs" as UC_Monitor
+
+  rectangle "Post-MVP P1" #F8FAFC {
+    usecase "Compare assessment history" as UC_History
+    usecase "View advanced analytics" as UC_Analytics
+    usecase "Administer dynamic RBAC" as UC_RBAC
+  }
+}
+
+Visitor --> UC_Browse
+Visitor --> UC_Expectations
+Visitor --> UC_Register
+Learner --> UC_Login
+Learner --> UC_Select
+Learner --> UC_Start
+Learner --> UC_Assess
+Learner --> UC_Save
+Learner --> UC_Submit
+Learner --> UC_Results
+Learner --> UC_Progress
+
+UC_Start .> UC_Login : <<include>>
+UC_Start .> UC_Select : <<include>>
+UC_Assess .> UC_Save : <<include>>
+UC_Submit .> UC_Gaps : <<include>>
+UC_Gaps .> UC_Path : <<include>>
+UC_Fallback .> UC_Path : <<extend>>\nML unavailable or slow
+UC_Results .> UC_Gaps : <<include>>
+
+Admin --> UC_Taxonomy
+Admin --> UC_Questions
+Admin --> UC_Resources
+Operator --> UC_Train
+Operator --> UC_Evaluate
+Operator --> UC_Deploy
+Operator --> UC_Monitor
+UC_Evaluate .> UC_Train : <<include>>
+
+Learner --> UC_History
+Learner --> UC_Analytics
+Admin --> UC_RBAC
+
+note bottom of UC_Save
+  P0 product requirement; autosave and pause/resume
+  operations are not yet present in backend-api.yaml.
+end note
+
+@enduml

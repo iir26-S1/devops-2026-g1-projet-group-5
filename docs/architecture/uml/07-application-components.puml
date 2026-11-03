@@ -1,0 +1,92 @@
+@startuml SkillGap_Application_Components
+!include _theme.puml
+
+title SkillGap - Application Modules and Dependencies
+left to right direction
+
+package "Angular Frontend" as frontend {
+  component "Public Pages" as publicPages
+  component "Authentication Feature" as authFeature
+  component "Assessment Feature" as assessmentFeature
+  component "Learning Path Feature" as learningFeature
+  component "Administration Feature" as adminFeature
+  component "Shared Domain UI" as sharedDomain
+  component "Shared Generic UI" as sharedUi
+  component "Typed API Clients" as apiClients
+
+  publicPages --> sharedUi
+  authFeature --> sharedUi
+  assessmentFeature --> sharedDomain
+  assessmentFeature --> sharedUi
+  learningFeature --> sharedDomain
+  learningFeature --> sharedUi
+  adminFeature --> sharedUi
+  publicPages --> apiClients
+  authFeature --> apiClients
+  assessmentFeature --> apiClients
+  learningFeature --> apiClients
+  adminFeature --> apiClients
+  sharedDomain --> sharedUi
+}
+
+package "Spring Boot Backend" as backend {
+  component "Web / DTO Layer" as webLayer
+  component "Authentication and Accounts" as accounts
+  component "Job and Competency Catalog" as catalog
+  component "Assessment Engine" as assessment
+  component "Gap Calculation" as gap
+  component "Learning Path Orchestrator" as learning
+  component "Deterministic Rule Engine" as fallback
+  component "Administration" as administration
+  component "Persistence Adapters" as persistence
+  component "ML HTTP Adapter" as mlAdapter
+  component "Security and RFC 7807" as crosscutting
+
+  webLayer --> accounts
+  webLayer --> catalog
+  webLayer --> assessment
+  webLayer --> learning
+  webLayer --> administration
+  webLayer --> crosscutting
+  assessment --> catalog
+  assessment --> gap
+  gap --> learning
+  learning --> catalog : validated DAG
+  learning --> mlAdapter
+  learning --> fallback : timeout / degradation
+  accounts --> persistence
+  catalog --> persistence
+  assessment --> persistence
+  learning --> persistence
+  administration --> persistence
+}
+
+package "FastAPI ML Service" as mlPackage {
+  component "Pydantic API Layer" as mlApi
+  component "Gap Predictor" as predictor
+  component "Recommendation Engine" as recommender
+  component "Model Loader" as loader
+  component "Model Telemetry" as telemetry
+
+  mlApi --> predictor
+  mlApi --> recommender
+  predictor --> loader
+  recommender --> loader
+  predictor --> telemetry
+  recommender --> telemetry
+}
+
+database "PostgreSQL" as postgres
+folder "Approved Model Artifacts" as artifacts
+
+apiClients --> webLayer : backend-api.yaml\nREST/JSON
+mlAdapter --> mlApi : ml-service-api.yaml\nREST/JSON
+persistence --> postgres : JPA / SQL
+loader --> artifacts
+
+note bottom of webLayer
+  Contract-first boundary: API changes are made in
+  docs/api-contracts before implementation changes.
+end note
+
+@enduml

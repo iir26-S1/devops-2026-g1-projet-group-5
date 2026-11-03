@@ -1,0 +1,70 @@
+@startuml SkillGap_Container_Architecture
+!include _theme.puml
+
+title SkillGap - Container and Service Architecture (Target MVP)
+left to right direction
+
+actor "Web User" as user
+actor "MLOps / DevOps\nOperator" as operator
+
+node "Client Device" {
+  component "Angular 18 SPA\nStandalone components\nPrimeNG + Tailwind" as spa
+}
+
+node "Application Platform" {
+  component "Web Server\nStatic Angular assets" as web
+  component "Spring Boot 3 API\nJava 21\nREST orchestration and business rules" as api
+  component "Deterministic\nRecommendation Rule Engine" as rules
+  component "FastAPI ML Service\nPython 3.11 + Pydantic\nGap prediction and recommendation" as ml
+  database "PostgreSQL 16\nTransactional system of record" as db
+  folder "Versioned Model\nArtifacts" as models
+}
+
+node "Observability" {
+  component "Prometheus\nMetrics" as prometheus
+  component "Grafana\nDashboards" as grafana
+  component "Centralized Logging\nTarget: ELK" as logging
+}
+
+cloud "Verified Learning\nResource Providers" as resources
+cloud "GitHub Actions and\nContainer Registry" as cicd
+
+user --> spa : HTTPS
+spa --> web : Load application
+spa --> api : REST/JSON over HTTPS\n/api/v1, JWT bearer token
+api --> db : Spring Data JPA / SQL
+api --> ml : Internal REST/JSON\n/api/v1
+api --> rules : Fallback after ML timeout\nor service degradation
+ml --> models : Load approved model version
+api --> resources : Persist and expose catalog links
+
+api --> prometheus : Application and business metrics
+ml --> prometheus : Model and fallback metrics
+prometheus --> grafana : PromQL
+api --> logging : Structured logs
+ml --> logging : Structured logs
+operator --> grafana : Inspect health and SLOs
+operator --> logging : Search correlated events
+cicd --> web : Publish frontend image
+cicd --> api : Publish backend image
+cicd --> ml : Publish ML service image
+
+note bottom of api
+  The Angular SPA communicates only with the Spring API.
+  The backend owns authorization, transactional state,
+  competency DAG validation and ML orchestration.
+end note
+
+note bottom of ml
+  Current ml-service directory is scaffold-only.
+  The OpenAPI contract defines /predict-gaps and
+  /recommend-learning-path.
+end note
+
+note bottom of rules
+  Successful fallback returns a normal result with
+  recommendationSource=RULE_ENGINE and degraded status.
+  Both contracts still require the documented metadata patch.
+end note
+
+@enduml

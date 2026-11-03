@@ -1,0 +1,35 @@
+@startuml SkillGap_Local_Compose_Deployment
+!include _theme.puml
+
+title SkillGap - Current Local Docker Compose Topology
+left to right direction
+
+actor "Developer" as developer
+
+node "Docker Host" {
+  frame "skillgap-net (bridge)" {
+    node "frontend container\nAngular static build\nHost port 4200 -> 80" as frontend
+    node "backend container\nSpring Boot\nHost port 8080 -> 8080" as backend
+    database "postgres container\nPostgreSQL 16 Alpine\nHost port 5432 -> 5432" as postgres
+  }
+  folder "postgres_data\nNamed volume" as volume
+}
+
+developer --> frontend : http://localhost:4200
+developer --> backend : http://localhost:8080/api/v1
+backend --> postgres : jdbc:postgresql://postgres:5432/skillgap
+postgres --> volume : persist database files
+frontend ..> backend : waits for health check before start
+backend ..> postgres : waits for healthy database
+
+note right of backend
+  Health endpoint: /api/v1/health
+end note
+
+note bottom of frontend
+  compose.yaml currently contains frontend, backend and
+  PostgreSQL only. The FastAPI service and observability
+  stack remain target architecture, not current topology.
+end note
+
+@enduml

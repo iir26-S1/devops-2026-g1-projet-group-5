@@ -1,0 +1,60 @@
+@startuml SkillGap_Registration_Sequence
+!include _theme.puml
+
+title SkillGap - Registration Sequence (Implemented)
+autonumber
+
+actor Visitor
+boundary "Angular RegisterComponent" as page
+control "AuthApiService" as client
+boundary "RegistrationController" as controller
+control "Bean Validation" as validation
+control "RegistrationService" as service
+control "PasswordEncoder" as encoder
+entity "UserAccountRepository" as repository
+database "PostgreSQL" as database
+
+Visitor -> page : Enter full name, email and password
+page -> page : Validate typed form
+page -> client : register(RegisterRequest)
+client -> controller : POST /api/v1/auth/register
+controller -> validation : Validate request DTO and password policy
+
+alt Invalid request
+  validation --> controller : Constraint violations
+  controller --> client : 400 application/problem+json
+  client --> page : Surface field or request error
+else Valid request
+  controller -> service : register(request)
+  service -> service : Normalize email and trim name
+  service -> encoder : encode(password)
+  encoder --> service : BCrypt hash
+  service -> repository : existsByEmail(normalizedEmail)
+  repository -> database : SELECT existence
+  database --> repository : exists / absent
+
+  alt Email already exists
+    repository --> service : true
+    service --> controller : complete without disclosure
+  else New email
+    repository --> service : false
+    service -> repository : saveAndFlush(UserAccount, LEARNER)
+    repository -> database : INSERT users
+    alt Concurrent duplicate insert
+      database --> repository : unique constraint violation
+      repository --> service : DataIntegrityViolationException
+      service -> repository : existsByEmail(normalizedEmail)
+      repository --> service : true
+      service --> controller : complete without disclosure
+    else Insert succeeds
+      database --> repository : persisted id
+      repository --> service : saved account
+      service --> controller : complete
+    end
+  end
+  controller --> client : 202 Accepted, empty body
+  client --> page : Registration accepted
+  page --> Visitor : Show non-enumerating confirmation
+end
+
+@enduml

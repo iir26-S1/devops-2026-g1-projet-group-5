@@ -1,0 +1,40 @@
+@startuml SkillGap_System_Context
+!include _theme.puml
+
+title SkillGap - System Context (Target MVP)
+left to right direction
+
+actor "Visitor" as visitor
+actor "Learner / Candidate" as learner
+actor "Pedagogical\nAdministrator" as admin
+actor "MLOps / DevOps\nOperator" as operator
+
+rectangle "SkillGap Platform\n\nEvaluates technical competencies against\na target job and produces a prerequisite-aware\npersonalized learning path." as skillgap #EFF6FF
+
+cloud "External Learning\nProviders" as providers
+cloud "GitHub and Container\nRegistry" as delivery
+cloud "Identity-aware Web\nBrowser" as browser
+
+visitor --> skillgap : Browse jobs and competency expectations
+learner --> skillgap : Register, authenticate, assess,\nreview gaps, follow learning path
+admin --> skillgap : Curate job taxonomy, competencies,\nquestions and learning resources
+operator --> skillgap : Train and validate models, deploy,\nmonitor and investigate incidents
+
+skillgap --> providers : Reference verified learning resources
+operator --> delivery : Review and promote changes
+delivery --> skillgap : CI/CD deployment artifacts
+learner -- browser
+visitor -- browser
+
+note bottom of skillgap
+  MVP boundary excludes recruiter workflows,
+  live coding sandboxes and certified PDF exports.
+end note
+
+legend right
+  |= Status |= Meaning |
+  | Target MVP | Required by PRODUCT.md and specifications |
+  | Implemented subset | Registration and shared Angular UI |
+endlegend
+
+@enduml
