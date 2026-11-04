@@ -23,7 +23,8 @@ export class AppComponent implements OnInit {
       { label: 'Careers', icon: 'pi pi-briefcase', routerLink: '/jobs' },
       { label: 'Assessments', icon: 'pi pi-check-circle', routerLink: '/assessments' },
       { label: 'Learning Path', icon: 'pi pi-compass', routerLink: '/learning-path' },
-      { label: 'UI Showcase', icon: 'pi pi-palette', routerLink: '/ui-showcase' }
+      { label: 'UI Showcase', icon: 'pi pi-palette', routerLink: '/ui-showcase' },
+      { label: 'Framework', icon: 'pi pi-cog', routerLink: '/admin/framework' }
     ];
   }
 }

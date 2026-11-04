@@ -6,11 +6,25 @@ export const routes: Routes = [
   {
     path: 'register',
     loadComponent: () =>
-      import('./features/auth/pages/register/register.component').then((m) => m.RegisterComponent)
+      import('./features/auth/pages/register/register.component').then((m) => m.RegisterComponent),
+  },
+  {
+    path: 'admin/framework',
+    loadComponent: () =>
+      import('./pages/admin/framework-admin.component').then((m) => m.FrameworkAdminComponent),
+  },
+  {
+    path: 'admin/roles',
+    redirectTo: 'admin/framework',
+    pathMatch: 'full',
   },
   {
     path: 'ui-showcase',
     loadComponent: () =>
-      import('./pages/ui-showcase/ui-showcase.component').then((m) => m.UiShowcaseComponent)
-  }
+      import('./pages/ui-showcase/ui-showcase.component').then((m) => m.UiShowcaseComponent),
+  },
+  {
+    path: '**',
+    redirectTo: '',
+  },
 ];
