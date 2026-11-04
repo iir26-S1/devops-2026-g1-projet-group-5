@@ -1,14 +1,17 @@
 package io.skillgap.backend.common.error;
 
+import jakarta.persistence.EntityNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
 import java.util.stream.Collectors;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.server.ResponseStatusException;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
@@ -25,9 +28,53 @@ public class ApiExceptionHandler {
                 .collect(Collectors.joining(" "));
 
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, detail);
-        problem.setType(URI.create("https://skillgap.io/problems/validation-error"));
+        problem.setType(URI.create("about:blank"));
         problem.setTitle("Request validation failed");
-        problem.setInstance(URI.create(request.getRequestURI()));
+        if (request != null) {
+            problem.setInstance(URI.create(request.getRequestURI()));
+        }
         return ResponseEntity.badRequest().body(problem);
+    }
+
+    @ExceptionHandler(EntityNotFoundException.class)
+    public ResponseEntity<ProblemDetail> handleNotFound(
+            EntityNotFoundException exception,
+            HttpServletRequest request
+    ) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, exception.getMessage());
+        problem.setType(URI.create("about:blank"));
+        problem.setTitle(HttpStatus.NOT_FOUND.getReasonPhrase());
+        if (request != null) {
+            problem.setInstance(URI.create(request.getRequestURI()));
+        }
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(problem);
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ProblemDetail> handleConflict(
+            DataIntegrityViolationException exception,
+            HttpServletRequest request
+    ) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
+        problem.setType(URI.create("about:blank"));
+        problem.setTitle(HttpStatus.CONFLICT.getReasonPhrase());
+        if (request != null) {
+            problem.setInstance(URI.create(request.getRequestURI()));
+        }
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(problem);
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<ProblemDetail> handleResponseStatus(
+            ResponseStatusException exception,
+            HttpServletRequest request
+    ) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(exception.getStatusCode(), exception.getReason());
+        problem.setType(URI.create("about:blank"));
+        problem.setTitle(exception.getStatusCode().toString());
+        if (request != null) {
+            problem.setInstance(URI.create(request.getRequestURI()));
+        }
+        return ResponseEntity.status(exception.getStatusCode()).body(problem);
     }
 }
