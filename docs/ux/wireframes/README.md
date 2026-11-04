@@ -6,6 +6,8 @@
 
 This directory contains the low-fidelity wireframes, structural zoning specifications, information hierarchies, and interaction state models for the complete SkillGap MVP. Grounded in the approved discovery report ([product-discovery-report.md](file:///home/yassineamjad/skillgap/docs/specifications/product-discovery-report.md)), product strategy ([product-strategy.md](file:///home/yassineamjad/skillgap/docs/strategy/product-strategy.md)), user journeys ([user-journeys.md](file:///home/yassineamjad/skillgap/docs/ux/user-journeys.md)), and information architecture ([information-architecture.md](file:///home/yassineamjad/skillgap/docs/ux/information-architecture.md)), these wireframes resolve structural layout, navigation flows, and technical content presentation before visual design begins.
 
+**High-fidelity design:** [SkillGap UI Design in Figma](https://www.figma.com/design/OdYsbo7wm7Ui7jj5Mryc0y)
+
 ### Design Principles at Wireframe Fidelity
 - **Structure Before Surface:** All layouts prioritize information hierarchy, scanability, and functional clarity using layout geometry, spacing, and weight. No brand fonts, color palettes, pastel badges, gradients, or decorative graphics are introduced at this stage.
 - **Realistic Production Content:** All wireframes use realistic engineering artifacts (e.g., Kubernetes Deployment manifests, Dockerfile snippets, Terraform state concepts, PromQL alerts) rather than generic placeholder text or dummy lorem ipsum.
