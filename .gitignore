@@ -39,3 +39,11 @@ venv/
 !.vscode/extensions.json
 .DS_Store
 Thumbs.db
+
+.postman/
+postman/
+
+.agents/skills/stack-diagram
+.vscode/settings.json
+skills-lock.json
+backend/.mvn/wrapper/mavenrc_pre.cmd
