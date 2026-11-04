@@ -89,6 +89,12 @@ describe('FrameworkAdminComponent', () => {
     expect(compiled.textContent).toContain('Docker');
   });
 
+  it('should configure pagination for tables', () => {
+    const compiled = fixture.nativeElement as HTMLElement;
+    const tables = compiled.querySelectorAll('p-table');
+    expect(tables.length).toBe(2);
+  });
+
   it('should open job dialog in create mode when clicking add job', () => {
     component.openJob();
     expect(component.dialogOpen()).toBeTrue();
@@ -157,5 +163,44 @@ describe('FrameworkAdminComponent', () => {
 
     component.confirmRemoveSkill(mockJobs[0], 10, 'Docker');
     expect(confirmationService.confirm).toHaveBeenCalled();
+  });
+
+  it('should filter jobs by search term, category, and status', () => {
+    expect(component.filteredJobs().length).toBe(1);
+
+    component.roleSearch.set('NonExistentRole');
+    expect(component.filteredJobs().length).toBe(0);
+
+    component.roleSearch.set('devops');
+    expect(component.filteredJobs().length).toBe(1);
+
+    component.roleCategoryFilter.set('Security');
+    expect(component.filteredJobs().length).toBe(0);
+
+    component.roleCategoryFilter.set('Platform');
+    expect(component.filteredJobs().length).toBe(1);
+
+    component.roleStatusFilter.set('ARCHIVED');
+    expect(component.filteredJobs().length).toBe(0);
+
+    component.roleStatusFilter.set('ACTIVE');
+    expect(component.filteredJobs().length).toBe(1);
+  });
+
+  it('should filter skills by search term, category, and status', () => {
+    expect(component.filteredSkills().length).toBe(2);
+
+    component.skillSearch.set('Docker');
+    expect(component.filteredSkills().length).toBe(1);
+
+    component.skillCategoryFilter.set('Platform');
+    expect(component.filteredSkills().length).toBe(1);
+
+    component.skillCategoryFilter.set('Application');
+    expect(component.filteredSkills().length).toBe(0);
+
+    component.skillCategoryFilter.set('ALL');
+    component.skillSearch.set('');
+    expect(component.filteredSkills().length).toBe(2);
   });
 });

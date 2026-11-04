@@ -1,11 +1,13 @@
 import { CommonModule } from '@angular/common';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ConfirmationService } from 'primeng/api';
 import { Button } from 'primeng/button';
 import { ConfirmDialog } from 'primeng/confirmdialog';
 import { Dialog } from 'primeng/dialog';
+import { IconField } from 'primeng/iconfield';
+import { InputIcon } from 'primeng/inputicon';
 import { InputNumber } from 'primeng/inputnumber';
 import { InputText } from 'primeng/inputtext';
 import { Select } from 'primeng/select';
@@ -24,10 +26,13 @@ type EditorKind = 'job' | 'skill' | 'assign' | 'level';
   standalone: true,
   imports: [
     CommonModule,
+    FormsModule,
     ReactiveFormsModule,
     Button,
     ConfirmDialog,
     Dialog,
+    IconField,
+    InputIcon,
     InputText,
     InputNumber,
     Select,
@@ -55,6 +60,80 @@ export class FrameworkAdminComponent {
   readonly selectedJobId = signal<number | null>(null);
   readonly selectedSkillId = signal<number | null>(null);
   readonly selectedSkillExpectation = signal<SkillExpectation | null>(null);
+
+  readonly roleSearch = signal<string>('');
+  readonly roleCategoryFilter = signal<string>('ALL');
+  readonly roleStatusFilter = signal<string>('ALL');
+
+  readonly skillSearch = signal<string>('');
+  readonly skillCategoryFilter = signal<string>('ALL');
+  readonly skillStatusFilter = signal<string>('ALL');
+
+  readonly categoryFilterOptions = [
+    { label: 'All Categories', value: 'ALL' },
+    { label: 'Application', value: 'Application' },
+    { label: 'Platform', value: 'Platform' },
+    { label: 'Infrastructure', value: 'Infrastructure' },
+    { label: 'Data', value: 'Data' },
+    { label: 'Security', value: 'Security' },
+  ];
+
+  readonly statusFilterOptions = [
+    { label: 'All Statuses', value: 'ALL' },
+    { label: 'Active', value: 'ACTIVE' },
+    { label: 'Archived', value: 'ARCHIVED' },
+  ];
+
+  readonly filteredJobs = computed(() => {
+    const term = this.roleSearch().trim().toLowerCase();
+    const cat = this.roleCategoryFilter();
+    const status = this.roleStatusFilter();
+
+    return this.jobs().filter((job) => {
+      const matchesCategory =
+        cat === 'ALL' || job.category.toLowerCase() === cat.toLowerCase();
+      const matchesStatus =
+        status === 'ALL' ||
+        (status === 'ACTIVE' && job.active) ||
+        (status === 'ARCHIVED' && !job.active);
+
+      if (!matchesCategory || !matchesStatus) return false;
+      if (!term) return true;
+
+      const matchesTitle = job.title.toLowerCase().includes(term);
+      const matchesDesc = (job.description || '').toLowerCase().includes(term);
+      const matchesCategoryText = job.category.toLowerCase().includes(term);
+      const matchesSkills = (job.skills || []).some((s) =>
+        s.name.toLowerCase().includes(term)
+      );
+
+      return matchesTitle || matchesDesc || matchesCategoryText || matchesSkills;
+    });
+  });
+
+  readonly filteredSkills = computed(() => {
+    const term = this.skillSearch().trim().toLowerCase();
+    const cat = this.skillCategoryFilter();
+    const status = this.skillStatusFilter();
+
+    return this.skills().filter((skill) => {
+      const matchesCategory =
+        cat === 'ALL' || skill.category.toLowerCase() === cat.toLowerCase();
+      const matchesStatus =
+        status === 'ALL' ||
+        (status === 'ACTIVE' && skill.active) ||
+        (status === 'ARCHIVED' && !skill.active);
+
+      if (!matchesCategory || !matchesStatus) return false;
+      if (!term) return true;
+
+      const matchesName = skill.name.toLowerCase().includes(term);
+      const matchesDesc = (skill.description || '').toLowerCase().includes(term);
+      const matchesCategoryText = skill.category.toLowerCase().includes(term);
+
+      return matchesName || matchesDesc || matchesCategoryText;
+    });
+  });
 
   readonly detailsForm = new FormGroup({
     name: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
@@ -358,6 +437,16 @@ export class FrameworkAdminComponent {
         next: () => this.saved('Competency removed from profession.'),
         error: (e) => this.fail(e),
       });
+  }
+
+  setRoleSearch(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    this.roleSearch.set(input?.value ?? '');
+  }
+
+  setSkillSearch(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    this.skillSearch.set(input?.value ?? '');
   }
 
   private saved(message: string): void {

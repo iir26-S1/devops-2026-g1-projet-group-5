@@ -13,6 +13,90 @@
   .p-menubar .p-menubar-root-list {
     flex-wrap: nowrap !important;
   }
+
+  /* Compact Table Paginator (proportional to p-datatable-sm) */
+  .p-paginator,
+  .p-datatable .p-paginator,
+  .p-datatable-sm .p-paginator {
+    padding: 0.35rem 0.75rem !important;
+    gap: 0.2rem !important;
+    border-top: 1px solid var(--p-surface-200) !important;
+    background-color: var(--p-surface-50) !important;
+    font-size: 0.75rem !important;
+  }
+
+  .p-paginator .p-paginator-content {
+    gap: 0.2rem !important;
+    align-items: center !important;
+  }
+
+  .p-paginator .p-paginator-page,
+  .p-paginator .p-paginator-first,
+  .p-paginator .p-paginator-prev,
+  .p-paginator .p-paginator-next,
+  .p-paginator .p-paginator-last {
+    min-width: 1.625rem !important;
+    width: 1.625rem !important;
+    height: 1.625rem !important;
+    font-size: 0.75rem !important;
+    border-radius: 3px !important;
+    padding: 0 !important;
+    color: var(--p-surface-700) !important;
+    line-height: 1.625rem !important;
+  }
+
+  .p-paginator .p-paginator-page:hover,
+  .p-paginator .p-paginator-first:hover,
+  .p-paginator .p-paginator-prev:hover,
+  .p-paginator .p-paginator-next:hover,
+  .p-paginator .p-paginator-last:hover {
+    background-color: var(--p-surface-200) !important;
+    color: var(--p-surface-900) !important;
+  }
+
+  .p-paginator .p-paginator-page.p-paginator-page-selected {
+    background-color: var(--p-primary-50) !important;
+    color: var(--p-primary-700) !important;
+    font-weight: 600 !important;
+    border: 1px solid var(--p-primary-200) !important;
+  }
+
+  .p-paginator .p-paginator-first-icon,
+  .p-paginator .p-paginator-prev-icon,
+  .p-paginator .p-paginator-next-icon,
+  .p-paginator .p-paginator-last-icon,
+  .p-paginator svg {
+    width: 0.7rem !important;
+    height: 0.7rem !important;
+    font-size: 0.7rem !important;
+  }
+
+  .p-paginator .p-paginator-rpp-dropdown,
+  .p-paginator .p-select {
+    height: 1.625rem !important;
+    min-width: 3.5rem !important;
+    font-size: 0.75rem !important;
+    margin-left: 0.35rem !important;
+    border-radius: 3px !important;
+    border-color: var(--p-surface-300) !important;
+    background-color: var(--p-surface-0) !important;
+  }
+
+  .p-paginator .p-select .p-select-label {
+    padding: 0.1rem 0.4rem !important;
+    font-size: 0.75rem !important;
+    line-height: 1.4rem !important;
+    font-family: "JetBrains Mono", ui-monospace, monospace !important;
+  }
+
+  .p-paginator .p-select .p-select-dropdown {
+    width: 1.25rem !important;
+  }
+
+  .p-paginator .p-select .p-select-dropdown svg {
+    width: 0.6rem !important;
+    height: 0.6rem !important;
+  }
 }
 
 html, body {
