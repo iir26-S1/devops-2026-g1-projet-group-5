@@ -1,0 +1,12 @@
+# Agent and skill vendors
+.agents/
+skills-lock.json
+
+# Build outputs
+target/
+dist/
+.angular/
+node_modules/
+
+# Workflows
+.github/
