@@ -49,7 +49,18 @@ jobs:
           fetch-depth: 0
       - name: Run Gitleaks
         run: |
-          docker run --rm -v "${{ github.workspace }}:/src:ro" ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f detect --source="/src" --redact --verbose
+          GITLEAKS_ARGS=(
+            detect
+            --source="/src"
+            --redact
+            --verbose
+          )
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            GITLEAKS_ARGS+=("--log-opts=--no-merges origin/${{ github.base_ref }}..HEAD")
+          fi
+          docker run --rm -v "${{ github.workspace }}:/src:ro" \
+            ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
+            "${GITLEAKS_ARGS[@]}"
 
   security-sast:
     name: SAST Code Analysis (Semgrep)
