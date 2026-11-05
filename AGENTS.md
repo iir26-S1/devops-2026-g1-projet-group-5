@@ -99,3 +99,44 @@ When browser access is available:
 6. Repeat until the result looks polished.
 
 Do not sacrifice design quality for implementation speed.
+
+## 6. Backend Architecture Standards (Spring Boot 3)
+
+### 6.1 Package-by-Feature with Layered Subtrees
+All backend code in `io.skillgap.backend` must be organized strictly by bounded business context (package-by-feature). Developers must not introduce flat multi-concern directories or clump multiple classes into a single file.
+
+- **Root Domain Packages**: Each business domain has its own top-level package (e.g., `framework`, `assessment`, `learningpath`, `account`, `authentication`).
+- **Shared Infrastructure**: Cross-cutting concerns belong exclusively in `io.skillgap.backend.common` (`common.config`, `common.error`).
+- **Standardized Subpackage Tree**: Every domain feature package must adhere to this five-layer layout:
+  - `domain`: JPA entities, domain aggregates, value objects, and domain enums. Never import DTOs or web types here.
+  - `repository`: Spring Data JPA repository interfaces. Dedicated file per repository. Custom queries must use derived queries or JPQL with `JOIN FETCH` / `@EntityGraph` to eliminate N+1 queries.
+  - `service`: Business validation, domain orchestration, and `@Transactional` boundaries. Never inject controllers or repository types from other domains directly.
+  - `mapper`: MapStruct interfaces annotated with `@Mapper(componentModel = "spring")`. No presentation mapping logic inside services or controllers.
+  - `web`: `@RestController` classes handling HTTP routing and Bean Validation (`@Valid`).
+  - `web.dto`: Immutable Java records for request and response payloads. Exactly one public record per file. Never reuse request DTOs as response DTOs. Never expose JPA entities in response payloads.
+
+### 6.2 Cross-Domain Interaction Rules
+- Controllers must only inject services from their own domain package.
+- Inter-feature communication must occur exclusively between `@Service` layers or via asynchronous events. Controllers must never query repositories from other bounded contexts.
+
+### 6.3 Lombok & MapStruct Conventions
+- **JPA Entities**: Use `@Getter`, `@Setter`, and `@NoArgsConstructor(access = AccessLevel.PROTECTED)`. Never use `@Data` or `@EqualsAndHashCode` on JPA entities to avoid infinite recursion and lazy-loading failures with Hibernate proxies.
+- **Spring Components**: Use `@RequiredArgsConstructor` for constructor-based dependency injection on services, mappers, and controllers. Never use `@Autowired` field injection.
+- **Logging**: Use `@Slf4j` for structured SLF4J logging. Never write `System.out.println`.
+- **Mappers**: Always use MapStruct with `componentModel = "spring"`. Keep mapping decoupled from business service methods.
+
+### 6.4 Error Handling & RFC 9457 Problem Details
+- Handle API exceptions centrally in `@RestControllerAdvice`.
+- Never hardcode external static URLs as problem `type` URIs. Use `about:blank`, relative paths, or environment-configurable base URIs.
+- Ensure HTTP response status matches the `status` field in the Problem Detail body.
+
+### 6.5 Integrated Agent Skills
+The following vetted agent skills in `.agents/skills/` govern Spring Boot development:
+- `layered-architecture`: Layer boundaries, DTO separation, and controller/service rules.
+- `spring-data-jpa`: Entity modeling conventions, N+1 query prevention, and projections.
+- `problem-details-rfc9457`: Standardized RFC 9457 problem detail error responses.
+- `rest-api-conventions`: REST resource naming, status code mapping, and pagination.
+- `transactional-patterns`: Transaction boundaries, read-only optimizations, and propagation.
+- `testing-pyramid`: Unit, slice, and integration testing structure with Mockito and Testcontainers.
+- `configuration-properties`: Type-safe configuration binding and validation.
+
