@@ -1,5 +1,6 @@
 package io.skillgap.backend.framework.service;
 
+import io.skillgap.backend.common.error.DuplicateResourceException;
 import io.skillgap.backend.framework.domain.Job;
 import io.skillgap.backend.framework.domain.JobSkillRequirement;
 import io.skillgap.backend.framework.domain.Skill;
@@ -17,9 +18,10 @@ import jakarta.persistence.EntityNotFoundException;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 @Service
 @Transactional
@@ -35,17 +37,18 @@ public class FrameworkService {
     @Transactional(readOnly = true)
     public List<JobResponse> jobs(boolean all) {
         List<Job> source = all ? jobs.findAllWithSkills() : jobs.findActiveWithSkills();
-        return mapper.toJobResponses(source);
+        return all ? mapper.toJobResponses(source) : mapper.toPublicJobResponses(source);
     }
 
     @Transactional(readOnly = true)
     public JobResponse job(Long id) {
-        return mapper.toJobResponse(requireJobWithSkills(id));
+        Job job = requireJobWithSkills(id);
+        return mapper.toPublicJobResponse(job);
     }
 
     public JobResponse createJob(JobRequest request) {
         if (jobs.existsByTitleIgnoreCase(request.title().trim())) {
-            throw new DataIntegrityViolationException("Profession title already exists");
+            throw new DuplicateResourceException("Profession title already exists");
         }
         Job job = new Job(request.title().trim(), request.description(), request.category().trim());
         return mapper.toJobResponse(jobs.save(job));
@@ -54,7 +57,7 @@ public class FrameworkService {
     public JobResponse updateJob(Long id, JobRequest request) {
         Job job = requireJob(id);
         if (jobs.existsByTitleIgnoreCaseAndIdNot(request.title().trim(), id)) {
-            throw new DataIntegrityViolationException("Profession title already exists");
+            throw new DuplicateResourceException("Profession title already exists");
         }
         job.update(request.title().trim(), request.description(), request.category().trim());
         return mapper.toJobResponse(job);
@@ -74,7 +77,7 @@ public class FrameworkService {
 
     public SkillResponse createSkill(SkillRequest request) {
         if (skills.existsByNameIgnoreCase(request.name().trim())) {
-            throw new DataIntegrityViolationException("Skill name already exists");
+            throw new DuplicateResourceException("Skill name already exists");
         }
         Skill skill = new Skill(request.name().trim(), request.category().trim(), request.description());
         return mapper.toSkillResponse(skills.save(skill));
@@ -83,7 +86,7 @@ public class FrameworkService {
     public SkillResponse updateSkill(Long id, SkillRequest request) {
         Skill skill = requireSkill(id);
         if (skills.existsByNameIgnoreCaseAndIdNot(request.name().trim(), id)) {
-            throw new DataIntegrityViolationException("Skill name already exists");
+            throw new DuplicateResourceException("Skill name already exists");
         }
         skill.update(request.name().trim(), request.category().trim(), request.description());
         return mapper.toSkillResponse(skill);
@@ -98,8 +101,11 @@ public class FrameworkService {
     public SkillExpectation assign(Long jobId, AssignRequest request) {
         Job job = requireJob(jobId);
         Skill skill = requireSkill(request.skillId());
+        if (!skill.isActive()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot assign an archived skill to a profession");
+        }
         if (links.existsByJobIdAndSkillId(jobId, skill.getId())) {
-            throw new DataIntegrityViolationException("Skill is already assigned");
+            throw new DuplicateResourceException("Skill is already assigned to this profession");
         }
         JobSkillRequirement requirement = links.save(new JobSkillRequirement(job, skill, request.targetLevel()));
         return mapper.toSkillExpectation(requirement);

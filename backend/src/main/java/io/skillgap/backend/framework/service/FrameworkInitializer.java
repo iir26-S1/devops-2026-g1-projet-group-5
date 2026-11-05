@@ -30,12 +30,7 @@ public class FrameworkInitializer {
 
     @Transactional
     public void seed(JobRepository jobs, SkillRepository skills, RequirementRepository links) {
-        if (jobs.count() > 0) {
-            log.info("Framework database already initialized with {} professions; skipping seed.", jobs.count());
-            return;
-        }
-
-        log.info("Initializing baseline engineering roles and competencies framework...");
+        log.info("Ensuring baseline engineering roles and competencies framework is initialized...");
         seedJob(
             jobs, skills, links,
             "DevOps Engineer",
@@ -97,7 +92,8 @@ public class FrameworkInitializer {
                 .orElseGet(() -> skills.save(new Skill(entry.getKey(), category, "Core competency: " + entry.getKey())));
 
             if (!links.existsByJobIdAndSkillId(job.getId(), skill.getId())) {
-                links.save(new JobSkillRequirement(job, skill, entry.getValue()));
+                JobSkillRequirement requirement = links.save(new JobSkillRequirement(job, skill, entry.getValue()));
+                job.getSkills().add(requirement);
             }
         }
     }

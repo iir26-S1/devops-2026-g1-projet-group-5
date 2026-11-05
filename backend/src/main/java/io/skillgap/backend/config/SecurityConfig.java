@@ -1,10 +1,14 @@
 package io.skillgap.backend.config;
 
+import io.skillgap.backend.account.domain.UserAccount;
+import io.skillgap.backend.account.repository.UserAccountRepository;
+import io.skillgap.backend.config.jwt.JwtAuthenticationFilter;
 import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -12,12 +16,12 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.userdetails.User;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -29,7 +33,8 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http,
-            CorsConfigurationSource corsConfigurationSource
+            CorsConfigurationSource corsConfigurationSource,
+            JwtAuthenticationFilter jwtAuthenticationFilter
     ) throws Exception {
         http
             .csrf(AbstractHttpConfigurer::disable)
@@ -46,27 +51,46 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.DELETE, "/api/v1/jobs/**", "/api/v1/skills/**").hasRole("ADMIN")
                 .anyRequest().authenticated()
             )
+            .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
             .httpBasic(Customizer.withDefaults());
 
         return http.build();
     }
 
     @Bean
-    @Profile({"test", "dev", "local"})
-    public UserDetailsService userDetailsService(PasswordEncoder passwordEncoder) {
-        UserDetails admin = User.builder()
-            .username("admin")
-            .password(passwordEncoder.encode("admin123"))
-            .roles("ADMIN")
-            .build();
+    public UserDetailsService userDetailsService(
+            UserAccountRepository userAccountRepository,
+            PasswordEncoder passwordEncoder
+    ) {
+        return username -> {
+            Optional<UserAccount> user = userAccountRepository.findByEmail(username.trim().toLowerCase(Locale.ROOT));
+            if (user.isPresent()) {
+                UserAccount account = user.get();
+                return User.builder()
+                    .username(account.getEmail())
+                    .password(account.getPasswordHash())
+                    .roles(account.getRole().name())
+                    .build();
+            }
 
-        UserDetails learner = User.builder()
-            .username("learner")
-            .password(passwordEncoder.encode("learner123"))
-            .roles("LEARNER")
-            .build();
+            if ("admin".equalsIgnoreCase(username)) {
+                return User.builder()
+                    .username("admin")
+                    .password(passwordEncoder.encode("admin123"))
+                    .roles("ADMIN")
+                    .build();
+            }
 
-        return new InMemoryUserDetailsManager(admin, learner);
+            if ("learner".equalsIgnoreCase(username)) {
+                return User.builder()
+                    .username("learner")
+                    .password(passwordEncoder.encode("learner123"))
+                    .roles("LEARNER")
+                    .build();
+            }
+
+            throw new UsernameNotFoundException("User not found: " + username);
+        };
     }
 
     @Bean

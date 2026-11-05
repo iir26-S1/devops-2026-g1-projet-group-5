@@ -69,14 +69,27 @@ export class FrameworkAdminComponent {
   readonly skillCategoryFilter = signal<string>('ALL');
   readonly skillStatusFilter = signal<string>('ALL');
 
-  readonly categoryFilterOptions = [
-    { label: 'All Categories', value: 'ALL' },
-    { label: 'Application', value: 'Application' },
-    { label: 'Platform', value: 'Platform' },
-    { label: 'Infrastructure', value: 'Infrastructure' },
-    { label: 'Data', value: 'Data' },
-    { label: 'Security', value: 'Security' },
-  ];
+  readonly roleCategoryOptions = computed(() => {
+    const rawCategories = this.jobs()
+      .map((j) => j.category)
+      .filter((c): c is string => Boolean(c && c.trim().length > 0));
+    const unique = Array.from(new Set(rawCategories)).sort((a, b) => a.localeCompare(b));
+    return [
+      { label: 'All Categories', value: 'ALL' },
+      ...unique.map((cat) => ({ label: cat, value: cat })),
+    ];
+  });
+
+  readonly skillCategoryOptions = computed(() => {
+    const rawCategories = this.skills()
+      .map((s) => s.category)
+      .filter((c): c is string => Boolean(c && c.trim().length > 0));
+    const unique = Array.from(new Set(rawCategories)).sort((a, b) => a.localeCompare(b));
+    return [
+      { label: 'All Categories', value: 'ALL' },
+      ...unique.map((cat) => ({ label: cat, value: cat })),
+    ];
+  });
 
   readonly statusFilterOptions = [
     { label: 'All Statuses', value: 'ALL' },

@@ -203,4 +203,39 @@ describe('FrameworkAdminComponent', () => {
     component.skillSearch.set('');
     expect(component.filteredSkills().length).toBe(2);
   });
+
+  it('should generate dynamic role and skill category filter options from loaded data including custom categories', () => {
+    component.jobs.set([
+      ...mockJobs,
+      {
+        id: 2,
+        title: 'Automation Lead',
+        category: 'Automation',
+        description: 'Lead automation',
+        active: true,
+        skills: [],
+      },
+    ]);
+
+    const roleCategories = component.roleCategoryOptions().map((o) => o.value);
+    expect(roleCategories).toContain('ALL');
+    expect(roleCategories).toContain('Platform');
+    expect(roleCategories).toContain('Automation');
+
+    component.skills.set([
+      ...mockSkills,
+      {
+        id: 30,
+        name: 'Ansible',
+        category: 'Automation',
+        description: 'Config management',
+        active: true,
+      },
+    ]);
+
+    const skillCategories = component.skillCategoryOptions().map((o) => o.value);
+    expect(skillCategories).toContain('ALL');
+    expect(skillCategories).toContain('Platform');
+    expect(skillCategories).toContain('Automation');
+  });
 });

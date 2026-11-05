@@ -1,7 +1,7 @@
 <header class="sticky top-0 z-50 bg-surface-0 border-b border-surface-200">
   <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
     <p-menubar
-      [model]="menuItems"
+      [model]="menuItems()"
       breakpoint="1024px"
       styleClass="border-none bg-transparent p-0 [&_.p-menubar-root-list]:flex-nowrap [&_.p-menubar-root-list]:items-center [&_.p-menubar-item-link]:text-xs [&_.p-menubar-item-link]:font-medium [&_.p-menubar-item-link]:px-2.5 [&_.p-menubar-item-link]:py-1.5 [&_.p-menubar-item-link]:whitespace-nowrap">
       <ng-template pTemplate="start">

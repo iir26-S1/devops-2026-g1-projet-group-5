@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { adminGuard } from './core/guards/admin.guard';
 import { HomeComponent } from './pages/home/home.component';
 
 export const routes: Routes = [
@@ -10,6 +11,7 @@ export const routes: Routes = [
   },
   {
     path: 'admin/framework',
+    canActivate: [adminGuard],
     loadComponent: () =>
       import('./pages/admin/framework-admin.component').then((m) => m.FrameworkAdminComponent),
   },

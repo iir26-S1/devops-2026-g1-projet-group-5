@@ -121,6 +121,88 @@ class ProfessionFrameworkIntegrationTests {
                     }
                     """))
             .andExpect(status().isConflict())
-            .andExpect(jsonPath("$.status").value(409));
+            .andExpect(jsonPath("$.status").value(409))
+            .andExpect(jsonPath("$.detail").value("Profession title already exists"));
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void cannotAssignArchivedSkillToProfession() throws Exception {
+        // Create a new skill
+        String skillResponse = mvc.perform(post("/api/v1/skills")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                      "name": "Deprecated Perl",
+                      "category": "Legacy",
+                      "description": "Old language"
+                    }
+                    """))
+            .andExpect(status().isCreated())
+            .andReturn().getResponse().getContentAsString();
+
+        // Extract ID (e.g. {"id":...})
+        org.json.JSONObject json = new org.json.JSONObject(skillResponse);
+        long skillId = json.getLong("id");
+
+        // Archive the skill
+        mvc.perform(patch("/api/v1/skills/" + skillId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"active\": false}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.active").value(false));
+
+        // Attempt to assign archived skill to profession 1
+        mvc.perform(post("/api/v1/jobs/1/skills")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"skillId\": " + skillId + ", \"targetLevel\": 3}"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.status").value(400))
+            .andExpect(jsonPath("$.detail").value(containsString("Cannot assign an archived skill")));
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void publicCareerResponsesExcludeArchivedLinkedSkills() throws Exception {
+        // Create and assign an active skill to job 2 (Cloud Architect)
+        String skillRes = mvc.perform(post("/api/v1/skills")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                      "name": "Temporary Skill For Archiving",
+                      "category": "Cloud",
+                      "description": "Will be archived"
+                    }
+                    """))
+            .andExpect(status().isCreated())
+            .andReturn().getResponse().getContentAsString();
+
+        long skillId = new org.json.JSONObject(skillRes).getLong("id");
+
+        mvc.perform(post("/api/v1/jobs/2/skills")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"skillId\": " + skillId + ", \"targetLevel\": 4}"))
+            .andExpect(status().isCreated());
+
+        // Verify it is present initially in public job 2
+        mvc.perform(get("/api/v1/jobs/2"))
+            .andExpect(status().isOk())
+            .andExpect(content().string(containsString("Temporary Skill For Archiving")));
+
+        // Archive the skill
+        mvc.perform(patch("/api/v1/skills/" + skillId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"active\": false}"))
+            .andExpect(status().isOk());
+
+        // Verify it is now FILTERED OUT in public job 2
+        mvc.perform(get("/api/v1/jobs/2"))
+            .andExpect(status().isOk())
+            .andExpect(content().string(org.hamcrest.Matchers.not(containsString("Temporary Skill For Archiving"))));
+
+        // Verify it STILL appears in admin job view
+        mvc.perform(get("/api/v1/admin/jobs"))
+            .andExpect(status().isOk())
+            .andExpect(content().string(containsString("Temporary Skill For Archiving")));
     }
 }

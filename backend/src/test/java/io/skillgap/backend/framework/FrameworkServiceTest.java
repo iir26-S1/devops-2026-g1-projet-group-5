@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import io.skillgap.backend.common.error.DuplicateResourceException;
 import io.skillgap.backend.framework.domain.Job;
 import io.skillgap.backend.framework.domain.JobSkillRequirement;
 import io.skillgap.backend.framework.domain.Skill;
@@ -30,6 +31,7 @@ import org.mapstruct.factory.Mappers;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.web.server.ResponseStatusException;
 
 @ExtendWith(MockitoExtension.class)
 class FrameworkServiceTest {
@@ -115,7 +117,7 @@ class FrameworkServiceTest {
         when(jobRepository.existsByTitleIgnoreCase("DevOps Engineer")).thenReturn(true);
 
         assertThatThrownBy(() -> service.createJob(request))
-            .isInstanceOf(DataIntegrityViolationException.class)
+            .isInstanceOf(DuplicateResourceException.class)
             .hasMessage("Profession title already exists");
     }
 
@@ -142,7 +144,7 @@ class FrameworkServiceTest {
         JobRequest update = new JobRequest("Existing Other Title", "New Desc", "New Cat");
 
         assertThatThrownBy(() -> service.updateJob(1L, update))
-            .isInstanceOf(DataIntegrityViolationException.class)
+            .isInstanceOf(DuplicateResourceException.class)
             .hasMessage("Profession title already exists");
     }
 
@@ -175,7 +177,7 @@ class FrameworkServiceTest {
         when(skillRepository.existsByNameIgnoreCase("Docker")).thenReturn(true);
 
         assertThatThrownBy(() -> service.createSkill(request))
-            .isInstanceOf(DataIntegrityViolationException.class)
+            .isInstanceOf(DuplicateResourceException.class)
             .hasMessage("Skill name already exists");
     }
 
@@ -201,7 +203,7 @@ class FrameworkServiceTest {
         SkillRequest update = new SkillRequest("Duplicate Skill", "New Cat", "New Desc");
 
         assertThatThrownBy(() -> service.updateSkill(2L, update))
-            .isInstanceOf(DataIntegrityViolationException.class)
+            .isInstanceOf(DuplicateResourceException.class)
             .hasMessage("Skill name already exists");
     }
 
@@ -245,8 +247,48 @@ class FrameworkServiceTest {
         when(requirementRepository.existsByJobIdAndSkillId(1L, skill.getId())).thenReturn(true);
 
         assertThatThrownBy(() -> service.assign(1L, request))
-            .isInstanceOf(DataIntegrityViolationException.class)
-            .hasMessage("Skill is already assigned");
+            .isInstanceOf(DuplicateResourceException.class)
+            .hasMessage("Skill is already assigned to this profession");
+    }
+
+    @Test
+    void assign_throwsBadRequestWhenSkillIsArchived() {
+        Job job = new Job("DevOps Engineer", "Desc", "Platform");
+        Skill archivedSkill = new Skill("Legacy Tech", "Platform", "Archived");
+        archivedSkill.setActive(false);
+        AssignRequest request = new AssignRequest(99L, 3);
+
+        when(jobRepository.findById(1L)).thenReturn(Optional.of(job));
+        when(skillRepository.findById(99L)).thenReturn(Optional.of(archivedSkill));
+
+        assertThatThrownBy(() -> service.assign(1L, request))
+            .isInstanceOf(ResponseStatusException.class)
+            .hasMessageContaining("Cannot assign an archived skill to a profession");
+    }
+
+    @Test
+    void jobs_filtersArchivedLinkedSkillsInPublicMode() {
+        Job job = new Job("DevOps Engineer", "Desc", "Platform");
+        Skill activeSkill = new Skill("Docker", "Platform", "Containers");
+        Skill archivedSkill = new Skill("Old Tech", "Platform", "Deprecated");
+        archivedSkill.setActive(false);
+
+        JobSkillRequirement activeLink = new JobSkillRequirement(job, activeSkill, 4);
+        JobSkillRequirement archivedLink = new JobSkillRequirement(job, archivedSkill, 2);
+        job.getSkills().add(activeLink);
+        job.getSkills().add(archivedLink);
+
+        when(jobRepository.findActiveWithSkills()).thenReturn(List.of(job));
+        when(jobRepository.findAllWithSkills()).thenReturn(List.of(job));
+
+        List<JobResponse> publicJobs = service.jobs(false);
+        assertThat(publicJobs).hasSize(1);
+        assertThat(publicJobs.get(0).skills()).hasSize(1);
+        assertThat(publicJobs.get(0).skills().get(0).name()).isEqualTo("Docker");
+
+        List<JobResponse> adminJobs = service.jobs(true);
+        assertThat(adminJobs).hasSize(1);
+        assertThat(adminJobs.get(0).skills()).hasSize(2);
     }
 
     @Test
