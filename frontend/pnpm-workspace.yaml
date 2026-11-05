@@ -1,0 +1,22 @@
+auditConfig:
+  ignoreCves:
+    # Angular 18 has no patched release for these advisories. The current client
+    # does not use i18n attribute bindings, dynamic SVG/MathML attributes,
+    # server rendering, hydration, transfer cache, protocol-relative API URLs,
+    # or untrusted date/number format strings. Reviewed 2026-11-04; remove this
+    # baseline when the application migrates to a supported Angular release.
+    # Review again by 2027-01-31 if that migration has not landed.
+    - CVE-2026-27970
+    - CVE-2026-32635
+    - CVE-2026-22610
+    - CVE-2025-66412
+    - CVE-2025-66035
+    - CVE-2026-54268
+    - CVE-2026-54266
+    - CVE-2026-50171
+    - CVE-2026-50170
+    - CVE-2026-54267
+    - CVE-2026-68945
+    - CVE-2026-69151
+    - CVE-2026-101896
+    - CVE-2026-111752

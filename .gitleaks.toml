@@ -1,0 +1,6 @@
+[allowlist]
+description = "Global allowlist for dummy test credentials and example configurations"
+paths = [
+  '''backend/src/test/resources/.*''',
+  '''\.env\.example$'''
+]
