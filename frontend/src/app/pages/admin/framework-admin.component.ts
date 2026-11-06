@@ -5,7 +5,6 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ConfirmationService } from 'primeng/api';
 import { Button } from 'primeng/button';
-import { ConfirmDialog } from 'primeng/confirmdialog';
 import { Dialog } from 'primeng/dialog';
 import { IconField } from 'primeng/iconfield';
 import { InputIcon } from 'primeng/inputicon';
@@ -30,7 +29,6 @@ type EditorKind = 'job' | 'skill' | 'assign' | 'level';
     FormsModule,
     ReactiveFormsModule,
     Button,
-    ConfirmDialog,
     Dialog,
     IconField,
     InputIcon,
@@ -43,7 +41,6 @@ type EditorKind = 'job' | 'skill' | 'assign' | 'level';
     FormFieldComponent,
     EmptyStateComponent,
   ],
-  providers: [ConfirmationService],
   templateUrl: './framework-admin.component.html',
 })
 export class FrameworkAdminComponent {
