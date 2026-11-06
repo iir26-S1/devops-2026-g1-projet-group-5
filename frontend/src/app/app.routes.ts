@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { adminGuard } from './core/guards/admin.guard';
 import { HomeComponent } from './pages/home/home.component';
 import { authGuard, guestGuard } from './features/auth/guards/auth.guard';
 
@@ -7,7 +8,18 @@ export const routes: Routes = [
   {
     path: 'register',
     loadComponent: () =>
-      import('./features/auth/pages/register/register.component').then((m) => m.RegisterComponent)
+      import('./features/auth/pages/register/register.component').then((m) => m.RegisterComponent),
+  },
+  {
+    path: 'admin/framework',
+    canActivate: [adminGuard],
+    loadComponent: () =>
+      import('./pages/admin/framework-admin.component').then((m) => m.FrameworkAdminComponent),
+  },
+  {
+    path: 'admin/roles',
+    redirectTo: 'admin/framework',
+    pathMatch: 'full',
   },
   {
     path: 'login',
@@ -24,6 +36,10 @@ export const routes: Routes = [
   {
     path: 'ui-showcase',
     loadComponent: () =>
-      import('./pages/ui-showcase/ui-showcase.component').then((m) => m.UiShowcaseComponent)
-  }
+      import('./pages/ui-showcase/ui-showcase.component').then((m) => m.UiShowcaseComponent),
+  },
+  {
+    path: '**',
+    redirectTo: '',
+  },
 ];
