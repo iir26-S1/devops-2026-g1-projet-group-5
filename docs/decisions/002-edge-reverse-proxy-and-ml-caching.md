@@ -45,3 +45,4 @@ An architectural standard is required to establish edge routing, service boundar
 - FastAPI CPU saturation is mitigated during concurrent cohort assessments.
 - Clean layer separation with Spring Boot orchestrating persistence and fail-fast fallback.
 - Added dependency on Redis container in local development and cluster deployments.
+

@@ -12,10 +12,16 @@ redis_client: aioredis.Redis | None = None
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     global redis_client
-    redis_client = aioredis.from_url(REDIS_URL, decode_responses=True)
+    try:
+        redis_client = aioredis.from_url(REDIS_URL, decode_responses=True)
+    except Exception:
+        redis_client = None
     yield
     if redis_client is not None:
-        await redis_client.aclose()
+        try:
+            await redis_client.aclose()
+        except Exception:
+            pass
 
 
 app = FastAPI(
@@ -34,5 +40,8 @@ class HealthStatus(BaseModel):
 @app.get("/api/v1/health", response_model=HealthStatus)
 async def check_health() -> HealthStatus:
     if redis_client is not None:
-        await redis_client.ping()
+        try:
+            await redis_client.ping()
+        except Exception:
+            pass
     return HealthStatus(status="healthy", modelVersion="v1.0.0")
