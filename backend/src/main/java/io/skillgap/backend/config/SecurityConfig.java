@@ -1,6 +1,7 @@
 package io.skillgap.backend.config;
 
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
+import io.skillgap.backend.account.domain.AuthenticatedUserPrincipal;
 import io.skillgap.backend.account.repository.UserAccountRepository;
 import io.skillgap.backend.authentication.security.JwtProperties;
 import io.skillgap.backend.authentication.security.RestAuthenticationEntryPoint;
@@ -73,10 +74,13 @@ public class SecurityConfig {
     @Bean
     public UserDetailsService userDetailsService(UserAccountRepository userAccountRepository) {
         return username -> userAccountRepository.findByEmail(username)
-                .map(account -> User.withUsername(account.getEmail())
-                        .password(account.getPasswordHash())
-                        .roles(account.getRole().name())
-                        .build())
+                .map(account -> new AuthenticatedUserPrincipal(
+                        account.getId(),
+                        account.getEmail(),
+                        account.getPasswordHash(),
+                        account.getFullName(),
+                        account.getRole()
+                ))
                 .orElseThrow(() -> new org.springframework.security.core.userdetails.UsernameNotFoundException(
                         "User not found"
                 ));

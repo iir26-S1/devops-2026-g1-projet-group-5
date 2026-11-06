@@ -10,6 +10,11 @@ describe('resolvePostLoginRedirect', () => {
     expect(resolvePostLoginRedirect('https://malicious.example')).toBe('/dashboard');
   });
 
+  it('rejects authentication routes to avoid redirect loops', () => {
+    expect(resolvePostLoginRedirect('/login')).toBe('/dashboard');
+    expect(resolvePostLoginRedirect('/register')).toBe('/dashboard');
+  });
+
   it('uses the dashboard when no destination is supplied', () => {
     expect(resolvePostLoginRedirect(null)).toBe('/dashboard');
   });

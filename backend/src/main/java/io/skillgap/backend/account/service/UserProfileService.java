@@ -1,19 +1,19 @@
 package io.skillgap.backend.account.service;
 
 import io.skillgap.backend.account.repository.UserAccountRepository;
+import io.skillgap.backend.account.web.dto.UserResponse;
 import io.skillgap.backend.authentication.service.AuthenticationFailedException;
-import io.skillgap.backend.authentication.web.dto.UserResponse;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@RequiredArgsConstructor
 public class UserProfileService {
 
     private final UserAccountRepository userAccountRepository;
 
-    public UserProfileService(UserAccountRepository userAccountRepository) {
-        this.userAccountRepository = userAccountRepository;
-    }
-
+    @Transactional(readOnly = true)
     public UserResponse getCurrentUser(String subject) {
         long userId;
         try {

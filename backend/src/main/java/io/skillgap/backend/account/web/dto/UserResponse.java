@@ -1,5 +1,6 @@
-package io.skillgap.backend.authentication.web.dto;
+package io.skillgap.backend.account.web.dto;
 
+import io.skillgap.backend.account.domain.AuthenticatedUserPrincipal;
 import io.skillgap.backend.account.domain.UserAccount;
 import io.skillgap.backend.account.domain.UserRole;
 
@@ -16,6 +17,16 @@ public record UserResponse(
                 user.getEmail(),
                 user.getFullName(),
                 user.getRole(),
+                null
+        );
+    }
+
+    public static UserResponse from(AuthenticatedUserPrincipal principal) {
+        return new UserResponse(
+                principal.id(),
+                principal.email(),
+                principal.fullName(),
+                principal.role(),
                 null
         );
     }

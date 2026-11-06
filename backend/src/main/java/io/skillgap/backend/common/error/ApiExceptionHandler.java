@@ -20,7 +20,7 @@ public class ApiExceptionHandler {
             HttpServletRequest request
     ) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, exception.getMessage());
-        problem.setType(URI.create("https://skillgap.io/problems/authentication-failed"));
+        problem.setType(URI.create("about:blank"));
         problem.setTitle("Authentication failed");
         problem.setInstance(URI.create(request.getRequestURI()));
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(problem);
@@ -42,7 +42,7 @@ public class ApiExceptionHandler {
                 .collect(Collectors.joining(" "));
 
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, detail);
-        problem.setType(URI.create("https://skillgap.io/problems/validation-error"));
+        problem.setType(URI.create("about:blank"));
         problem.setTitle("Request validation failed");
         problem.setInstance(URI.create(request.getRequestURI()));
         return ResponseEntity.badRequest().body(problem);
