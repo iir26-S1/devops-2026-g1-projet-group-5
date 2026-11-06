@@ -5,6 +5,7 @@ import { environment } from '../../../environments/environment';
 import {
   ActiveStatusRequest,
   Job,
+  JobDetail,
   JobRequest,
   JobSkillLevelRequest,
   JobSkillRequest,
@@ -18,8 +19,12 @@ export class FrameworkApiService {
   private readonly http = inject(HttpClient);
   private readonly base = environment.apiUrl;
 
-  jobs(): Observable<Job[]> {
-    return this.http.get<Job[]>(`${this.base}/admin/jobs`);
+  jobs(): Observable<JobDetail[]> {
+    return this.http.get<JobDetail[]>(`${this.base}/admin/jobs`);
+  }
+
+  publicJobs(): Observable<Job[]> {
+    return this.http.get<Job[]>(`${this.base}/jobs`);
   }
 
   skills(): Observable<Skill[]> {

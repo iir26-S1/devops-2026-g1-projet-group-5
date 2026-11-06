@@ -16,8 +16,10 @@ import io.skillgap.backend.framework.repository.RequirementRepository;
 import io.skillgap.backend.framework.repository.SkillRepository;
 import io.skillgap.backend.framework.service.FrameworkService;
 import io.skillgap.backend.framework.web.dto.AssignRequest;
+import io.skillgap.backend.framework.web.dto.JobDetailResponse;
 import io.skillgap.backend.framework.web.dto.JobRequest;
 import io.skillgap.backend.framework.web.dto.JobResponse;
+import io.skillgap.backend.framework.web.dto.JobSkillRequest;
 import io.skillgap.backend.framework.web.dto.SkillExpectation;
 import io.skillgap.backend.framework.web.dto.SkillRequest;
 import io.skillgap.backend.framework.web.dto.SkillResponse;
@@ -31,7 +33,6 @@ import org.mapstruct.factory.Mappers;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.web.server.ResponseStatusException;
 
 @ExtendWith(MockitoExtension.class)
 class FrameworkServiceTest {
@@ -84,7 +85,7 @@ class FrameworkServiceTest {
         Job job = new Job("Cloud Architect", "Cloud systems", "Infrastructure");
         when(jobRepository.findByIdWithSkills(1L)).thenReturn(Optional.of(job));
 
-        JobResponse response = service.job(1L);
+        JobDetailResponse response = service.job(1L);
 
         assertThat(response.title()).isEqualTo("Cloud Architect");
         assertThat(response.category()).isEqualTo("Infrastructure");
@@ -256,14 +257,14 @@ class FrameworkServiceTest {
         Job job = new Job("DevOps Engineer", "Desc", "Platform");
         Skill archivedSkill = new Skill("Legacy Tech", "Platform", "Archived");
         archivedSkill.setActive(false);
-        AssignRequest request = new AssignRequest(99L, 3);
+        JobSkillRequest request = new JobSkillRequest(99L, 3);
 
         when(jobRepository.findById(1L)).thenReturn(Optional.of(job));
         when(skillRepository.findById(99L)).thenReturn(Optional.of(archivedSkill));
 
         assertThatThrownBy(() -> service.assign(1L, request))
-            .isInstanceOf(ResponseStatusException.class)
-            .hasMessageContaining("Cannot assign an archived skill to a profession");
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessage("Cannot assign an archived skill to a profession");
     }
 
     @Test
@@ -278,15 +279,14 @@ class FrameworkServiceTest {
         job.getSkills().add(activeLink);
         job.getSkills().add(archivedLink);
 
-        when(jobRepository.findActiveWithSkills()).thenReturn(List.of(job));
+        when(jobRepository.findByIdWithSkills(1L)).thenReturn(Optional.of(job));
         when(jobRepository.findAllWithSkills()).thenReturn(List.of(job));
 
-        List<JobResponse> publicJobs = service.jobs(false);
-        assertThat(publicJobs).hasSize(1);
-        assertThat(publicJobs.get(0).skills()).hasSize(1);
-        assertThat(publicJobs.get(0).skills().get(0).name()).isEqualTo("Docker");
+        JobDetailResponse publicJob = service.job(1L);
+        assertThat(publicJob.skills()).hasSize(1);
+        assertThat(publicJob.skills().get(0).name()).isEqualTo("Docker");
 
-        List<JobResponse> adminJobs = service.jobs(true);
+        List<JobDetailResponse> adminJobs = service.adminJobs();
         assertThat(adminJobs).hasSize(1);
         assertThat(adminJobs.get(0).skills()).hasSize(2);
     }

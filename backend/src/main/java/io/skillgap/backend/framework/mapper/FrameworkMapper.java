@@ -3,6 +3,7 @@ package io.skillgap.backend.framework.mapper;
 import io.skillgap.backend.framework.domain.Job;
 import io.skillgap.backend.framework.domain.JobSkillRequirement;
 import io.skillgap.backend.framework.domain.Skill;
+import io.skillgap.backend.framework.web.dto.JobDetailResponse;
 import io.skillgap.backend.framework.web.dto.JobResponse;
 import io.skillgap.backend.framework.web.dto.SkillExpectation;
 import io.skillgap.backend.framework.web.dto.SkillResponse;
@@ -15,18 +16,24 @@ import org.mapstruct.Named;
 @Mapper(componentModel = "spring")
 public interface FrameworkMapper {
 
-    @Named("fullJob")
+    @Named("summaryJob")
     JobResponse toJobResponse(Job job);
 
-    @IterableMapping(qualifiedByName = "fullJob")
+    @IterableMapping(qualifiedByName = "summaryJob")
     List<JobResponse> toJobResponses(List<Job> jobs);
 
-    @Named("publicJob")
-    @Mapping(target = "skills", expression = "java(mapActiveSkills(job))")
-    JobResponse toPublicJobResponse(Job job);
+    @Named("fullJobDetail")
+    JobDetailResponse toJobDetailResponse(Job job);
 
-    @IterableMapping(qualifiedByName = "publicJob")
-    List<JobResponse> toPublicJobResponses(List<Job> jobs);
+    @IterableMapping(qualifiedByName = "fullJobDetail")
+    List<JobDetailResponse> toJobDetailResponses(List<Job> jobs);
+
+    @Named("publicJobDetail")
+    @Mapping(target = "skills", expression = "java(mapActiveSkills(job))")
+    JobDetailResponse toPublicJobDetailResponse(Job job);
+
+    @IterableMapping(qualifiedByName = "publicJobDetail")
+    List<JobDetailResponse> toPublicJobDetailResponses(List<Job> jobs);
 
     SkillResponse toSkillResponse(Skill skill);
 

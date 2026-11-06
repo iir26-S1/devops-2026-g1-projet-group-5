@@ -50,22 +50,6 @@ export class AuthService {
 
   private parseTokenRole(token: string): string | null {
     const trimmed = token.trim();
-
-    if (trimmed.startsWith('Basic ')) {
-      try {
-        const decoded = atob(trimmed.slice(6).trim());
-        const username = decoded.split(':')[0].toLowerCase();
-        if (username === 'admin') {
-          return 'ADMIN';
-        }
-        if (username === 'learner') {
-          return 'LEARNER';
-        }
-      } catch {
-        return null;
-      }
-    }
-
     const jwtString = trimmed.startsWith('Bearer ') ? trimmed.slice(7).trim() : trimmed;
     const segments = jwtString.split('.');
     if (segments.length === 3) {

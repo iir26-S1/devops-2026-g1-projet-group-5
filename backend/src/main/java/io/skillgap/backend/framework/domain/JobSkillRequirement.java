@@ -33,7 +33,7 @@ public class JobSkillRequirement {
     @JoinColumn(name = "job_id", nullable = false)
     private Job job;
 
-    @ManyToOne(optional = false, fetch = FetchType.EAGER)
+    @ManyToOne(optional = false, fetch = FetchType.LAZY)
     @JoinColumn(name = "skill_id", nullable = false)
     private Skill skill;
 

@@ -1,4 +1,5 @@
 import { CommonModule } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -186,7 +187,7 @@ export class FrameworkAdminComponent {
 
   readonly availableSkills = computed(() =>
     this.skills().filter(
-      (s) => s.active && !this.selectedJob()?.skills.some((l) => l.skillId === s.id)
+      (s) => s.active && !(this.selectedJob()?.skills ?? []).some((l) => l.skillId === s.id)
     )
   );
 
@@ -470,6 +471,22 @@ export class FrameworkAdminComponent {
   }
 
   private fail(error: unknown): void {
+    if (error instanceof HttpErrorResponse && error.error) {
+      if (typeof error.error === 'object' && error.error !== null) {
+        const problem = error.error as { detail?: string; title?: string };
+        if (problem.detail) {
+          this.error.set(problem.detail);
+          return;
+        }
+        if (problem.title) {
+          this.error.set(problem.title);
+          return;
+        }
+      } else if (typeof error.error === 'string') {
+        this.error.set(error.error);
+        return;
+      }
+    }
     this.error.set(
       error instanceof Error
         ? error.message

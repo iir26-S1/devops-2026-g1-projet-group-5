@@ -9,8 +9,10 @@ import io.skillgap.backend.framework.repository.JobRepository;
 import io.skillgap.backend.framework.repository.RequirementRepository;
 import io.skillgap.backend.framework.repository.SkillRepository;
 import io.skillgap.backend.framework.web.dto.AssignRequest;
+import io.skillgap.backend.framework.web.dto.JobDetailResponse;
 import io.skillgap.backend.framework.web.dto.JobRequest;
 import io.skillgap.backend.framework.web.dto.JobResponse;
+import io.skillgap.backend.framework.web.dto.JobSkillRequest;
 import io.skillgap.backend.framework.web.dto.SkillExpectation;
 import io.skillgap.backend.framework.web.dto.SkillRequest;
 import io.skillgap.backend.framework.web.dto.SkillResponse;
@@ -18,10 +20,8 @@ import jakarta.persistence.EntityNotFoundException;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 @Service
 @Transactional
@@ -35,15 +35,25 @@ public class FrameworkService {
     private final FrameworkMapper mapper;
 
     @Transactional(readOnly = true)
-    public List<JobResponse> jobs(boolean all) {
-        List<Job> source = all ? jobs.findAllWithSkills() : jobs.findActiveWithSkills();
-        return all ? mapper.toJobResponses(source) : mapper.toPublicJobResponses(source);
+    public List<JobResponse> publicJobs() {
+        return mapper.toJobResponses(jobs.findActiveWithSkills());
     }
 
     @Transactional(readOnly = true)
-    public JobResponse job(Long id) {
+    public List<JobDetailResponse> adminJobs() {
+        return mapper.toJobDetailResponses(jobs.findAllWithSkills());
+    }
+
+    @Transactional(readOnly = true)
+    public List<JobResponse> jobs(boolean all) {
+        List<Job> source = all ? jobs.findAllWithSkills() : jobs.findActiveWithSkills();
+        return mapper.toJobResponses(source);
+    }
+
+    @Transactional(readOnly = true)
+    public JobDetailResponse job(Long id) {
         Job job = requireJobWithSkills(id);
-        return mapper.toPublicJobResponse(job);
+        return mapper.toPublicJobDetailResponse(job);
     }
 
     public JobResponse createJob(JobRequest request) {
@@ -98,17 +108,21 @@ public class FrameworkService {
         return mapper.toSkillResponse(skill);
     }
 
-    public SkillExpectation assign(Long jobId, AssignRequest request) {
+    public SkillExpectation assign(Long jobId, JobSkillRequest request) {
         Job job = requireJob(jobId);
         Skill skill = requireSkill(request.skillId());
         if (!skill.isActive()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot assign an archived skill to a profession");
+            throw new IllegalArgumentException("Cannot assign an archived skill to a profession");
         }
         if (links.existsByJobIdAndSkillId(jobId, skill.getId())) {
             throw new DuplicateResourceException("Skill is already assigned to this profession");
         }
         JobSkillRequirement requirement = links.save(new JobSkillRequirement(job, skill, request.targetLevel()));
         return mapper.toSkillExpectation(requirement);
+    }
+
+    public SkillExpectation assign(Long jobId, AssignRequest request) {
+        return assign(jobId, new JobSkillRequest(request.skillId(), request.targetLevel()));
     }
 
     public SkillExpectation level(Long jobId, Long skillId, int targetLevel) {

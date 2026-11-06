@@ -3,6 +3,7 @@ package io.skillgap.backend.config;
 import io.skillgap.backend.account.domain.UserAccount;
 import io.skillgap.backend.account.repository.UserAccountRepository;
 import io.skillgap.backend.config.jwt.JwtAuthenticationFilter;
+import jakarta.servlet.http.HttpServletResponse;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -10,7 +11,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
-import org.springframework.security.config.Customizer;
+import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -51,46 +52,26 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.DELETE, "/api/v1/jobs/**", "/api/v1/skills/**").hasRole("ADMIN")
                 .anyRequest().authenticated()
             )
-            .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
-            .httpBasic(Customizer.withDefaults());
+            .exceptionHandling(ex -> ex.authenticationEntryPoint((request, response, authException) -> {
+                response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
+                response.getWriter().write("{\"type\":\"about:blank\",\"title\":\"Unauthorized\",\"status\":401,\"detail\":\"Authentication is required to access this resource\"}");
+            }))
+            .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
     }
 
     @Bean
-    public UserDetailsService userDetailsService(
-            UserAccountRepository userAccountRepository,
-            PasswordEncoder passwordEncoder
-    ) {
-        return username -> {
-            Optional<UserAccount> user = userAccountRepository.findByEmail(username.trim().toLowerCase(Locale.ROOT));
-            if (user.isPresent()) {
-                UserAccount account = user.get();
-                return User.builder()
-                    .username(account.getEmail())
-                    .password(account.getPasswordHash())
-                    .roles(account.getRole().name())
-                    .build();
-            }
-
-            if ("admin".equalsIgnoreCase(username)) {
-                return User.builder()
-                    .username("admin")
-                    .password(passwordEncoder.encode("admin123"))
-                    .roles("ADMIN")
-                    .build();
-            }
-
-            if ("learner".equalsIgnoreCase(username)) {
-                return User.builder()
-                    .username("learner")
-                    .password(passwordEncoder.encode("learner123"))
-                    .roles("LEARNER")
-                    .build();
-            }
-
-            throw new UsernameNotFoundException("User not found: " + username);
-        };
+    public UserDetailsService userDetailsService(UserAccountRepository userAccountRepository) {
+        return username -> userAccountRepository
+                .findByEmail(username.trim().toLowerCase(Locale.ROOT))
+                .map(account -> User.builder()
+                        .username(account.getEmail())
+                        .password(account.getPasswordHash())
+                        .roles(account.getRole().name())
+                        .build())
+                .orElseThrow(() -> new UsernameNotFoundException("User not found: " + username));
     }
 
     @Bean

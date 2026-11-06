@@ -2,10 +2,11 @@ package io.skillgap.backend.framework.web;
 
 import io.skillgap.backend.framework.service.FrameworkService;
 import io.skillgap.backend.framework.web.dto.ActiveStatusRequest;
-import io.skillgap.backend.framework.web.dto.AssignRequest;
+import io.skillgap.backend.framework.web.dto.JobDetailResponse;
 import io.skillgap.backend.framework.web.dto.JobRequest;
 import io.skillgap.backend.framework.web.dto.JobResponse;
-import io.skillgap.backend.framework.web.dto.LevelRequest;
+import io.skillgap.backend.framework.web.dto.JobSkillLevelRequest;
+import io.skillgap.backend.framework.web.dto.JobSkillRequest;
 import io.skillgap.backend.framework.web.dto.SkillExpectation;
 import io.skillgap.backend.framework.web.dto.SkillRequest;
 import io.skillgap.backend.framework.web.dto.SkillResponse;
@@ -35,11 +36,11 @@ public class FrameworkController {
 
     @GetMapping("/jobs")
     public List<JobResponse> jobs() {
-        return service.jobs(false);
+        return service.publicJobs();
     }
 
     @GetMapping("/jobs/{id}")
-    public JobResponse job(@PathVariable Long id) {
+    public JobDetailResponse job(@PathVariable Long id) {
         return service.job(id);
     }
 
@@ -60,8 +61,8 @@ public class FrameworkController {
     }
 
     @GetMapping("/admin/jobs")
-    public List<JobResponse> adminJobs() {
-        return service.jobs(true);
+    public List<JobDetailResponse> adminJobs() {
+        return service.adminJobs();
     }
 
     @GetMapping("/skills")
@@ -92,7 +93,7 @@ public class FrameworkController {
 
     @PostMapping("/jobs/{id}/skills")
     @ResponseStatus(HttpStatus.CREATED)
-    public SkillExpectation assign(@PathVariable Long id, @Valid @RequestBody AssignRequest request) {
+    public SkillExpectation assign(@PathVariable Long id, @Valid @RequestBody JobSkillRequest request) {
         return service.assign(id, request);
     }
 
@@ -100,7 +101,7 @@ public class FrameworkController {
     public SkillExpectation level(
         @PathVariable Long id,
         @PathVariable Long skillId,
-        @Valid @RequestBody LevelRequest request
+        @Valid @RequestBody JobSkillLevelRequest request
     ) {
         return service.level(id, skillId, request.targetLevel());
     }
