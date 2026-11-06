@@ -4,7 +4,7 @@ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ConfirmationService } from 'primeng/api';
 import { FrameworkAdminComponent } from './framework-admin.component';
 import { FrameworkApiService } from '../../shared/data-access/framework-api.service';
-import { Job, Skill } from '../../shared/domain/framework.models';
+import { JobDetail, Skill } from '../../shared/domain/framework.models';
 
 describe('FrameworkAdminComponent', () => {
   let fixture: ComponentFixture<FrameworkAdminComponent>;
@@ -12,7 +12,7 @@ describe('FrameworkAdminComponent', () => {
   let apiSpy: jasmine.SpyObj<FrameworkApiService>;
   let confirmSpy: jasmine.SpyObj<ConfirmationService>;
 
-  const mockJobs: Job[] = [
+  const mockJobs: JobDetail[] = [
     {
       id: 1,
       title: 'DevOps Engineer',
@@ -136,7 +136,8 @@ describe('FrameworkAdminComponent', () => {
       of({ skillId: 10, name: 'Docker', targetLevel: 5 })
     );
 
-    component.openEditLevel(mockJobs[0], mockJobs[0].skills[0]);
+    const dockerExpectation = mockJobs[0].skills[0]!;
+    component.openEditLevel(mockJobs[0], dockerExpectation);
     expect(component.dialogOpen()).toBeTrue();
     expect(component.kind()).toBe('level');
     expect(component.selectedSkillExpectation()?.name).toBe('Docker');

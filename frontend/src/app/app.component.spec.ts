@@ -5,7 +5,7 @@ import { signal } from '@angular/core';
 import { ConfirmationService } from 'primeng/api';
 import { AppComponent } from './app.component';
 import { AuthSessionService } from './features/auth/data-access/auth-session.service';
-import { UserRole } from './features/auth/data-access/auth.models';
+import type { UserRole } from './features/auth/data-access/auth.models';
 
 describe('AppComponent', () => {
   let mockRoleSignal: ReturnType<typeof signal<UserRole | null>>;
@@ -65,7 +65,7 @@ describe('AppComponent', () => {
   });
 
   it('should include Framework menu item when user is admin', () => {
-    mockRoleSignal.set(UserRole.ADMIN);
+    mockRoleSignal.set('ADMIN');
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
     const app = fixture.componentInstance;

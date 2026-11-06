@@ -1,31 +1,32 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRouteSnapshot, Router, RouterStateSnapshot, UrlTree } from '@angular/router';
+import { signal } from '@angular/core';
 import { adminGuard } from './admin.guard';
 import { AuthSessionService } from '../../features/auth/data-access/auth-session.service';
-import { UserRole } from '../../features/auth/data-access/auth.models';
+import type { UserRole } from '../../features/auth/data-access/auth.models';
 
 describe('adminGuard', () => {
-  let authSession: jasmine.SpyObj<AuthSessionService>;
+  let roleSignal: ReturnType<typeof signal<UserRole | null>>;
   let router: jasmine.SpyObj<Router>;
 
   const mockRoute = {} as ActivatedRouteSnapshot;
   const mockState = {} as RouterStateSnapshot;
 
   beforeEach(() => {
-    authSession = jasmine.createSpyObj('AuthSessionService', ['role']);
+    roleSignal = signal<UserRole | null>(null);
     router = jasmine.createSpyObj('Router', ['createUrlTree']);
     router.createUrlTree.and.returnValue('/' as unknown as UrlTree);
 
     TestBed.configureTestingModule({
       providers: [
-        { provide: AuthSessionService, useValue: authSession },
+        { provide: AuthSessionService, useValue: { role: roleSignal } },
         { provide: Router, useValue: router },
       ],
     });
   });
 
   it('should block access and redirect to root when user has no role', () => {
-    authSession.role.and.returnValue(null);
+    roleSignal.set(null);
 
     const result = TestBed.runInInjectionContext(() => adminGuard(mockRoute, mockState));
 
@@ -34,7 +35,7 @@ describe('adminGuard', () => {
   });
 
   it('should block access and redirect to root when user is LEARNER', () => {
-    authSession.role.and.returnValue(UserRole.LEARNER);
+    roleSignal.set('LEARNER');
 
     const result = TestBed.runInInjectionContext(() => adminGuard(mockRoute, mockState));
 
@@ -43,7 +44,7 @@ describe('adminGuard', () => {
   });
 
   it('should allow access when user is ADMIN', () => {
-    authSession.role.and.returnValue(UserRole.ADMIN);
+    roleSignal.set('ADMIN');
 
     const result = TestBed.runInInjectionContext(() => adminGuard(mockRoute, mockState));
 
