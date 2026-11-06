@@ -25,6 +25,7 @@ venv/
 # Environment and sensitive files
 .env
 .env.*
+!.env.example
 *.log
 *.pem
 *.key

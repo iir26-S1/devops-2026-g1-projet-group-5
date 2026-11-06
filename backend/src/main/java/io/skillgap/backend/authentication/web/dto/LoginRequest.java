@@ -1,0 +1,22 @@
+package io.skillgap.backend.authentication.web.dto;
+
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+import java.util.Locale;
+
+public record LoginRequest(
+        @NotBlank @Email @Size(max = 320) String email,
+        @NotBlank @Size(max = 72) String password
+) {
+    public LoginRequest {
+        if (email != null) {
+            email = email.strip().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    @Override
+    public String toString() {
+        return "LoginRequest[email=[PROTECTED], password=[PROTECTED]]";
+    }
+}

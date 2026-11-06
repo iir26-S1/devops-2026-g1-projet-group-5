@@ -1,16 +1,19 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
+import { signal } from '@angular/core';
 import { ConfirmationService } from 'primeng/api';
 import { AppComponent } from './app.component';
-import { AuthService } from './core/services/auth.service';
+import { AuthSessionService } from './features/auth/data-access/auth-session.service';
+import { UserRole } from './features/auth/data-access/auth.models';
 
 describe('AppComponent', () => {
-  let authService: AuthService;
+  let mockRoleSignal: ReturnType<typeof signal<UserRole | null>>;
+  let mockUserSignal: ReturnType<typeof signal<{ fullName: string } | null>>;
 
   beforeEach(async () => {
-    localStorage.clear();
-    sessionStorage.clear();
+    mockRoleSignal = signal<UserRole | null>(null);
+    mockUserSignal = signal<{ fullName: string } | null>(null);
 
     await TestBed.configureTestingModule({
       imports: [AppComponent],
@@ -18,16 +21,16 @@ describe('AppComponent', () => {
         provideRouter([]),
         provideNoopAnimations(),
         ConfirmationService,
-        AuthService,
+        {
+          provide: AuthSessionService,
+          useValue: {
+            role: mockRoleSignal,
+            user: mockUserSignal,
+            end: jasmine.createSpy('end'),
+          },
+        },
       ],
     }).compileComponents();
-
-    authService = TestBed.inject(AuthService);
-  });
-
-  afterEach(() => {
-    localStorage.clear();
-    sessionStorage.clear();
   });
 
   it('should create the app', () => {
@@ -50,7 +53,7 @@ describe('AppComponent', () => {
   });
 
   it('should exclude Framework menu item for unauthenticated user', () => {
-    authService.setToken(null);
+    mockRoleSignal.set(null);
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
     const app = fixture.componentInstance;
@@ -62,7 +65,7 @@ describe('AppComponent', () => {
   });
 
   it('should include Framework menu item when user is admin', () => {
-    authService.setToken('Basic YWRtaW46YWRtaW4xMjM=');
+    mockRoleSignal.set(UserRole.ADMIN);
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
     const app = fixture.componentInstance;

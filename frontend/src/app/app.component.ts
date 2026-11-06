@@ -1,22 +1,22 @@
-import { Component, computed, inject } from '@angular/core';
-import { RouterLink, RouterOutlet } from '@angular/router';
-import { ConfirmationService, MenuItem, PrimeTemplate } from 'primeng/api';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { Router, RouterLink, RouterOutlet } from '@angular/router';
+import { MenuItem, PrimeTemplate } from 'primeng/api';
 import { Button } from 'primeng/button';
 import { Menubar } from 'primeng/menubar';
 import { Tag } from 'primeng/tag';
-import { AuthService } from './core/services/auth.service';
 import { ConfirmDialogHostComponent } from './shared/ui/confirm-dialog/confirm-dialog-host.component';
+import { AuthSessionService } from './features/auth/data-access/auth-session.service';
 
 @Component({
   selector: 'app-root',
   standalone: true,
   imports: [RouterOutlet, RouterLink, Menubar, Button, Tag, PrimeTemplate, ConfirmDialogHostComponent],
-  providers: [ConfirmationService],
   templateUrl: './app.component.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AppComponent {
-  private readonly authService = inject(AuthService);
-
+  private readonly router = inject(Router);
+  readonly authSession = inject(AuthSessionService);
   readonly title = 'SkillGap';
 
   readonly menuItems = computed<MenuItem[]>(() => {
@@ -28,10 +28,15 @@ export class AppComponent {
       { label: 'UI Showcase', icon: 'pi pi-palette', routerLink: '/ui-showcase' },
     ];
 
-    if (this.authService.isAdmin()) {
+    if (this.authSession.role() === 'ADMIN') {
       items.push({ label: 'Framework', icon: 'pi pi-cog', routerLink: '/admin/framework' });
     }
 
     return items;
   });
+
+  signOut(): void {
+    this.authSession.end();
+    void this.router.navigate(['/login']);
+  }
 }
