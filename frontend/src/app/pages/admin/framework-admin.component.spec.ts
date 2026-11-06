@@ -64,6 +64,7 @@ describe('FrameworkAdminComponent', () => {
       imports: [FrameworkAdminComponent, NoopAnimationsModule],
       providers: [
         { provide: FrameworkApiService, useValue: apiSpy },
+        ConfirmationService,
       ],
     }).compileComponents();
 
