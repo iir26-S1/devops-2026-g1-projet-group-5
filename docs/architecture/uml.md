@@ -292,36 +292,55 @@ Adaptive follow-up selection and the scoring method are described in product doc
 sequenceDiagram
     autonumber
     actor Learner
-    participant UI as Angular frontend
+    participant Nginx as Edge Nginx Gateway
+    participant UI as Angular Frontend
     participant API as Spring Boot API
     participant DB as PostgreSQL
-    participant ML as FastAPI ML service
-    participant Rules as Spring Boot API (Internal Rule Engine)
+    participant ML as FastAPI ML Service
+    participant Redis as Redis 7 (Inference Cache)
+    participant Rules as Spring Boot Rule Engine
 
     Learner->>UI: Open recommendations for assessment result
-    UI->>API: Request personalized learning path (designed flow)
+    UI->>Nginx: GET /api/v1/recommendations (JWT Bearer)
+    Nginx->>API: Reverse-proxy to Spring Boot
     API->>DB: Load learner, target job, skill results, dependency DAG, resources
     DB-->>API: Assessment and recommendation inputs
+    
     API->>ML: POST /api/v1/predict-gaps
-    ML->>ML: Validate inputs and predict priority gaps
-    alt Model available
+    ML->>Redis: Check cached gap score (Key: ml:gaps:{job}:{scoresHash}:{ver})
+    alt Cache Hit (<2ms)
+      Redis-->>ML: Return cached priority gaps
+    else Cache Miss
+      ML->>ML: Compute model inference
+      ML->>Redis: SETEX ml:gaps:{key} 86400 (TTL 24h)
+    end
+    alt ML Service Healthy
       ML-->>API: 200 GapPredictionResponse
-    else Model unavailable or high latency
+    else ML Service Unavailable / Timeout (>2500ms)
       API->>Rules: Calculate deterministic priority gaps
       Rules-->>API: Gap priorities and fallback metadata
     end
+
     API->>ML: POST /api/v1/recommend-learning-path (prioritySkillIds)
-    alt Recommendation model available
-      ML->>ML: Rank resources and return recommendations
+    ML->>Redis: Check cached path (Key: ml:rec:{job}:{skillsHash}:{ver})
+    alt Cache Hit (<2ms)
+      Redis-->>ML: Return cached curriculum
+    else Cache Miss
+      ML->>ML: Rank resources using validated prerequisite DAG
+      ML->>Redis: SETEX ml:rec:{key} 86400 (TTL 24h)
+    end
+    alt Recommendation Model Healthy
       ML-->>API: 200 LearningPathResponse
-    else Recommendation model unavailable or high latency
+    else Recommendation Model Unavailable / Timeout (>2500ms)
       API->>Rules: Build deterministic path using validated prerequisite DAG
       Rules-->>API: Ordered recommendations, RULE_ENGINE provenance
     end
+
     API->>API: Merge scores, resources, provenance, and model status
     API->>DB: Persist learning path
     DB-->>API: Saved path
-    API-->>UI: Learning path response (designed backend proxy)
+    API-->>Nginx: 200 OK (LearningPathResponse)
+    Nginx-->>UI: Return response
     UI-->>Learner: Show ordered milestones and provenance
 ```
 
