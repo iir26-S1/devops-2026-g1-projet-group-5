@@ -14,3 +14,9 @@ spring:
 skillgap:
   cors:
     allowed-origin: http://localhost:4200
+  security:
+    jwt:
+      secret: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+      issuer: skillgap-backend-test
+      audience: skillgap-web-test
+      expiration-seconds: 3600

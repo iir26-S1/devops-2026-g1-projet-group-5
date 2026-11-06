@@ -27,3 +27,9 @@ management:
 skillgap:
   cors:
     allowed-origin: ${SKILLGAP_CORS_ALLOWED_ORIGIN:http://localhost:4200}
+  security:
+    jwt:
+      secret: ${SKILLGAP_JWT_SECRET}
+      issuer: ${SKILLGAP_JWT_ISSUER:skillgap-backend}
+      audience: ${SKILLGAP_JWT_AUDIENCE:skillgap-web}
+      expiration-seconds: ${SKILLGAP_JWT_EXPIRATION_SECONDS:3600}

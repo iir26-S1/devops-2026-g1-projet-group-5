@@ -18,6 +18,7 @@ import { firstValueFrom } from 'rxjs';
 import { FormFieldComponent } from '../../../../shared/ui/form-field/form-field.component';
 import { AuthApiService } from '../../data-access/auth-api.service';
 import { ProblemDetail, RegisterRequest } from '../../data-access/auth.models';
+import { trimmedEmailValidator } from '../../data-access/auth-form.validators';
 
 type RegistrationForm = FormGroup<{
   fullName: FormControl<string>;
@@ -29,14 +30,6 @@ type RegistrationForm = FormGroup<{
 const nonWhitespaceValidator: ValidatorFn = (control: AbstractControl): ValidationErrors | null => {
   const value = control.value;
   return typeof value === 'string' && value.trim().length > 0 ? null : { whitespace: true };
-};
-
-const trimmedEmailValidator: ValidatorFn = (control: AbstractControl): ValidationErrors | null => {
-  const value = control.value;
-  if (typeof value !== 'string') {
-    return { email: true };
-  }
-  return Validators.email({ value: value.trim() } as AbstractControl);
 };
 
 const matchingPasswordsValidator: ValidatorFn = (control: AbstractControl): ValidationErrors | null => {
