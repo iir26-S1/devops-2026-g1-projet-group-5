@@ -39,11 +39,6 @@ public class LearningResourceService {
         return mapper.toResourceResponses(resources.findAllWithSkills());
     }
 
-    @Transactional(readOnly = true)
-    public ResourceResponse resource(Long id) {
-        return mapper.toResourceResponse(requireResourceWithSkills(id));
-    }
-
     public ResourceResponse create(ResourceRequest request) {
         String url = validateUrl(request.url());
         if (resources.existsByUrlIgnoreCase(url)) {
@@ -96,11 +91,6 @@ public class LearningResourceService {
 
     private LearningResource requireResource(Long id) {
         return resources.findById(id)
-            .orElseThrow(() -> new EntityNotFoundException("Learning resource not found"));
-    }
-
-    private LearningResource requireResourceWithSkills(Long id) {
-        return resources.findByIdWithSkills(id)
             .orElseThrow(() -> new EntityNotFoundException("Learning resource not found"));
     }
 
