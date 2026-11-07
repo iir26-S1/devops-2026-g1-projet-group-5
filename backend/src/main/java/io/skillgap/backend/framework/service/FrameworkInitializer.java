@@ -12,6 +12,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 import org.springframework.transaction.annotation.Transactional;
 
 @Configuration
@@ -20,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class FrameworkInitializer {
 
     @Bean
+    @Order(0)
     CommandLineRunner seedFramework(
         JobRepository jobs,
         SkillRepository skills,

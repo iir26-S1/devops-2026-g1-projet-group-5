@@ -2,6 +2,7 @@ package io.skillgap.backend.framework;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.skillgap.backend.catalog.repository.LearningResourceRepository;
 import io.skillgap.backend.framework.domain.Job;
 import io.skillgap.backend.framework.domain.Skill;
 import io.skillgap.backend.framework.repository.JobRepository;
@@ -30,6 +31,9 @@ class FrameworkInitializerTest {
     private RequirementRepository requirementRepository;
 
     @Autowired
+    private LearningResourceRepository resourceRepository;
+
+    @Autowired
     private FrameworkInitializer frameworkInitializer;
 
     @Test
@@ -39,6 +43,8 @@ class FrameworkInitializerTest {
         requirementRepository.flush();
         jobRepository.deleteAll();
         jobRepository.flush();
+        resourceRepository.deleteAll();
+        resourceRepository.flush();
         skillRepository.deleteAll();
         skillRepository.flush();
 
