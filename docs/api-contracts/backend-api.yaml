@@ -730,8 +730,11 @@ components:
 
     ResourceAccessType:
       type: string
-      description: Commercial access condition of the learning resource.
-      enum: [FREE, PAID, SUBSCRIPTION]
+      description: >-
+        Access condition of the learning resource. FREE and PAID denote cost,
+        OPEN_ACCESS denotes an openly licensed publication, and
+        REGISTRATION_REQUIRED or SUBSCRIPTION denote an account requirement.
+      enum: [FREE, OPEN_ACCESS, REGISTRATION_REQUIRED, SUBSCRIPTION, PAID]
 
     ResourceSkill:
       type: object
