@@ -1,7 +1,9 @@
 openapi: 3.0.3
 info:
   title: SkillGap Backend API
-  description: Core REST API for authentication, user profiles, skill taxonomies, and assessments.
+  description: >-
+    Core REST API for authentication, user profiles, skill taxonomies,
+    assessments, and the learning resource catalog.
   version: 1.0.0
 servers:
   - url: http://localhost:8080/api/v1
@@ -443,6 +445,118 @@ paths:
         '404':
           $ref: '#/components/responses/ErrorResponse'
 
+  /resources:
+    get:
+      summary: List active learning resources
+      operationId: listResources
+      responses:
+        '200':
+          description: Active learning resources
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ResourceResponse'
+    post:
+      summary: Create a learning resource
+      operationId: createResource
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResourceRequest'
+      responses:
+        '201':
+          description: Learning resource created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResourceResponse'
+        '400':
+          $ref: '#/components/responses/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/ErrorResponse'
+        '409':
+          $ref: '#/components/responses/ErrorResponse'
+
+  /admin/resources:
+    get:
+      summary: List learning resources including archived records
+      operationId: listAdminResources
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: All learning resources
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ResourceResponse'
+        '403':
+          $ref: '#/components/responses/ErrorResponse'
+
+  /resources/{id}:
+    put:
+      summary: Update a learning resource
+      operationId: updateResource
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResourceRequest'
+      responses:
+        '200':
+          description: Learning resource updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResourceResponse'
+        '400':
+          $ref: '#/components/responses/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/ErrorResponse'
+        '409':
+          $ref: '#/components/responses/ErrorResponse'
+    patch:
+      summary: Change learning resource active status
+      operationId: updateResourceStatus
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ResourceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActiveStatusRequest'
+      responses:
+        '200':
+          description: Learning resource status updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResourceResponse'
+        '403':
+          $ref: '#/components/responses/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/ErrorResponse'
+
 components:
   parameters:
     ResourceId:
@@ -603,6 +717,128 @@ components:
           type: integer
           minimum: 1
           maximum: 5
+
+    ResourceType:
+      type: string
+      description: Delivery format of the learning resource.
+      enum: [COURSE, VIDEO, ARTICLE, DOCUMENTATION, WORKSHOP]
+
+    ResourceDifficulty:
+      type: string
+      description: Difficulty level aligned with the ML recommendation contract.
+      enum: [BEGINNER, INTERMEDIATE, ADVANCED]
+
+    ResourceAccessType:
+      type: string
+      description: Commercial access condition of the learning resource.
+      enum: [FREE, PAID, SUBSCRIPTION]
+
+    ResourceSkill:
+      type: object
+      required: [skillId, name]
+      properties:
+        skillId:
+          type: integer
+        name:
+          type: string
+
+    ResourceRequest:
+      type: object
+      required:
+        - title
+        - url
+        - provider
+        - type
+        - difficulty
+        - language
+        - accessType
+        - estimatedHours
+        - targetSkillIds
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        url:
+          type: string
+          format: uri
+          maxLength: 2048
+          description: Absolute HTTP or HTTPS URL pointing to the resource.
+        provider:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 1000
+        type:
+          $ref: '#/components/schemas/ResourceType'
+        difficulty:
+          $ref: '#/components/schemas/ResourceDifficulty'
+        language:
+          type: string
+          minLength: 2
+          maxLength: 8
+          description: BCP 47 language tag of the resource content.
+        accessType:
+          $ref: '#/components/schemas/ResourceAccessType'
+        estimatedHours:
+          type: integer
+          minimum: 1
+          maximum: 1000
+        targetSkillIds:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            type: integer
+
+    ResourceResponse:
+      type: object
+      required:
+        - id
+        - title
+        - url
+        - provider
+        - type
+        - difficulty
+        - language
+        - accessType
+        - estimatedHours
+        - active
+        - verificationDate
+        - skills
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        url:
+          type: string
+          format: uri
+        provider:
+          type: string
+        description:
+          type: string
+        type:
+          $ref: '#/components/schemas/ResourceType'
+        difficulty:
+          $ref: '#/components/schemas/ResourceDifficulty'
+        language:
+          type: string
+        accessType:
+          $ref: '#/components/schemas/ResourceAccessType'
+        estimatedHours:
+          type: integer
+        active:
+          type: boolean
+        verificationDate:
+          type: string
+          format: date
+        skills:
+          type: array
+          items:
+            $ref: '#/components/schemas/ResourceSkill'
 
     StartAssessmentRequest:
       type: object
