@@ -17,7 +17,10 @@ import io.skillgap.backend.framework.web.dto.SkillExpectation;
 import io.skillgap.backend.framework.web.dto.SkillRequest;
 import io.skillgap.backend.framework.web.dto.SkillResponse;
 import jakarta.persistence.EntityNotFoundException;
+import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -106,6 +109,29 @@ public class FrameworkService {
         Skill skill = requireSkill(id);
         skill.setActive(active);
         return mapper.toSkillResponse(skill);
+    }
+
+    @Transactional(readOnly = true)
+    public Skill requireSkillByName(String name) {
+        return skills.findByNameIgnoreCase(name.trim())
+            .orElseThrow(() -> new EntityNotFoundException("Skill not found: " + name));
+    }
+
+    @Transactional(readOnly = true)
+    public Set<Skill> requireActiveSkills(Collection<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            throw new IllegalArgumentException("At least one skill must be linked to the resource");
+        }
+        Set<Long> distinctIds = new LinkedHashSet<>(ids);
+        List<Skill> found = skills.findAllById(distinctIds);
+        if (found.size() != distinctIds.size()) {
+            throw new EntityNotFoundException("One or more skills were not found");
+        }
+        Set<Skill> resolved = new LinkedHashSet<>(found);
+        if (resolved.stream().anyMatch(skill -> !skill.isActive())) {
+            throw new IllegalArgumentException("Cannot link an archived skill to a learning resource");
+        }
+        return resolved;
     }
 
     public SkillExpectation assign(Long jobId, JobSkillRequest request) {
