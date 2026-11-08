@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { finalize } from 'rxjs';
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ConfirmationService } from 'primeng/api';
 import { Button } from 'primeng/button';
@@ -67,6 +68,7 @@ export class ResourceAdminComponent {
   readonly skills = signal<Skill[]>([]);
   readonly error = signal('');
   readonly notice = signal('');
+  readonly loading = signal(true);
   readonly dialogOpen = signal(false);
   readonly selectedResourceId = signal<number | null>(null);
 
@@ -75,6 +77,7 @@ export class ResourceAdminComponent {
   readonly difficultyFilter = signal<string>('ALL');
   readonly statusFilter = signal<string>('ALL');
 
+  readonly loadingRows = [0, 1, 2, 3, 4];
   readonly typeOptions: SelectOption<ResourceType>[] = [
     { label: 'Course', value: 'COURSE' },
     { label: 'Video', value: 'VIDEO' },
@@ -199,9 +202,18 @@ export class ResourceAdminComponent {
   }
 
   reload(): void {
+    this.loading.set(true);
+    let pending = 2;
+    const settle = (): void => {
+      pending -= 1;
+      if (pending === 0) {
+        this.loading.set(false);
+      }
+    };
+
     this.api
       .adminResources()
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(takeUntilDestroyed(this.destroyRef), finalize(settle))
       .subscribe({
         next: (value) => this.resources.set(value),
         error: (error) => this.fail(error),
@@ -209,7 +221,7 @@ export class ResourceAdminComponent {
 
     this.frameworkApi
       .skills()
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(takeUntilDestroyed(this.destroyRef), finalize(settle))
       .subscribe({
         next: (value) => this.skills.set(value),
         error: (error) => this.fail(error),
