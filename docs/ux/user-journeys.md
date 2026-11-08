@@ -19,7 +19,7 @@ This document specifies the user journeys for the initial SkillGap MVP release. 
   - **No dedicated `/admin/competencies` or `/admin/resources` interface is committed as an MVP screen.**
 
 ### Note on Application Routing
-In the current codebase, only the root landing page route (`/`) is registered in `app.routes.ts`. All other routes referenced in this document (e.g., `/jobs`, `/assessments`, `/login`, `/register`, `/learning-path`, `/admin`) represent proposed target destinations for MVP feature implementation and are clearly distinguished from existing application routes.
+The current Angular router implements the landing, authentication, dashboard, profession catalog/detail, and framework administration routes. Assessment and learning-path routes referenced below remain proposed MVP destinations.
 
 ### Core Experience Invariants
 - **No Countdown Timer:** Assessments are untimed to eliminate artificial cognitive anxiety and support deliberate architectural analysis.
@@ -40,7 +40,7 @@ In the current codebase, only the root landing page route (`/`) is registered in
 ```mermaid
 flowchart TD
     Discovery["1. Discovery & Value Understanding\n(Proposed: /)"] --> Auth["2. Registration & Authentication\n(Proposed: /register, /login)"]
-    Auth --> RoleSelect["3. Target Role Selection\n(Proposed: /jobs)"]
+    Auth --> RoleSelect["3. Target Role Selection\n(Existing: /jobs)"]
     RoleSelect --> PreFlight["4. Assessment Pre-Flight Briefing\n(Proposed: /assessments/intro)"]
     PreFlight --> Assessment["5. Scenario QCM Assessment\n(Untimed, Autosaved Workspace)"]
     Assessment --> BranchDecision{"Adaptive Follow-up\nTriggered?"}
@@ -89,7 +89,7 @@ flowchart TD
   - Validates input format inline.
   - Dispatches authentication request to backend service (`/auth/register` or `/auth/login` per verified [backend-api.yaml:L11-52](file:///home/yassineamjad/skillgap/docs/api-contracts/backend-api.yaml#L11-L52)).
   - Stores issued JWT session token securely in client storage.
-  - Directs authenticated candidate to the proposed target role selection view.
+  - Directs authenticated candidates to the target profession catalog.
 - **Application States:**
   - *Loading:* Disables submission triggers and indicates ongoing authentication.
   - *Error:* Displays standard problem details directly adjacent to input fields upon validation or credential failure.
@@ -97,18 +97,18 @@ flowchart TD
 
 #### Step 3: Target Role Selection & Competency Inspection
 - **User Goal:** Choose the engineering role they wish to benchmark against and inspect the required competencies.
-- **Entry Point:** Role selection view (proposed route `/jobs`).
+- **Entry Point:** Role selection view (existing route `/jobs`).
 - **User Actions:**
   - Browse available standardized role profiles (e.g., DevOps Engineer, Full-Stack Developer, Cloud Solutions Architect, MLOps Engineer).
   - Inspect the specific competencies and expected target levels configured for the role.
-  - Select target role and confirm initiation of an assessment session.
+  - Select the target profession and confirm replacement when another target is already stored.
 - **System Responses:**
-  - Retrieves active role taxonomies (referencing verified endpoints `GET /jobs` and `GET /jobs/{id}` per [backend-api.yaml:L69-101](file:///home/yassineamjad/skillgap/docs/api-contracts/backend-api.yaml#L69-L101)).
-  - Initializes assessment session draft (referencing verified endpoint `POST /assessments/start` per [backend-api.yaml:L103-124](file:///home/yassineamjad/skillgap/docs/api-contracts/backend-api.yaml#L103-L124)).
-  - Routes candidate to the pre-flight briefing.
+  - Retrieves active role taxonomies through `GET /jobs` and `GET /jobs/{id}`.
+  - Persists the learner's selected target through `PUT /users/me/target-job`.
+  - Updates the authenticated profile and routes the candidate to the dashboard.
 - **Application States:**
   - *Empty:* In the event no role taxonomies are returned, displays an administrative contact notice.
-  - *Loaded:* Displays selectable role options with structured competency lists.
+  - *Loaded:* Displays role summaries and links to detailed competency expectations.
 
 #### Step 4: Assessment Instructions & Pre-Flight Briefing
 - **User Goal:** Review session expectations, format guidelines, and operational mechanics prior to starting questions.

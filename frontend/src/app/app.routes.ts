@@ -34,6 +34,16 @@ export const routes: Routes = [
       import('./pages/dashboard/dashboard.component').then((m) => m.DashboardComponent)
   },
   {
+    path: 'jobs',
+    loadComponent: () =>
+      import('./pages/jobs/jobs-catalog.component').then((m) => m.JobsCatalogComponent),
+  },
+  {
+    path: 'jobs/:id',
+    loadComponent: () =>
+      import('./pages/jobs/job-detail.component').then((m) => m.JobDetailComponent),
+  },
+  {
     path: 'ui-showcase',
     loadComponent: () =>
       import('./pages/ui-showcase/ui-showcase.component').then((m) => m.UiShowcaseComponent),

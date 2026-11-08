@@ -1,6 +1,7 @@
 package io.skillgap.backend.framework.service;
 
 import io.skillgap.backend.common.error.DuplicateResourceException;
+import io.skillgap.backend.common.error.InactiveResourceException;
 import io.skillgap.backend.framework.domain.Job;
 import io.skillgap.backend.framework.domain.JobSkillRequirement;
 import io.skillgap.backend.framework.domain.Skill;
@@ -52,8 +53,18 @@ public class FrameworkService {
 
     @Transactional(readOnly = true)
     public JobDetailResponse job(Long id) {
-        Job job = requireJobWithSkills(id);
+        Job job = jobs.findActiveByIdWithSkills(id)
+            .orElseThrow(() -> new EntityNotFoundException("Profession not found"));
         return mapper.toPublicJobDetailResponse(job);
+    }
+
+    @Transactional(readOnly = true)
+    public Job requireActiveJobForSelection(Long id) {
+        Job job = requireJob(id);
+        if (!job.isActive()) {
+            throw new InactiveResourceException("Profession is inactive and cannot be selected as a target");
+        }
+        return job;
     }
 
     public JobResponse createJob(JobRequest request) {

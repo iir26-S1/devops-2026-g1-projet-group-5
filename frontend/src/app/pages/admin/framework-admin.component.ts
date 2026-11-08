@@ -14,7 +14,8 @@ import { Select } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
 import { FrameworkApiService } from '../../shared/data-access/framework-api.service';
-import { Job, JobRequest, Skill, SkillExpectation, SkillRequest } from '../../shared/domain/framework.models';
+import { CompetencyLevel } from '../../shared/domain/competency.types';
+import { JobDetail, JobRequest, Skill, SkillExpectation, SkillRequest } from '../../shared/domain/framework.models';
 import { EmptyStateComponent } from '../../shared/ui/empty-state/empty-state.component';
 import { FormFieldComponent } from '../../shared/ui/form-field/form-field.component';
 import { PageHeaderComponent } from '../../shared/ui/page-header/page-header.component';
@@ -48,13 +49,13 @@ export class FrameworkAdminComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly confirmationService = inject(ConfirmationService);
 
-  readonly jobs = signal<Job[]>([]);
+  readonly jobs = signal<JobDetail[]>([]);
   readonly skills = signal<Skill[]>([]);
   readonly error = signal('');
   readonly notice = signal('');
   readonly dialogOpen = signal(false);
   readonly kind = signal<EditorKind>('job');
-  readonly selectedJob = signal<Job | null>(null);
+  readonly selectedJob = signal<JobDetail | null>(null);
   readonly selectedJobId = signal<number | null>(null);
   readonly selectedSkillId = signal<number | null>(null);
   readonly selectedSkillExpectation = signal<SkillExpectation | null>(null);
@@ -154,7 +155,7 @@ export class FrameworkAdminComponent {
 
   readonly assignForm = new FormGroup({
     skillId: new FormControl<number | null>(null, Validators.required),
-    targetLevel: new FormControl<number | null>(3, [
+    targetLevel: new FormControl<CompetencyLevel | null>(3, [
       Validators.required,
       Validators.min(1),
       Validators.max(5),
@@ -162,7 +163,7 @@ export class FrameworkAdminComponent {
   });
 
   readonly levelForm = new FormGroup({
-    targetLevel: new FormControl<number>(3, {
+    targetLevel: new FormControl<CompetencyLevel>(3, {
       nonNullable: true,
       validators: [Validators.required, Validators.min(1), Validators.max(5)],
     }),
@@ -227,7 +228,7 @@ export class FrameworkAdminComponent {
       });
   }
 
-  openJob(job?: Job): void {
+  openJob(job?: JobDetail): void {
     this.kind.set('job');
     this.selectedJobId.set(job?.id ?? null);
     this.selectedSkillId.set(null);
@@ -253,7 +254,7 @@ export class FrameworkAdminComponent {
     this.dialogOpen.set(true);
   }
 
-  openAssign(job: Job): void {
+  openAssign(job: JobDetail): void {
     this.kind.set('assign');
     this.selectedJob.set(job);
     this.selectedSkillExpectation.set(null);
@@ -261,7 +262,7 @@ export class FrameworkAdminComponent {
     this.dialogOpen.set(true);
   }
 
-  openEditLevel(job: Job, skill: SkillExpectation): void {
+  openEditLevel(job: JobDetail, skill: SkillExpectation): void {
     this.kind.set('level');
     this.selectedJob.set(job);
     this.selectedSkillExpectation.set(skill);
@@ -352,7 +353,7 @@ export class FrameworkAdminComponent {
       });
   }
 
-  confirmArchiveJob(job: Job): void {
+  confirmArchiveJob(job: JobDetail): void {
     if (!job.active) {
       this.toggleJob(job);
       return;
@@ -400,7 +401,7 @@ export class FrameworkAdminComponent {
     });
   }
 
-  confirmRemoveSkill(job: Job, skillId: number, skillName: string): void {
+  confirmRemoveSkill(job: JobDetail, skillId: number, skillName: string): void {
     this.confirmationService.confirm({
       message: `Remove competency "${skillName}" from "${job.title}"?`,
       header: 'Confirm Competency Removal',
@@ -420,7 +421,7 @@ export class FrameworkAdminComponent {
     });
   }
 
-  toggleJob(job: Job): void {
+  toggleJob(job: JobDetail): void {
     this.api
       .setJobActive(job.id, { active: !job.active })
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -440,7 +441,7 @@ export class FrameworkAdminComponent {
       });
   }
 
-  remove(job: Job, skillId: number): void {
+  remove(job: JobDetail, skillId: number): void {
     this.api
       .removeSkill(job.id, skillId)
       .pipe(takeUntilDestroyed(this.destroyRef))

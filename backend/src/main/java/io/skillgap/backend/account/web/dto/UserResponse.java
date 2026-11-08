@@ -17,7 +17,7 @@ public record UserResponse(
                 user.getEmail(),
                 user.getFullName(),
                 user.getRole(),
-                null
+                user.getTargetJobId()
         );
     }
 
@@ -27,7 +27,7 @@ public record UserResponse(
                 principal.email(),
                 principal.fullName(),
                 principal.role(),
-                null
+                principal.targetJobId()
         );
     }
 }

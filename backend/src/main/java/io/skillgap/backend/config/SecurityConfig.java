@@ -4,6 +4,7 @@ import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import io.skillgap.backend.account.domain.AuthenticatedUserPrincipal;
 import io.skillgap.backend.account.repository.UserAccountRepository;
 import io.skillgap.backend.authentication.security.JwtProperties;
+import io.skillgap.backend.authentication.security.RestAccessDeniedHandler;
 import io.skillgap.backend.authentication.security.RestAuthenticationEntryPoint;
 import java.util.List;
 import javax.crypto.SecretKey;
@@ -52,6 +53,7 @@ public class SecurityConfig {
             HttpSecurity http,
             CorsConfigurationSource corsConfigurationSource,
             RestAuthenticationEntryPoint authenticationEntryPoint,
+            RestAccessDeniedHandler accessDeniedHandler,
             Converter<Jwt, ? extends org.springframework.security.authentication.AbstractAuthenticationToken>
                     jwtAuthenticationConverter
     ) throws Exception {
@@ -59,7 +61,10 @@ public class SecurityConfig {
             .csrf(AbstractHttpConfigurer::disable)
             .cors(cors -> cors.configurationSource(corsConfigurationSource))
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-            .exceptionHandling(exception -> exception.authenticationEntryPoint(authenticationEntryPoint))
+            .exceptionHandling(exception -> exception
+                    .authenticationEntryPoint(authenticationEntryPoint)
+                    .accessDeniedHandler(accessDeniedHandler)
+            )
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .requestMatchers("/api/v1/health", "/api/v1/auth/**").permitAll()
@@ -87,7 +92,8 @@ public class SecurityConfig {
                         account.getEmail(),
                         account.getPasswordHash(),
                         account.getFullName(),
-                        account.getRole()
+                        account.getRole(),
+                        account.getTargetJobId()
                 ))
                 .orElseThrow(() -> new UsernameNotFoundException("User not found"));
     }

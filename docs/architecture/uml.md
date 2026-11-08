@@ -4,7 +4,7 @@ This document collects the UML views that can be derived from the repository's p
 
 ## Scope and implementation status
 
-These diagrams describe the **specified MVP target system**, not the behavior currently implemented. At the time of writing, the frontend registers only the landing route, the Spring Boot backend contains health/security scaffolding, and `ml-service` has no implementation. The backend API contract currently defines registration, login, profile lookup, job browsing, assessment start, and assessment submission. The ML API contract defines health, gap prediction, and learning-path recommendation. Autosave, pause/resume, progress tracking, admin CRUD, and recommendation proxy contracts are specified in product documentation but are not represented by the current API contracts.
+These diagrams primarily describe the specified MVP target system. The current implementation includes registration, JWT login, profile lookup, profession and competency administration, public profession catalog/detail views, and persisted learner target-profession selection. Assessment, result, learning-path, and most ML-facing flows remain target-state designs. The backend API contract defines the implemented identity and framework operations alongside planned assessment operations; the ML API contract defines health, gap prediction, and learning-path recommendation.
 
 Solid relationships and messages below represent documented domain relationships or specified flows. Notes mark design-level concepts where the repository has no implementation or complete API contract. Recruiter functionality is excluded from MVP. Advanced RBAC, admin resource management, assessment history comparison, and analytics are post-MVP.
 
@@ -22,6 +22,7 @@ classDiagram
       +string passwordHash
       +string fullName
       +UserRole role
+      +int targetJobId [0..1]
     }
     class UserRole {
       <<enumeration>>
@@ -262,6 +263,12 @@ sequenceDiagram
     API->>DB: Load job and skill expectations
     DB-->>API: Job detail and target levels
     API-->>UI: 200 JobDetailResponse
+    Learner->>UI: Confirm target profession
+    UI->>API: PUT /api/v1/users/me/target-job (jobId), Bearer JWT
+    API->>API: Authorize learner and validate active job
+    API->>DB: Persist users.target_job_id
+    DB-->>API: Updated learner profile
+    API-->>UI: 200 UserResponse
     Learner->>UI: Start assessment
     UI->>API: POST /api/v1/assessments/start (jobId), Bearer JWT
     API->>API: Authorize learner and validate job

@@ -62,6 +62,36 @@ paths:
         '401':
           $ref: '#/components/responses/ErrorResponse'
 
+  /users/me/target-job:
+    put:
+      summary: Select target profession for the authenticated learner
+      operationId: selectTargetJob
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TargetJobRequest'
+      responses:
+        '200':
+          description: Target profession selected and updated profile returned
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '400':
+          $ref: '#/components/responses/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/ErrorResponse'
+        '409':
+          $ref: '#/components/responses/ErrorResponse'
+
   /jobs:
     get:
       summary: List all target professions
@@ -556,6 +586,16 @@ components:
         targetJobId:
           type: integer
           nullable: true
+
+    TargetJobRequest:
+      type: object
+      required:
+        - jobId
+      properties:
+        jobId:
+          type: integer
+          format: int64
+          minimum: 1
 
     JobResponse:
       type: object

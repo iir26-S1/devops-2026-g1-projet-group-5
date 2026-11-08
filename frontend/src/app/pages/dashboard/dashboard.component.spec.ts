@@ -11,7 +11,7 @@ describe('DashboardComponent', () => {
     sessionStorage.clear();
     TestBed.configureTestingModule({
       imports: [DashboardComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])]
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
     });
     TestBed.inject(AuthSessionService).start({
       token: 'signed-token',
@@ -22,8 +22,8 @@ describe('DashboardComponent', () => {
         email: 'candidate@engineering.org',
         fullName: 'Candidate User',
         role: 'LEARNER',
-        targetJobId: null
-      }
+        targetJobId: null,
+      },
     });
   });
 
@@ -32,7 +32,7 @@ describe('DashboardComponent', () => {
     sessionStorage.clear();
   });
 
-  it('loads and renders the protected user profile', () => {
+  it('loads and renders the user profile with empty target profession state', () => {
     const fixture = TestBed.createComponent(DashboardComponent);
     fixture.detectChanges();
     const request = TestBed.inject(HttpTestingController).expectOne(
@@ -43,13 +43,96 @@ describe('DashboardComponent', () => {
       email: 'candidate@engineering.org',
       fullName: 'Candidate User',
       role: 'LEARNER',
-      targetJobId: null
+      targetJobId: null,
     });
     fixture.detectChanges();
 
     const content = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(content).toContain('Welcome back, Candidate User.');
     expect(content).toContain('candidate@engineering.org');
+    expect(content).toContain('No Target Profession Selected');
+    expect(content).toContain('Choose target profession');
+  });
+
+  it('loads and displays active target profession when targetJobId exists', () => {
+    const fixture = TestBed.createComponent(DashboardComponent);
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+
+    http.expectOne(`${environment.apiUrl}/users/me`).flush({
+      id: 42,
+      email: 'candidate@engineering.org',
+      fullName: 'Candidate User',
+      role: 'LEARNER',
+      targetJobId: 1,
+    });
+
+    http.expectOne(`${environment.apiUrl}/jobs/1`).flush({
+      id: 1,
+      title: 'DevOps Engineer',
+      description: 'Platform delivery and operations.',
+      category: 'Platform',
+      active: true,
+      skills: [
+        { skillId: 10, name: 'Docker', targetLevel: 4 },
+        { skillId: 11, name: 'Kubernetes', targetLevel: 3 },
+      ],
+    });
+    fixture.detectChanges();
+
+    const content = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(content).toContain('DevOps Engineer');
+    expect(content).toContain('Platform delivery and operations.');
+    expect(content).toContain('2 Competencies');
+    expect(content).toContain('View competency expectations');
+    expect(content).toContain('Change target profession');
+  });
+
+  it('displays archived state when selected profession returns 404', () => {
+    const fixture = TestBed.createComponent(DashboardComponent);
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+
+    http.expectOne(`${environment.apiUrl}/users/me`).flush({
+      id: 42,
+      email: 'candidate@engineering.org',
+      fullName: 'Candidate User',
+      role: 'LEARNER',
+      targetJobId: 99,
+    });
+
+    http.expectOne(`${environment.apiUrl}/jobs/99`).flush(
+      { title: 'Not Found' },
+      { status: 404, statusText: 'Not Found' }
+    );
+    fixture.detectChanges();
+
+    const content = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(content).toContain('Selected Target Profession Unavailable');
+    expect(content).toContain('Choose active profession');
+  });
+
+  it('displays target loading failure when target job API encounters server error', () => {
+    const fixture = TestBed.createComponent(DashboardComponent);
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+
+    http.expectOne(`${environment.apiUrl}/users/me`).flush({
+      id: 42,
+      email: 'candidate@engineering.org',
+      fullName: 'Candidate User',
+      role: 'LEARNER',
+      targetJobId: 1,
+    });
+
+    http.expectOne(`${environment.apiUrl}/jobs/1`).flush(
+      { title: 'Server Error' },
+      { status: 500, statusText: 'Internal Server Error' }
+    );
+    fixture.detectChanges();
+
+    const content = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(content).toContain('Target Profession Unavailable');
   });
 
   it('shows an explicit error state and retries the profile request', () => {
@@ -62,7 +145,7 @@ describe('DashboardComponent', () => {
     );
     fixture.detectChanges();
 
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Profile unavailable');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Profile Unavailable');
 
     fixture.componentInstance.retry();
     http.expectOne(`${environment.apiUrl}/users/me`).flush({
@@ -70,7 +153,7 @@ describe('DashboardComponent', () => {
       email: 'candidate@engineering.org',
       fullName: 'Candidate User',
       role: 'LEARNER',
-      targetJobId: null
+      targetJobId: null,
     });
     fixture.detectChanges();
 

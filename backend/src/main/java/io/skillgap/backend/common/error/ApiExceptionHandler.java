@@ -10,6 +10,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -115,6 +116,37 @@ public class ApiExceptionHandler {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(problem);
     }
 
+    @ExceptionHandler(InactiveResourceException.class)
+    public ResponseEntity<ProblemDetail> handleInactiveResource(
+            InactiveResourceException exception,
+            HttpServletRequest request
+    ) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
+        problem.setType(URI.create("about:blank"));
+        problem.setTitle(HttpStatus.CONFLICT.getReasonPhrase());
+        if (request != null) {
+            problem.setInstance(URI.create(request.getRequestURI()));
+        }
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(problem);
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ProblemDetail> handleAccessDenied(
+            AccessDeniedException exception,
+            HttpServletRequest request
+    ) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.FORBIDDEN,
+                "Access is denied."
+        );
+        problem.setType(URI.create("about:blank"));
+        problem.setTitle(HttpStatus.FORBIDDEN.getReasonPhrase());
+        if (request != null) {
+            problem.setInstance(URI.create(request.getRequestURI()));
+        }
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(problem);
+    }
+
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<ProblemDetail> handleResponseStatus(
             ResponseStatusException exception,
@@ -122,7 +154,11 @@ public class ApiExceptionHandler {
     ) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(exception.getStatusCode(), exception.getReason());
         problem.setType(URI.create("about:blank"));
-        problem.setTitle(exception.getStatusCode().toString());
+        if (exception.getStatusCode() instanceof HttpStatus httpStatus) {
+            problem.setTitle(httpStatus.getReasonPhrase());
+        } else {
+            problem.setTitle(exception.getStatusCode().toString());
+        }
         if (request != null) {
             problem.setInstance(URI.create(request.getRequestURI()));
         }

@@ -1,10 +1,11 @@
+import { CompetencyLevel } from './competency.types';
+
 export interface Job {
   id: number;
   title: string;
   description: string | null;
   category: string;
   active: boolean;
-  skills?: SkillExpectation[];
 }
 
 export interface JobDetail extends Job {
@@ -22,7 +23,7 @@ export interface Skill {
 export interface SkillExpectation {
   skillId: number;
   name: string;
-  targetLevel: number;
+  targetLevel: CompetencyLevel;
 }
 
 export interface JobRequest {
@@ -43,9 +44,9 @@ export interface ActiveStatusRequest {
 
 export interface JobSkillRequest {
   skillId: number;
-  targetLevel: number;
+  targetLevel: CompetencyLevel;
 }
 
 export interface JobSkillLevelRequest {
-  targetLevel: number;
+  targetLevel: CompetencyLevel;
 }
