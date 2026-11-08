@@ -30,6 +30,7 @@ export class AppComponent {
 
     if (this.authSession.role() === 'ADMIN') {
       items.push({ label: 'Framework', icon: 'pi pi-cog', routerLink: '/admin/framework' });
+      items.push({ label: 'Resources', icon: 'pi pi-book', routerLink: '/admin/resources' });
     }
 
     return items;
