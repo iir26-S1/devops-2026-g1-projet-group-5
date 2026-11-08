@@ -4,9 +4,9 @@ This document collects the UML views that can be derived from the repository's p
 
 ## Scope and implementation status
 
-These diagrams describe the **specified MVP target system**, not the behavior currently implemented. At the time of writing, the frontend registers only the landing route, the Spring Boot backend contains health/security scaffolding, and `ml-service` has no implementation. The backend API contract currently defines registration, login, profile lookup, job browsing, assessment start, and assessment submission. The ML API contract defines health, gap prediction, and learning-path recommendation. Autosave, pause/resume, progress tracking, admin CRUD, and recommendation proxy contracts are specified in product documentation but are not represented by the current API contracts.
+These diagrams describe the **specified MVP target system**, not the behavior currently implemented. At the time of writing, the frontend registers only the landing route, the Spring Boot backend contains health/security scaffolding, and `ml-service` has no implementation. The backend API contract currently defines registration, login, profile lookup, job browsing, assessment start, assessment submission, and learning resource catalog administration. Catalog reads are public, while create, update, and status changes are restricted to administrators. The ML API contract defines health, gap prediction, and learning-path recommendation. Autosave, pause/resume, progress tracking, and recommendation proxy contracts are specified in product documentation but are not represented by the current API contracts.
 
-Solid relationships and messages below represent documented domain relationships or specified flows. Notes mark design-level concepts where the repository has no implementation or complete API contract. Recruiter functionality is excluded from MVP. Advanced RBAC, admin resource management, assessment history comparison, and analytics are post-MVP.
+Solid relationships and messages below represent documented domain relationships or specified flows. Notes mark design-level concepts where the repository has no implementation or complete API contract. Recruiter functionality is excluded from MVP. The learning resource catalog administration API is implemented, but its dedicated Angular management interface remains post-MVP. Advanced RBAC, assessment history comparison, and analytics are post-MVP.
 
 ## 1. Class diagram
 
@@ -143,7 +143,7 @@ classDiagram
     LearningPath "0..*" --> "0..1" ModelVersion : produced by
 ```
 
-**Modeling notes:** `AssessmentQuestion` captures the selected question set and ordering for an individual session. The product documentation requires server-persisted answers, adaptive follow-up allocation, and an acyclic competency prerequisite graph. Exact persistence fields and scoring formulas are not specified by the current schemas, so they are intentionally not invented here. The ML contract currently returns course recommendations but does not expose every resource-catalog field shown above.
+**Modeling notes:** `AssessmentQuestion` captures the selected question set and ordering for an individual session. The product documentation requires server-persisted answers, adaptive follow-up allocation, and an acyclic competency prerequisite graph. Exact persistence fields and scoring formulas are not specified by the current schemas, so they are intentionally not invented here. The ML contract currently returns course recommendations but does not expose every resource-catalog field shown above. The backend resource schemas use `id`, `accessType`, and `verificationDate` where this conceptual diagram still uses `courseId`, `accessInformation`, and `verifiedAt`; the backend contract is authoritative for persistence.
 
 ## 2. Use case diagram
 
@@ -200,7 +200,7 @@ flowchart LR
     ucManageJobs -. "<<include>>" .-> ucValidateDag
 ```
 
-`Save and resume assessment` and `Track learning progress` are explicit product requirements, but their backend operations are absent from the current OpenAPI contract. Resource catalog management is P1, so it is shown for scope visibility and should not be read as committed MVP UI.
+`Save and resume assessment` and `Track learning progress` are explicit product requirements, but their backend operations are absent from the current OpenAPI contract. Resource catalog administration is available through the backend API; only its dedicated Angular management interface remains P1, so it is shown for scope visibility and should not be read as a committed MVP UI.
 
 ## 3. Sequence diagrams
 
@@ -439,7 +439,7 @@ flowchart TD
     Login --> Authorized{JWT role is ADMIN?}
     Authorized -- No --> Denied[Return unauthorized or forbidden response]
     Denied --> End((End))
-    Authorized -- Yes --> Choose[Choose jobs, competency baselines, or questions]
+    Authorized -- Yes --> Choose[Choose jobs, competency baselines, questions, or learning resources]
     Choose --> Edit[Create or update content]
     Edit --> Validate[Validate required fields and references]
     Validate --> Valid{Valid?}
@@ -450,7 +450,7 @@ flowchart TD
     Notify --> End
 ```
 
-The corresponding administration endpoints and authorization guards are backlog/product requirements; the current backend OpenAPI contract does not define them. Learning-resource catalog administration UI is post-MVP.
+The corresponding administration endpoints and authorization guards for jobs, competencies, and questions are backlog and product requirements; the backend OpenAPI contract defines the learning resource administration endpoints, while the dedicated resource management UI is post-MVP.
 
 ### 4.4 ML model promotion activity
 
