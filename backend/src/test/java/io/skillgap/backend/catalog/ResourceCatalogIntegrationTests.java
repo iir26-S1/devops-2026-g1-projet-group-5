@@ -1,0 +1,222 @@
+package io.skillgap.backend.catalog;
+
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import io.skillgap.backend.framework.repository.SkillRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+class ResourceCatalogIntegrationTests {
+
+    private static final String CREATED_URL = "https://example.org/catalog-integration-resource";
+
+    @Autowired
+    private MockMvc mvc;
+
+    @Autowired
+    private SkillRepository skillRepository;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    private Long skillId;
+
+    @BeforeEach
+    void resolveSkill() {
+        skillId = skillRepository.findByNameIgnoreCase("Docker").orElseThrow().getId();
+    }
+
+    private String body(String url) {
+        return """
+            {
+              "title": "Integration Resource",
+              "url": "%s",
+              "provider": "Example Org",
+              "description": "Created by an integration test",
+              "type": "ARTICLE",
+              "difficulty": "BEGINNER",
+              "language": "en",
+              "accessType": "FREE",
+              "estimatedHours": 3,
+              "targetSkillIds": [%d]
+            }
+            """.formatted(url, skillId);
+    }
+
+    @Test
+    void anonymousVisitorListsActiveResources() throws Exception {
+        mvc.perform(get("/api/v1/resources"))
+            .andExpect(status().isOk())
+            .andExpect(content().string(containsString("Docker Getting Started Guide")));
+    }
+
+    @Test
+    void anonymousCreateIsRejected() throws Exception {
+        mvc.perform(post("/api/v1/resources")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(CREATED_URL)))
+            .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @WithMockUser(roles = "LEARNER")
+    void learnerCannotCreateResource() throws Exception {
+        mvc.perform(post("/api/v1/resources")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(CREATED_URL)))
+            .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "LEARNER")
+    void learnerCannotListAdminResources() throws Exception {
+        mvc.perform(get("/api/v1/admin/resources"))
+            .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void adminCreatesAndReadsBackResource() throws Exception {
+        mvc.perform(post("/api/v1/resources")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body(CREATED_URL)))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.title").value("Integration Resource"))
+            .andExpect(jsonPath("$.url").value(CREATED_URL))
+            .andExpect(jsonPath("$.language").value("en"))
+            .andExpect(jsonPath("$.active").value(true))
+            .andExpect(jsonPath("$.verificationDate").isNotEmpty())
+            .andExpect(jsonPath("$.skills[0].skillId").value(skillId))
+            .andExpect(jsonPath("$.skills[0].name").value("Docker"));
+
+        mvc.perform(get("/api/v1/resources"))
+            .andExpect(status().isOk())
+            .andExpect(content().string(containsString(CREATED_URL)));
+
+        mvc.perform(get("/api/v1/admin/resources"))
+            .andExpect(status().isOk())
+            .andExpect(content().string(containsString(CREATED_URL)));
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void duplicateUrlIsRejected() throws Exception {
+        mvc.perform(post("/api/v1/resources")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body("https://docs.docker.com/get-started/")))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.status").value(409));
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void nonHttpUrlIsRejected() throws Exception {
+        mvc.perform(post("/api/v1/resources")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body("ftp://example.org/resource")))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.status").value(400));
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void unknownSkillIsRejected() throws Exception {
+        mvc.perform(post("/api/v1/resources")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                      "title": "Orphan Resource",
+                      "url": "https://example.org/orphan-resource",
+                      "provider": "Example Org",
+                      "type": "ARTICLE",
+                      "difficulty": "BEGINNER",
+                      "language": "en",
+                      "accessType": "FREE",
+                      "estimatedHours": 2,
+                      "targetSkillIds": [999999]
+                    }
+                    """))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.status").value(404));
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void missingTargetSkillsIsRejected() throws Exception {
+        mvc.perform(post("/api/v1/resources")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                      "title": "Unlinked Resource",
+                      "url": "https://example.org/unlinked-resource",
+                      "provider": "Example Org",
+                      "type": "ARTICLE",
+                      "difficulty": "BEGINNER",
+                      "language": "en",
+                      "accessType": "FREE",
+                      "estimatedHours": 2,
+                      "targetSkillIds": []
+                    }
+                    """))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.status").value(400));
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void archivingResourceHidesItFromPublicCatalog() throws Exception {
+        String createResponse = mvc.perform(post("/api/v1/resources")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body("https://example.org/archivable-resource")))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+        long id = objectMapper.readTree(createResponse).get("id").asLong();
+
+        mvc.perform(patch("/api/v1/resources/" + id)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"active\":false}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.active").value(false));
+
+        mvc.perform(get("/api/v1/resources"))
+            .andExpect(status().isOk())
+            .andExpect(content().string(not(containsString("https://example.org/archivable-resource"))));
+
+        mvc.perform(get("/api/v1/admin/resources"))
+            .andExpect(status().isOk())
+            .andExpect(content().string(containsString("https://example.org/archivable-resource")));
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void updatingMissingResourceReturnsNotFound() throws Exception {
+        mvc.perform(put("/api/v1/resources/999999")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body("https://example.org/missing-resource")))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.status").value(404));
+    }
+}
