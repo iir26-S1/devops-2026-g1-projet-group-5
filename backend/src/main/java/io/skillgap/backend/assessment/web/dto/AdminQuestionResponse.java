@@ -10,5 +10,4 @@ public record AdminQuestionResponse(
     List<String> options,
     List<Integer> correctOptionIndexes,
     String explanation
-) {
-}
+) {}

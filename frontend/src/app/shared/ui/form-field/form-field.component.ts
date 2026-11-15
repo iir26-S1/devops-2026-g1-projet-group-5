@@ -78,7 +78,8 @@ export class FormFieldComponent implements AfterContentChecked {
 
   private syncControlAria(): void {
     const host = this.elementRef.nativeElement as HTMLElement;
-    const control = host.querySelector<HTMLElement>(
+    const control = Array.from(host.querySelectorAll<HTMLElement>('[id]')).find(element => element.id === this.forId())
+      ?? host.querySelector<HTMLElement>(
       'input, textarea, select, [pInputText], .p-inputtext, .p-component'
     );
     if (!control) return;

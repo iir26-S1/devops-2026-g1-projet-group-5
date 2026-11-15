@@ -23,7 +23,7 @@ public class QuestionService {
     private final QuestionMapper mapper;
 
     public List<AdminQuestionResponse> list(Long skillId, Integer difficulty) {
-        return mapper.toResponses(questions.findAdminQuestions(skillId, difficulty));
+        return questions.findAdminQuestions(skillId, difficulty).stream().map(mapper::toResponse).toList();
     }
 
     public AdminQuestionResponse get(Long id) {
@@ -32,22 +32,19 @@ public class QuestionService {
     }
 
     @Transactional
-    public AdminQuestionResponse create(AdminQuestionRequest request) {
-        List<String> options = distinctOptions(request);
-        Skill skill = framework.requireActiveSkills(List.of(request.skillId())).iterator().next();
-        Question question = new Question(skill, request.prompt().strip(), request.difficulty(), options,
-            request.correctOptionIndexes(), request.explanation().strip());
-        return mapper.toResponse(questions.save(question));
-    }
-
-    @Transactional
-    public AdminQuestionResponse update(Long id, AdminQuestionRequest request) {
-        Question question = questions.findForUpdate(id)
+    public AdminQuestionResponse save(Long id, AdminQuestionRequest request) {
+        Question question = id == null ? null : questions.findForUpdate(id)
             .orElseThrow(() -> new EntityNotFoundException("Assessment question not found"));
         List<String> options = distinctOptions(request);
         Skill skill = framework.requireActiveSkills(List.of(request.skillId())).iterator().next();
-        question.update(skill, request.prompt().strip(), request.difficulty(), options,
-            request.correctOptionIndexes(), request.explanation().strip());
+        String prompt = request.prompt().strip();
+        String explanation = request.explanation().strip();
+        if (question == null) {
+            return mapper.toResponse(questions.save(new Question(skill, prompt, request.difficulty(), options,
+                request.correctOptionIndexes(), explanation)));
+        }
+
+        question.update(skill, prompt, request.difficulty(), options, request.correctOptionIndexes(), explanation);
         return mapper.toResponse(question);
     }
 

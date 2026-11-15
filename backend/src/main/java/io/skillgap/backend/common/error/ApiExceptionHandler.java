@@ -73,23 +73,10 @@ public class ApiExceptionHandler {
         return ResponseEntity.badRequest().body(problem);
     }
 
-    @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class})
+    @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class,
+        HandlerMethodValidationException.class})
     public ResponseEntity<ProblemDetail> handleInvalidRequest(HttpServletRequest request) {
-        return handleResponseStatus(
-            new ResponseStatusException(HttpStatus.BAD_REQUEST, "Request JSON or parameters are invalid."),
-            request
-        );
-    }
-
-    @ExceptionHandler(HandlerMethodValidationException.class)
-    public ResponseEntity<ProblemDetail> handleMethodValidation(
-            HandlerMethodValidationException exception,
-            HttpServletRequest request
-    ) {
-        return handleResponseStatus(
-            new ResponseStatusException(exception.getStatusCode(), exception.getReason()),
-            request
-        );
+        return handleIllegalArgument(new IllegalArgumentException("Request JSON or parameters are invalid."), request);
     }
 
     @ExceptionHandler(EntityNotFoundException.class)

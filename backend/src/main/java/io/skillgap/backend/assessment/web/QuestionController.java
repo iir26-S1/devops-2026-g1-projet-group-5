@@ -43,11 +43,11 @@ public class QuestionController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public AdminQuestionResponse create(@Valid @RequestBody AdminQuestionRequest request) {
-        return questions.create(request);
+        return questions.save(null, request);
     }
 
     @PutMapping("/{id}")
     public AdminQuestionResponse update(@PathVariable @Positive Long id, @Valid @RequestBody AdminQuestionRequest request) {
-        return questions.update(id, request);
+        return questions.save(id, request);
     }
 }

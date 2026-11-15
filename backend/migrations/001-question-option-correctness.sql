@@ -1,10 +1,8 @@
 DO $migration$
 BEGIN
-    IF NOT EXISTS (
-        SELECT 1 FROM information_schema.columns
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns
         WHERE table_schema = 'public' AND table_name = 'assessment_questions'
-          AND column_name = 'correct_option_index'
-    ) THEN
+          AND column_name = 'correct_option_index') THEN
         RETURN;
     END IF;
 
@@ -16,7 +14,7 @@ BEGIN
 
     IF to_regclass('public.assessment_question_additional_answers') IS NOT NULL THEN
         INSERT INTO legacy_question_answers
-        SELECT question_id, option_index FROM public.assessment_question_additional_answers;
+            SELECT question_id, option_index FROM public.assessment_question_additional_answers;
     END IF;
 
     IF EXISTS (
@@ -27,8 +25,7 @@ BEGIN
         RAISE EXCEPTION 'A saved correct answer has no matching question option';
     END IF;
 
-    UPDATE public.assessment_question_options o
-    SET is_correct = EXISTS (
+    UPDATE public.assessment_question_options o SET is_correct = EXISTS (
         SELECT 1 FROM legacy_question_answers a
         WHERE a.question_id = o.question_id AND a.option_index = o.option_index
     );

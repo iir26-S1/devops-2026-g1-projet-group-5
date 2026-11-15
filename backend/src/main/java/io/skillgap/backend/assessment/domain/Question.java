@@ -67,10 +67,10 @@ public class Question {
     }
 
     public List<String> getOptions() {
-        return choices.stream().map(QuestionOption::getText).toList();
+        return choices.stream().map(QuestionOption::text).toList();
     }
 
     public List<Integer> getCorrectOptionIndexes() {
-        return IntStream.range(0, choices.size()).filter(index -> choices.get(index).isCorrect()).boxed().toList();
+        return IntStream.range(0, choices.size()).filter(index -> choices.get(index).correct()).boxed().toList();
     }
 }

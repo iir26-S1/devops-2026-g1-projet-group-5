@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { AbstractControl, FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AbstractControl, FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Button } from 'primeng/button';
 import { Checkbox } from 'primeng/checkbox';
@@ -15,14 +15,10 @@ import { FrameworkApiService } from '../../shared/data-access/framework-api.serv
 import { QuestionApiService } from '../../shared/data-access/question-api.service';
 import { COMPETENCY_LEVEL_METADATA, CompetencyLevel } from '../../shared/domain/competency.types';
 import { Skill } from '../../shared/domain/framework.models';
-import { AdminQuestionRequest } from '../../shared/domain/question.models';
 import { ErrorStateComponent } from '../../shared/ui/error-state/error-state.component';
 import { FormFieldComponent } from '../../shared/ui/form-field/form-field.component';
 
-type EditorState =
-  | { kind: 'loading' }
-  | { kind: 'error'; message: string }
-  | { kind: 'ready'; skills: Skill[]; archivedSkill?: Skill };
+type EditorData = { skills: Skill[]; archived?: Skill; error?: string };
 
 @Component({
   selector: 'app-question-editor',
@@ -37,153 +33,103 @@ type EditorState =
 export class QuestionEditorComponent {
   private readonly api = inject(QuestionApiService);
   private readonly framework = inject(FrameworkApiService);
-  private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly refresh = new Subject<void>();
-  private readonly routeId = this.route.snapshot.paramMap.get('id');
-
+  private readonly builder = inject(FormBuilder).nonNullable;
+  private readonly routeId = inject(ActivatedRoute).snapshot.paramMap.get('id');
   readonly id = this.routeId === null ? null : Number(this.routeId);
+  readonly reload = new Subject<void>();
   readonly levels = Object.values(COMPETENCY_LEVEL_METADATA);
   readonly letters = ['A', 'B', 'C', 'D'];
-  readonly form = new FormGroup({
+  readonly form = this.builder.group({
     skillId: new FormControl<number | null>(null, Validators.required),
     difficulty: new FormControl<CompetencyLevel | null>(null, Validators.required),
-    prompt: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.pattern(/\S/)] }),
-    options: new FormArray(this.letters.map(() =>
-      new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.pattern(/\S/)] }),
-    )),
-    multipleAnswers: new FormControl(false, { nonNullable: true }),
-    correctOptionIndex: new FormControl<number | null>(null, Validators.required),
-    correctOptionIndexes: new FormControl<number[]>({ value: [], disabled: true }, {
-      nonNullable: true,
-      validators: [Validators.required, Validators.minLength(2)],
-    }),
-    explanation: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.pattern(/\S/)] }),
+    prompt: this.text(4000),
+    options: this.builder.array(this.letters.map(() => this.text(1000))),
+    multiple: false,
+    correct: new FormControl<number | number[] | null>(null),
+    explanation: this.text(4000),
   });
   readonly saving = signal(false);
   readonly saveError = signal('');
-  readonly state = toSignal(
-    this.refresh.pipe(
-      startWith(undefined),
-      switchMap(() => {
-        if (this.id !== null && (!Number.isSafeInteger(this.id) || this.id < 1)) {
-          return of<EditorState>({ kind: 'error', message: 'The question ID is invalid.' });
+  readonly editor = toSignal(this.reload.pipe(
+    startWith(undefined),
+    switchMap(() => forkJoin({
+      skills: this.framework.skills(),
+      question: this.id === null ? of(null) : this.api.get(this.id),
+    }).pipe(
+      map(({ skills, question }): EditorData => {
+        const archived = skills.find(skill => skill.id === question?.skillId && !skill.active);
+        if (question) {
+          const answers = question.correctOptionIndexes;
+          this.form.reset({
+            ...question, skillId: archived ? null : question.skillId,
+            multiple: answers.length > 1, correct: answers.length > 1 ? answers : answers[0],
+          });
         }
-        return forkJoin({
-          skills: this.framework.skills(),
-          question: this.id === null ? of(null) : this.api.get(this.id),
-        }).pipe(
-          map(({ skills, question }): EditorState => {
-            const archivedSkill = skills.find((skill) => skill.id === question?.skillId && !skill.active);
-            if (question) {
-              const multipleAnswers = question.correctOptionIndexes.length > 1;
-              this.form.reset({
-                ...question,
-                skillId: archivedSkill ? null : question.skillId,
-                multipleAnswers,
-              });
-              this.form.controls.correctOptionIndex.reset({
-                value: multipleAnswers ? null : question.correctOptionIndexes[0],
-                disabled: multipleAnswers,
-              });
-              this.form.controls.correctOptionIndexes.reset({
-                value: multipleAnswers ? question.correctOptionIndexes : [],
-                disabled: !multipleAnswers,
-              });
-            }
-            return { kind: 'ready', skills: skills.filter((skill) => skill.active), archivedSkill };
-          }),
-          catchError((error: unknown) =>
-            of<EditorState>({ kind: 'error', message: this.problemMessage(error, 'The editor could not load.') }),
-          ),
-          startWith({ kind: 'loading' } satisfies EditorState),
-        );
+        return { skills: skills.filter(skill => skill.active), archived };
       }),
-    ),
-    { initialValue: { kind: 'loading' } satisfies EditorState },
-  );
+      catchError((error: unknown) => of<EditorData>({ skills: [], error: this.problem(error, 'The editor could not load.') })),
+      startWith(undefined),
+    )),
+  ));
 
-  retry(): void {
-    this.refresh.next();
+  private text(limit: number) {
+    return this.builder.control('', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(limit)]);
   }
 
-  errorFor(control: AbstractControl, requiredMessage: string, limit?: number): string | undefined {
-    if (!control.touched) return undefined;
-    if (control.hasError('maxlength')) return `Use ${limit} characters or fewer.`;
-    if (control.invalid) return requiredMessage;
-    return undefined;
+  error(control: AbstractControl, required: string): string | undefined {
+    if (!control.touched || control.valid) return undefined;
+    return control.hasError('maxlength') ? 'This field is too long.' : required;
   }
 
-  syncAnswerMode(): void {
-    const { multipleAnswers, correctOptionIndex, correctOptionIndexes } = this.form.controls;
+  choiceError(choice: FormControl<string>): string | undefined {
+    const value = choice.value.trim();
+    const duplicate = choice.touched && !!value && this.form.controls.options.controls.some(
+      other => other !== choice && other.value.trim() === value,
+    );
+    return this.error(choice, 'Enter an answer choice.') ?? (duplicate ? 'Enter a different answer choice.' : undefined);
+  }
 
-    if (multipleAnswers.value) {
-      correctOptionIndexes.setValue(correctOptionIndex.value === null ? [] : [correctOptionIndex.value]);
-      correctOptionIndex.disable();
-      correctOptionIndexes.enable();
-    } else {
-      const indexes = correctOptionIndexes.value;
-      correctOptionIndex.setValue(indexes.length === 1 ? indexes[0] : null);
-      correctOptionIndexes.disable();
-      correctOptionIndex.enable();
-    }
-    correctOptionIndex.markAsUntouched();
-    correctOptionIndexes.markAsUntouched();
+  answers(): number[] {
+    const value = this.form.controls.correct.value;
+    return Array.isArray(value) ? value : value === null ? [] : [value];
+  }
+
+  changeMode(): void {
+    const answers = this.answers();
+    this.form.controls.correct.reset(this.form.controls.multiple.value ? answers : answers.length === 1 ? answers[0] : null);
   }
 
   answerError(): string | undefined {
-    return this.form.controls.multipleAnswers.value
-      ? this.errorFor(this.form.controls.correctOptionIndexes, 'Select at least two correct answers.')
-      : this.errorFor(this.form.controls.correctOptionIndex, 'Select the correct answer.');
-  }
-
-  isCorrectChoice(index: number): boolean {
-    const { multipleAnswers, correctOptionIndex, correctOptionIndexes } = this.form.controls;
-    return multipleAnswers.value ? correctOptionIndexes.value.includes(index) : correctOptionIndex.value === index;
+    const { correct, multiple } = this.form.controls;
+    const count = this.answers().length;
+    if (!correct.touched || (multiple.value ? count >= 2 : count === 1)) return undefined;
+    return multiple.value ? 'Select at least two correct answers.' : 'Select the correct answer.';
   }
 
   save(): void {
-    if (this.saving() || this.state().kind !== 'ready') return;
-
+    if (this.saving() || !this.editor()?.skills.length) return;
     this.saveError.set('');
-    const { skillId, difficulty, prompt, options, multipleAnswers, correctOptionIndex, correctOptionIndexes, explanation } =
-      this.form.getRawValue();
-    const selected = multipleAnswers ? correctOptionIndexes : [correctOptionIndex].filter((index) => index !== null);
-    if (this.form.invalid || skillId === null || difficulty === null) {
-      this.form.markAllAsTouched();
-      return;
-    }
-
-    const choices = options.map((option) => option.trim());
-    if (new Set(choices).size !== choices.length) {
-      this.saveError.set('Enter four distinct answer choices.');
-      return;
-    }
-
-    const request: AdminQuestionRequest = {
-      skillId,
-      difficulty,
-      prompt: prompt.trim(),
-      options: choices,
-      correctOptionIndexes: selected,
-      explanation: explanation.trim(),
+    this.form.markAllAsTouched();
+    const { skillId, difficulty, prompt, options, explanation } = this.form.getRawValue();
+    if (this.form.invalid || this.answerError() || skillId === null || difficulty === null ||
+        this.form.controls.options.controls.some(choice => this.choiceError(choice))) return;
+    const request = {
+      skillId, difficulty, prompt: prompt.trim(), options: options.map(option => option.trim()),
+      correctOptionIndexes: this.answers(), explanation: explanation.trim(),
     };
     const save = this.id === null ? this.api.create(request) : this.api.update(this.id, request);
     this.saving.set(true);
-    save.pipe(
-      takeUntilDestroyed(this.destroyRef),
-      finalize(() => this.saving.set(false)),
-    ).subscribe({
+    save.pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.saving.set(false))).subscribe({
       next: () => void this.router.navigate(['/admin/questions']),
-      error: (error: unknown) => this.saveError.set(this.problemMessage(error, 'The question could not be saved. Try again.')),
+      error: (error: unknown) => this.saveError.set(this.problem(error, 'The question could not be saved. Try again.')),
     });
   }
 
-  private problemMessage(error: unknown, fallback: string): string {
+  private problem(error: unknown, fallback: string): string {
     const body: unknown = error instanceof HttpErrorResponse ? error.error : null;
     return typeof body === 'object' && body !== null && 'detail' in body && typeof body.detail === 'string'
-      ? body.detail
-      : fallback;
+      ? body.detail : fallback;
   }
 }
