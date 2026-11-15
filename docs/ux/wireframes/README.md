@@ -25,7 +25,7 @@ The MVP wireframes are organized into three dedicated structural documents:
 | :--- | :--- | :--- | :--- |
 | **Candidate Workspace** | [candidate-workspace.md](file:///home/yassineamjad/skillgap/docs/ux/wireframes/candidate-workspace.md) | 1. Assessment Pre-Flight Briefing (`/assessments/:id/intro`)<br>2. Active Assessment Workspace (`/assessments/:id`)<br>3. Assessment Resilience & Autosave States<br>4. Assessment Submission Transition<br>5. Competency Diagnostic Results (`/assessments/:id/results`)<br>6. Reassessment Guidance Modal<br>7. Personalized Learning Path & Progress (`/learning-path`) | Primary Learners & Candidates (`ROLE_LEARNER`) |
 | **Public Experience** | [public-experience.md](file:///home/yassineamjad/skillgap/docs/ux/wireframes/public-experience.md) | 1. Public Landing View (`/`)<br>2. Role Exploration Catalog (`/jobs`)<br>3. Role Competency Detail View (`/jobs/:id`)<br>4. Authentication: Sign In (`/login`)<br>5. Authentication: Account Registration (`/register`) | Unauthenticated Visitors & Prospective Candidates |
-| **Administrative Workspace** | [administrative-workspace.md](file:///home/yassineamjad/skillgap/docs/ux/wireframes/administrative-workspace.md) | 1. Administrative Gateway Hub (`/admin`)<br>2. Role Framework Administration (`/admin/roles`)<br>3. Role Competency Target Calibration (`/admin/roles/:id`)<br>4. Question Bank Curation Workspace (`/admin/questions`)<br>5. Question Item Authoring & Editing (`/admin/questions/new`, `.../:id`) | Platform Administrators (`ROLE_ADMIN`) |
+| **Administrative Workspace** | [administrative-workspace.md](file:///home/yassineamjad/skillgap/docs/ux/wireframes/administrative-workspace.md) | 1. Administrative Gateway Hub (`/admin`)<br>2. Role Framework Administration (`/admin/roles`)<br>3. Role Competency Target Calibration (`/admin/roles/:id`)<br>4. Question Bank Curation Workspace (`/admin/questions`)<br>5. Question Item Authoring & Editing (`/admin/questions/new`, `.../:id`)<br>6. User Access Governance (`/admin/users`) | Platform Administrators (`ROLE_ADMIN`) |
 
 ---
 
@@ -94,7 +94,7 @@ flowchart TD
 - **Protected Session Creation:** Clicking to initiate an assessment checks candidate authentication. Unauthenticated visitors are directed to sign in with redirect context (`/login?redirect=/jobs/:id`). Authenticated candidates dispatch `POST /assessments/start` and transition directly to the pre-flight briefing.
 
 ### 4.5 Uncluttered Administrative Hub
-- **Direct Governance Portals:** The administrative landing route (`/admin`) is intentionally kept minimal and focused, providing direct links to Role Administration (`/admin/roles`) and Question Bank Curation (`/admin/questions`).
+- **Direct Governance Portals:** The administrative landing route (`/admin`) is intentionally kept minimal and focused, providing direct links to role, question, resource, and fixed-role access governance workflows.
 - **Scope Discipline:** Unsupported metrics, question bank counts, platform telemetry widgets, and candidate context switchers are omitted to maintain strict MVP alignment.
 
 ---
@@ -109,7 +109,7 @@ In strict accordance with the approved product strategy and discovery report, th
 | **Competency Dependency UI (`/admin/competencies`)** | Deferred (P1) | Dependency relationships and cycle detection are enforced directly via backend configuration and seed fixtures in MVP. |
 | **Learning Resource Management UI (`/admin/resources`)** | Deferred (P1) | Learning resources are pre-seeded via idempotent startup loaders in the backend. |
 | **Platform Analytics Dashboard (US-13)** | Deferred (P1) | Advanced psychometric and learner analytics remain post-MVP. |
-| **Advanced RBAC Management (US-15)** | Deferred (P1) | Administrative access is governed strictly by JWT `ROLE_ADMIN` checks. |
+| **Dynamic RBAC Management** | Deferred | Custom roles and permission matrices remain outside US-15; the fixed-role assignment and audit workflow is specified in the administrative wireframes. |
 | **Live Coding Execution Sandbox** | Deferred | MVP evaluations are strictly scenario-based multiple-choice questions (QCM). |
 
 ---

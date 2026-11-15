@@ -8,18 +8,17 @@ This document specifies the Information Architecture (IA) and navigation model f
 
 1. **Public Experience:** Unauthenticated product discovery, value proposition, public role catalog and competency baseline browsing, and authentication gateways.
 2. **Authenticated Candidate Workspace:** Target role selection, session-bound pre-flight assessment briefing, active untimed assessment workspace, diagnostic delta results, and prerequisite-ordered learning paths.
-3. **Administrative Workspace:** Protected governance portal for job framework expectations (US-03, US-04) and scenario question bank curation (US-05).
+3. **Administrative Workspace:** Protected governance portal for job framework expectations (US-03, US-04), scenario question bank curation (US-05), resource administration (US-14), and fixed-role user access governance (US-15).
 
 ### Core IA Invariants & Scope Governance
 - **Strict Separation of Existing vs. Proposed Routes:** The current application router implements the public landing, authentication, dashboard, profession catalog/detail, framework administration, and UI showcase routes. Assessment and learning-path destinations remain proposed and are identified as such in the route table.
 - **Dual Role Access Model (Public Browsing vs. Authenticated Actions):** Role profiles and competency benchmarks (`/jobs` and `/jobs/:id`) are accessible to unauthenticated visitors for discovery and evaluation. Selecting a target role and initiating an assessment requires authentication (`ROLE_LEARNER`). Authenticated candidates retain full access to browse the catalog and initiate assessments directly.
 - **Session-Bound Assessment Introduction:** The pre-flight briefing is explicitly bound to a created session at `/assessments/:id/intro`, maintaining architectural alignment with the session lifecycle and user journeys.
 - **Lean Candidate Navigation Hierarchy:** Candidate navigation is strictly limited to three primary destinations: Roles (`/jobs`), Learning Path (`/learning-path`), and Account. In-progress assessments are surfaced exclusively through a contextual resume interaction. Assessment history lists and analytics dashboards (US-12, US-13) remain deferred to P1.
-- **Lean Administrative Hub:** The administrative landing route (`/admin`) serves strictly as a direct navigation gateway to approved P0 administrative capabilities (roles and questions). Unsupported dashboard statistics, telemetry widgets, and candidate context switchers are excluded.
+- **Lean Administrative Hub:** The administrative workspace provides direct navigation to framework, resource, question, and user-access governance. Unsupported dashboard statistics, telemetry widgets, and candidate context switchers are excluded.
 - **Exclusion of Deferred Capabilities:**
   - Dedicated Angular interface for competency dependency graph maintenance (`/admin/competencies`) is deferred to P1; in MVP, graph relationships are maintained via backend configuration and seed fixtures.
-  - Learning resource catalog management UI (US-14, `/admin/resources`) is deferred to P1; resources are pre-seeded via idempotent startup loaders.
-  - Advanced RBAC management (US-15) is deferred to P1; access is governed by JWT role checks (`ROLE_ADMIN`).
+  - Dynamic role creation and permission matrices remain deferred; US-15 governs assignments of the fixed `LEARNER` and `ADMIN` roles only.
   - Recruiter workflows and candidate directories are excluded from the MVP.
 - **Visual Design Separation:** This specification defines structural hierarchy, navigational flow, and responsive interaction constraints. Concrete presentation choices (cards, tables, badges, accordions, drawers, sticky toolbars) are deferred to the wireframing and design phases.
 
@@ -51,6 +50,7 @@ flowchart TD
         AdminHub["Admin Gateway Hub\n(Proposed: /admin)"]
         RoleAdmin["Role & Competency Admin\n(Proposed: /admin/roles - US-03, US-04)"]
         QuestionAdmin["Question Bank Curation\n(Proposed: /admin/questions - US-05)"]
+        AccessAdmin["Users & Access Governance\n(Contracted: /admin/users - US-15)"]
     end
 
     subgraph BackendManaged["Backend Canonical Governance (No MVP UI)"]
@@ -77,6 +77,7 @@ flowchart TD
     Login --> AdminHub
     AdminHub --> RoleAdmin
     AdminHub --> QuestionAdmin
+    AdminHub --> AccessAdmin
     RoleAdmin -. "Enforces DAG Rules" .-> DependencyConfig
 ```
 
@@ -91,7 +92,7 @@ flowchart LR
     subgraph ShellModes["Application Shell Modes"]
         PublicShell["Mode A: Public Navigation\n- Brand Logo\n- Roles\n- Sign In\n- Register"]
         CandidateShell["Mode B: Candidate Navigation\n- Brand Logo\n- Roles\n- Learning Path\n- Contextual Resume Banner\n- Account (Sign Out)"]
-        AdminShell["Mode C: Admin Navigation\n- Brand Logo (Admin)\n- Roles & Benchmarks\n- Question Bank\n- Admin Account (Sign Out)"]
+        AdminShell["Mode C: Admin Navigation\n- Brand Logo (Admin)\n- Roles & Benchmarks\n- Resources\n- Users & Access\n- Admin Account (Sign Out)"]
         FocusShell["Mode D: Assessment Focus Mode\n- Brand Mark (Locked)\n- Progress Indicator\n- Autosave Status\n- Pause & Exit Trigger"]
     end
 ```
@@ -122,6 +123,7 @@ flowchart LR
   - *Center / Nav Links:*
     - "Roles & Benchmarks" (proposed `/admin/roles`): Job framework and competency target curation (US-03, US-04).
     - "Question Bank" (proposed `/admin/questions`): Scenario question item authoring and review (US-05).
+    - "Users & Access" (`/admin/users`): Fixed-role assignment and immutable administrative activity review (US-15).
   - *Right:* Administrator account trigger with "Sign Out".
 - **Scope Exclusion:** No candidate view context switcher; administrator navigates within dedicated administrative scope.
 
@@ -154,6 +156,7 @@ Breadcrumbs and contextual links provide clear location awareness across hierarc
 | **Admin Question Bank** | `Admin > Question Bank` | Administrative question repository |
 | **Admin Question Authoring** | `Admin > Question Bank > New Question` | Question curation workspace |
 | **Admin Question Editing** | `Admin > Question Bank > Edit Question` | Updating existing question item |
+| **Admin Users & Access** | `Admin > Users & Access` | Reviewing accounts, changing fixed roles, and monitoring administrative activity |
 
 ---
 
@@ -267,15 +270,17 @@ Breadcrumbs and contextual links provide clear location awareness across hierarc
 
 ---
 
-### 5.3 Administrative Workspace Screens (Approved P0 Scope)
+### 5.3 Administrative Workspace Screens (Approved Administrative Scope)
 
 #### 10. Administrative Management Hub (Proposed Route: `/admin`)
 *Access Tier: Admin (`ROLE_ADMIN`)*
 - **Primary Information:** Direct navigation access points to approved administrative workflows:
   - Role Framework & Benchmark Management (`/admin/roles`).
   - Question Bank Curation (`/admin/questions`).
+  - Learning Resource Catalog (`/admin/resources`).
+  - Users & Access Governance (`/admin/users`).
 - **Secondary Information:** Role authority confirmation and administrative reference documentation.
-- **Primary User Action:** Select management domain ("Manage Roles & Benchmarks" or "Curate Question Bank").
+- **Primary User Action:** Select the required governance domain.
 - **Secondary Actions:** Administrator Sign Out.
 - **Scope Exclusion:** No summary statistics, question bank counts, system status indicators, or candidate context switcher.
 - **Entry & Exit Points:** Entry upon administrative authentication; exit to role admin or question admin.
@@ -322,6 +327,16 @@ Breadcrumbs and contextual links provide clear location awareness across hierarc
 - **Entry & Exit Points:** Entry from question inventory; exit to inventory upon save.
 - **Structural Rationale:** Authoring environment enforcing structural integrity on all assessment items.
 
+#### 15. User Access Governance (Contracted Route: `/admin/users`)
+*Access Tier: Admin (`ROLE_ADMIN`)*
+- **Primary Information:** Server-paginated account directory showing full name, email, and current fixed role; immutable role-change audit history ordered newest first.
+- **Secondary Information:** Search and role filters, previous and new role values, administrator and target names/emails with their stable IDs, and event timestamp.
+- **Primary User Action:** Replace another account's role after explicit old/new-role confirmation.
+- **Secondary Actions:** Search accounts, filter by role, change pages, and inspect audit history.
+- **Entry & Exit Points:** Entry from the administrative navigation; exit to another administrative workspace or sign out.
+- **Safety Constraints:** The current administrator's role action is disabled in the interface and rejected by the server. Effective changes invalidate the target account's existing sessions and confirm that impact to the administrator. Affected users are redirected to sign-in with an explicit permissions-changed message. Concurrent account changes return HTTP 409 and require a refresh.
+- **Structural Rationale:** A focused governance ledger keeps high-risk privilege changes reviewable without introducing dynamic role or permission-matrix complexity.
+
 ---
 
 ## 6. Route Architecture
@@ -347,8 +362,9 @@ The table distinguishes routes implemented in the Angular router from remaining 
 | `/admin/questions` | Question Bank Inventory | Admin (`ROLE_ADMIN`) | Mode C (Admin) | Proposed |
 | `/admin/questions/new` | Question Item Authoring | Admin (`ROLE_ADMIN`) | Mode C (Admin) | Proposed |
 | `/admin/questions/:id` | Question Item Editing | Admin (`ROLE_ADMIN`) | Mode C (Admin) | Proposed |
+| `/admin/users` | User Access Governance and Audit History | Admin (`ROLE_ADMIN`) | Mode C (Admin) | Contracted (US-15) |
 
-*Note on Guard Architecture:* The dashboard uses the authentication guard and framework administration uses the administrative role guard evaluating the `ROLE_ADMIN` JWT claim. Profession catalog and detail routes remain public; the target-selection mutation is protected by the backend and available only to learners. Future assessment and learning-path routes must add their corresponding guards when implemented.
+*Note on Guard Architecture:* The dashboard uses the authentication guard and administrative routes use the administrative role guard for immediate client-side navigation control. The backend remains authoritative and validates the JWT role and security version against current account state, so a role change invalidates previously issued tokens. Profession catalog and detail routes remain public; the target-selection mutation is protected by the backend and available only to learners. Future assessment and learning-path routes must add their corresponding guards when implemented.
 
 ---
 

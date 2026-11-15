@@ -77,7 +77,7 @@ Dans les métiers de l'ingénierie logicielle et des infrastructures cloud, l'é
 
 ### 6.2 Évolutions Futures (Priorité P1 / P2)
 - Tableau de bord analytique avancé avec historique comparatif (US-12, US-13).
-- Gestion complète des rôles et utilisateurs par interface d'administration (US-15).
+- Gouvernance des utilisateurs par attribution des rôles fixes `LEARNER` et `ADMIN`, invalidation des sessions obsolètes et journal d'audit immuable (US-15); les rôles dynamiques et matrices de permissions sont hors périmètre.
 - Exportation de rapports de compétences certifiés en format PDF.
 
 ---

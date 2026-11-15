@@ -316,9 +316,11 @@ Priorité : P1.
 Critères d'acceptation :
 
 - L'administrateur consulte les comptes autorisés par son rôle.
-- Il effectue uniquement les opérations permises sur les comptes.
-- Les changements de rôles sont contrôlés côté serveur.
-- Les opérations administratives sensibles sont journalisées.
+- Il attribue uniquement les rôles fixes `LEARNER` et `ADMIN`; la création de rôles et les matrices de permissions sont hors périmètre.
+- Les changements de rôles sont contrôlés côté serveur et protégés contre les mises à jour concurrentes.
+- Chaque changement effectif est enregistré de manière atomique avec les identifiants et instantanés d'identité de l'administrateur et de la cible, les anciens et nouveaux rôles et l'horodatage.
+- Les jetons émis avant un changement effectif sont invalidés immédiatement.
+- L'utilisateur concerné est redirigé vers la connexion avec un message expliquant que ses permissions ont changé.
 - Aucun utilisateur ne peut s'attribuer lui-même des privilèges administratifs.
 
 Coordination : Backend, sécurité et QA.

@@ -15,8 +15,8 @@ This document specifies the user journeys for the initial SkillGap MVP release. 
 - **Administrative Interface Scope Governance:**
   - Role and competency management (US-03, US-04) and question bank curation (US-05) are committed P0 administrative capabilities.
   - The competency dependency graph remains a required backend capability (canonical source of truth, DAG validation, and cycle detection). For the MVP, dependency relationships are maintained directly through backend configuration and seed fixtures. A dedicated Angular dependency management interface (`/admin/competencies`) is deferred to P1.
-  - Learning resource catalog management UI (US-14, `/admin/resources`) and advanced RBAC management (US-15) remain deferred to P1.
-  - **No dedicated `/admin/competencies` or `/admin/resources` interface is committed as an MVP screen.**
+  - Fixed-role user access governance and administrative audit history (US-15, `/admin/users`) are approved P1 capabilities.
+  - Dynamic role creation and permission matrices remain outside US-15 scope.
 
 ### Note on Application Routing
 The current Angular router implements the landing, authentication, dashboard, profession catalog/detail, and framework administration routes. Assessment and learning-path routes referenced below remain proposed MVP destinations.
@@ -218,6 +218,7 @@ flowchart TD
     AdminLogin["1. Administrator Authentication\n(Proposed: /login - ROLE_ADMIN)"] --> AdminWorkspace["2. Administrative Management Hub"]
     AdminWorkspace --> RoleManagement["3. Role & Competency Administration\n(US-03, US-04: Targets & Baselines)"]
     AdminWorkspace --> QuestionManagement["4. Question Bank Curation\n(US-05: Authoring & Rationale)"]
+    AdminWorkspace --> AccessGovernance["5. Users & Access Governance\n(US-15: Fixed Roles & Audit History)"]
     AdminWorkspace -. "Maintained via Backend Config & Seed Fixtures\n(DAG Validation & Cycle Detection Active; UI Deferred to P1)" .-> DependencyBackend["Competency Dependency Graph\n(Canonical Backend Source of Truth)"]
 ```
 
@@ -268,12 +269,32 @@ flowchart TD
   - Enforces question authoring integrity: validates that scenario text, four options, exactly one correct answer, and an explanation are present.
   - Persists question in canonical database.
 
-#### Step 4: Competency Dependency Maintenance (Backend Requirement; UI Deferred to P1)
+#### Step 4: User Access Governance (US-15)
+- **User Goal:** Assign the fixed `LEARNER` and `ADMIN` roles to other accounts and review a durable record of role changes.
+- **Entry Point:** Users and access view (`/admin/users`).
+- **User Actions:**
+  - Search and filter user accounts by name, email, and role.
+  - Review the current role without exposing credentials or password hashes.
+  - Confirm a role replacement for another user.
+  - Review immutable, human-readable role-change audit history ordered newest first.
+- **System Responses:**
+  - Rejects unauthenticated requests and non-administrator access.
+  - Rejects self-role changes before any mutation.
+  - Atomically persists each effective role change with administrator and target IDs, their name/email snapshots, previous role, new role, and timestamp.
+  - Invalidates the target account's existing sessions after an effective role change.
+- **Application States:**
+  - *Loading:* Flat table skeletons preserve the user and audit ledger structure.
+  - *Empty:* A clear no-results state distinguishes an empty directory from active filters.
+  - *Success:* The updated role appears with `Role updated. Existing sessions for this user have been invalidated.` and a refreshed, human-readable audit row.
+  - *Conflict:* Concurrent updates return HTTP 409 and prompt the administrator to reload.
+  - *Affected User Re-entry:* The next request with a pre-change token returns HTTP 401 with `/problems/session-invalidated`; the client ends the session, redirects to sign-in, and displays `Your access permissions changed. Sign in again to continue.`
+
+#### Step 5: Competency Dependency Maintenance (Backend Requirement; UI Deferred to P1)
 - **Status:** Approved backend requirement (DAG validation & cycle detection); dedicated Angular dependency management interface (`/admin/competencies`) is **deferred to P1**.
 - **MVP Operational Reality:** For the MVP, dependency relationships between competencies are defined and maintained directly through backend configuration and seed fixtures. The backend enforces Directed Acyclic Graph (DAG) validation and cycle detection as the canonical source of truth, rejecting circular dependencies to prevent prerequisite deadlocks.
 - **Interface Boundary:** **No dedicated `/admin/competencies` interface is committed as an MVP screen.**
 
-#### Step 5: Learning Resource Catalog Handling (Backend Seed Fixtures; UI Deferred to P1)
+#### Step 6: Learning Resource Catalog Handling (Backend Seed Fixtures; UI Deferred to P1)
 - **Status:** Pre-seeded learning resources are an approved P0 startup fixture mechanism; administrative catalog management UI (US-14) is **deferred to P1**.
 - **MVP Operational Reality:** Learning resources are pre-seeded on application startup via an idempotent data loader. Seed fixtures include provider, URL, competency mapping, difficulty, language, access information, and verification date.
 - **Interface Boundary:** **No dedicated `/admin/resources` interface is committed as an MVP screen.** Auditing and updating resource seed fixtures is managed via structured data fixtures by engineering and administrative personnel prior to deployment.
@@ -297,6 +318,7 @@ flowchart TD
 | **Admin Auth** | Administrator | Access administrative functions | Submit administrative credentials. | Verifies `ROLE_ADMIN`; directs to admin workspace; sets route guards. | *Friction:* Unauthorized access confusion.<br>*Mitigation:* Clear separation of candidate and admin paths. | Non-admin user: returns HTTP 403 Forbidden; redirects to candidate home. |
 | **Role Admin** | Administrator | Maintain role competency baselines | Edit role targets (L1-L5) and competency assignments. | Validates 1-5 integer range; persists updates in database. | *Friction:* Accidental misconfiguration.<br>*Mitigation:* Validation blocks out-of-range proficiency values. | Network drop on save: form retains inputs; displays clear retry notification. |
 | **Question Admin**| Administrator | Curate scenario question items | Author scenario, options, correct answer, and rationale. | Validates 4 options, 1 correct choice, non-empty scenario and explanation. | *Friction:* Incomplete authoring.<br>*Mitigation:* Form blocks submission until all 4 options and correct answer are set. | Incomplete item: highlights missing fields directly on form. |
+| **Access Governance** | Administrator | Govern fixed user roles and monitor changes | Search accounts, confirm a role replacement, and review human-readable audit history. | Rejects self-changes and learner access; atomically persists the role and identity-snapshot audit entry; invalidates stale sessions. | *Friction:* Risk of accidental privilege changes.<br>*Mitigation:* Explicit old/new-role confirmation, session-impact warning, and disabled self-action. | Concurrent change: returns HTTP 409 and reloads current account state. Affected user's stale session: signs out and explains that permissions changed. |
 | **DAG Backend** | Administrator | Maintain prerequisite relationships | Defined via backend configuration and seed fixtures in MVP. | Backend validates DAG acyclicity; rejects circular dependencies; dedicated UI deferred to P1. | *Friction:* Configuration complexity.<br>*Mitigation:* Pre-commit test suites validate seed DAG acyclicity. | Seed cycle detected: application startup loader fails fast with detailed cycle trace. |
 
 ---
@@ -394,6 +416,9 @@ To separate UX journey design from implementation assumptions, journey requireme
 - User Registration: `POST /auth/register` ([backend-api.yaml:L11-32](file:///home/yassineamjad/skillgap/docs/api-contracts/backend-api.yaml#L11-L32))
 - User Authentication: `POST /auth/login` ([backend-api.yaml:L33-52](file:///home/yassineamjad/skillgap/docs/api-contracts/backend-api.yaml#L33-L52))
 - Current User Profile: `GET /users/me` ([backend-api.yaml:L53-68](file:///home/yassineamjad/skillgap/docs/api-contracts/backend-api.yaml#L53-L68))
+- Administrative User Directory: `GET /admin/users`
+- Administrative Role Replacement: `PUT /admin/users/{id}/role`
+- Administrative Audit History: `GET /admin/audit-logs`
 - Role Taxonomy Listing: `GET /jobs` ([backend-api.yaml:L69-82](file:///home/yassineamjad/skillgap/docs/api-contracts/backend-api.yaml#L69-L82))
 - Role Competency Expectations: `GET /jobs/{id}` ([backend-api.yaml:L83-102](file:///home/yassineamjad/skillgap/docs/api-contracts/backend-api.yaml#L83-L102))
 - Assessment Initialization: `POST /assessments/start` ([backend-api.yaml:L103-124](file:///home/yassineamjad/skillgap/docs/api-contracts/backend-api.yaml#L103-L124))
