@@ -256,6 +256,129 @@ class ResourceCatalogIntegrationTests {
             .andExpect(jsonPath("$.totalElements").isNumber());
     }
 
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void adminSearchMatchesTitleProviderAndCompetencies() throws Exception {
+        JsonNode page = adminPage("search", "kubernetes");
+
+        assertThat(page.get("content")).isNotEmpty();
+        for (JsonNode resource : page.get("content")) {
+            String haystack = (
+                resource.get("title").asText()
+                    + " " + resource.get("provider").asText()
+                    + " " + resource.get("description").asText()
+                    + " " + resource.get("skills").toString()
+            ).toLowerCase();
+            assertThat(haystack).contains("kubernetes");
+        }
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void adminSearchIsCaseInsensitive() throws Exception {
+        JsonNode lower = adminPage("search", "docker");
+        JsonNode upper = adminPage("search", "DOCKER");
+
+        assertThat(upper.get("totalElements").asLong()).isEqualTo(lower.get("totalElements").asLong());
+        assertThat(upper.get("totalElements").asLong()).isPositive();
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void adminTypeFilterRestrictsResults() throws Exception {
+        JsonNode page = adminPage("type", "COURSE");
+
+        assertThat(page.get("content")).isNotEmpty();
+        for (JsonNode resource : page.get("content")) {
+            assertThat(resource.get("type").asText()).isEqualTo("COURSE");
+        }
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void adminDifficultyFilterRestrictsResults() throws Exception {
+        mvc.perform(post("/api/v1/resources")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                      "title": "Advanced Filtering Resource",
+                      "url": "https://example.org/filter-advanced-resource",
+                      "provider": "Example Org",
+                      "description": "Advanced difficulty fixture",
+                      "type": "WORKSHOP",
+                      "difficulty": "ADVANCED",
+                      "language": "en",
+                      "accessType": "FREE",
+                      "estimatedHours": 4,
+                      "targetSkillIds": [%d]
+                    }
+                    """.formatted(skillId)))
+            .andExpect(status().isCreated());
+
+        JsonNode page = adminPage("difficulty", "ADVANCED");
+
+        assertThat(page.get("content")).isNotEmpty();
+        for (JsonNode resource : page.get("content")) {
+            assertThat(resource.get("difficulty").asText()).isEqualTo("ADVANCED");
+        }
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void adminActiveFilterReturnsArchivedRecordsOnly() throws Exception {
+        String createResponse = mvc.perform(post("/api/v1/resources")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body("https://example.org/filter-archived-resource")))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+        long id = objectMapper.readTree(createResponse).get("id").asLong();
+
+        mvc.perform(patch("/api/v1/resources/" + id)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"active\":false}"))
+            .andExpect(status().isOk());
+
+        JsonNode page = adminPage("active", "false");
+
+        assertThat(page.get("content")).isNotEmpty();
+        for (JsonNode resource : page.get("content")) {
+            assertThat(resource.get("active").asBoolean()).isFalse();
+        }
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void adminSearchWithoutMatchReturnsEmptyPage() throws Exception {
+        JsonNode page = adminPage("search", "no-resource-can-match-this-term");
+
+        assertThat(page.get("content")).isEmpty();
+        assertThat(page.get("totalElements").asLong()).isZero();
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void adminUnknownTypeFilterReturnsProblemDetail() throws Exception {
+        mvc.perform(get("/api/v1/admin/resources").param("type", "WEBINAR"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.status").value(400));
+    }
+
+    private JsonNode adminPage(String parameter, String value) throws Exception {
+        String payload = mvc.perform(get("/api/v1/admin/resources")
+                .param("page", "0")
+                .param("size", "50")
+                .param(parameter, value))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+        return objectMapper.readTree(payload);
+    }
+
     private String firstResourceTitle(String sort) throws Exception {
         String body = mvc.perform(get("/api/v1/resources")
                 .param("page", "0")

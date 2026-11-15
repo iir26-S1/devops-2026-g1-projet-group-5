@@ -529,6 +529,10 @@ paths:
         - $ref: '#/components/parameters/PageIndex'
         - $ref: '#/components/parameters/PageSize'
         - $ref: '#/components/parameters/PageSort'
+        - $ref: '#/components/parameters/ResourceSearch'
+        - $ref: '#/components/parameters/ResourceTypeFilter'
+        - $ref: '#/components/parameters/ResourceDifficultyFilter'
+        - $ref: '#/components/parameters/ResourceActiveFilter'
       responses:
         '200':
           description: Paged learning resources including archived records
@@ -631,6 +635,35 @@ components:
         type: string
         default: title,asc
       example: title,asc
+    ResourceSearch:
+      name: search
+      in: query
+      required: false
+      description: Case-insensitive term matched against title, provider, description and competency names.
+      schema:
+        type: string
+        maxLength: 200
+    ResourceTypeFilter:
+      name: type
+      in: query
+      required: false
+      description: Restrict results to a single delivery format.
+      schema:
+        $ref: '#/components/schemas/ResourceType'
+    ResourceDifficultyFilter:
+      name: difficulty
+      in: query
+      required: false
+      description: Restrict results to a single difficulty level.
+      schema:
+        $ref: '#/components/schemas/ResourceDifficulty'
+    ResourceActiveFilter:
+      name: active
+      in: query
+      required: false
+      description: Restrict results to active records or archived records only.
+      schema:
+        type: boolean
   securitySchemes:
     BearerAuth:
       type: http

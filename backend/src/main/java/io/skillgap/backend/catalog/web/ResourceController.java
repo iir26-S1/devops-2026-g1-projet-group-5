@@ -1,6 +1,7 @@
 package io.skillgap.backend.catalog.web;
 
 import io.skillgap.backend.catalog.service.LearningResourceService;
+import io.skillgap.backend.catalog.web.dto.ResourceFilter;
 import io.skillgap.backend.catalog.web.dto.ResourceRequest;
 import io.skillgap.backend.catalog.web.dto.ResourceResponse;
 import io.skillgap.backend.catalog.web.dto.ResourceStatusRequest;
@@ -12,6 +13,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -44,9 +46,10 @@ public class ResourceController {
 
     @GetMapping("/admin/resources")
     public Page<ResourceResponse> adminResources(
-        @PageableDefault(sort = "title") Pageable pageable
+        @PageableDefault(sort = "title") Pageable pageable,
+        @Valid @ModelAttribute ResourceFilter filter
     ) {
-        return service.adminResources(pageable);
+        return service.adminResources(pageable, filter);
     }
 
     @PutMapping("/resources/{id}")

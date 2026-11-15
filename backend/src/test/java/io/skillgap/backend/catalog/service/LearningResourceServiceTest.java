@@ -14,6 +14,7 @@ import io.skillgap.backend.catalog.domain.ResourceDifficulty;
 import io.skillgap.backend.catalog.domain.ResourceType;
 import io.skillgap.backend.catalog.mapper.LearningResourceMapper;
 import io.skillgap.backend.catalog.repository.LearningResourceRepository;
+import io.skillgap.backend.catalog.web.dto.ResourceFilter;
 import io.skillgap.backend.catalog.web.dto.ResourceRequest;
 import io.skillgap.backend.catalog.web.dto.ResourceResponse;
 import io.skillgap.backend.common.error.DuplicateResourceException;
@@ -271,16 +272,60 @@ class LearningResourceServiceTest {
     @Test
     void adminResources_forwardsPageableToRepository() {
         Pageable pageable = PageRequest.of(1, 5, Sort.by("title").ascending());
-        when(resources.findAll(pageable))
+        when(resources.search(null, null, null, null, pageable))
             .thenReturn(new PageImpl<>(List.of(existingResource()), pageable, 20));
 
-        Page<ResourceResponse> result = service.adminResources(pageable);
+        Page<ResourceResponse> result = service.adminResources(pageable, emptyFilter());
 
         assertThat(result.getTotalElements()).isEqualTo(20);
         assertThat(result.getTotalPages()).isEqualTo(4);
         assertThat(result.getNumber()).isEqualTo(1);
         assertThat(result.getSize()).isEqualTo(5);
-        verify(resources).findAll(pageable);
+        verify(resources).search(null, null, null, null, pageable);
+    }
+
+    @Test
+    void adminResources_lowercasesAndWrapsSearchTerm() {
+        Pageable pageable = PageRequest.of(0, 10, Sort.by("title"));
+        when(resources.search("%terraform%", null, null, null, pageable))
+            .thenReturn(new PageImpl<>(List.of(existingResource()), pageable, 1));
+
+        service.adminResources(pageable, new ResourceFilter("  TerraForm  ", null, null, null));
+
+        verify(resources).search("%terraform%", null, null, null, pageable);
+    }
+
+    @Test
+    void adminResources_normalizesBlankSearchToNull() {
+        Pageable pageable = PageRequest.of(0, 10, Sort.by("title"));
+        when(resources.search(null, null, null, null, pageable))
+            .thenReturn(new PageImpl<>(List.of(existingResource()), pageable, 1));
+
+        service.adminResources(pageable, new ResourceFilter("   ", null, null, null));
+
+        verify(resources).search(null, null, null, null, pageable);
+    }
+
+    @Test
+    void adminResources_forwardsTypeDifficultyAndActiveFilters() {
+        Pageable pageable = PageRequest.of(0, 10, Sort.by("title"));
+        ResourceFilter filter = new ResourceFilter(
+            null,
+            ResourceType.WORKSHOP,
+            ResourceDifficulty.ADVANCED,
+            Boolean.FALSE
+        );
+        when(resources.search(null, ResourceType.WORKSHOP, ResourceDifficulty.ADVANCED, Boolean.FALSE, pageable))
+            .thenReturn(new PageImpl<>(List.of(), pageable, 0));
+
+        Page<ResourceResponse> result = service.adminResources(pageable, filter);
+
+        assertThat(result.getContent()).isEmpty();
+        verify(resources).search(null, ResourceType.WORKSHOP, ResourceDifficulty.ADVANCED, Boolean.FALSE, pageable);
+    }
+
+    private ResourceFilter emptyFilter() {
+        return new ResourceFilter(null, null, null, null);
     }
 
     private LearningResource existingResource() {

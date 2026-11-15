@@ -3,6 +3,7 @@ package io.skillgap.backend.catalog.service;
 import io.skillgap.backend.catalog.domain.LearningResource;
 import io.skillgap.backend.catalog.mapper.LearningResourceMapper;
 import io.skillgap.backend.catalog.repository.LearningResourceRepository;
+import io.skillgap.backend.catalog.web.dto.ResourceFilter;
 import io.skillgap.backend.catalog.web.dto.ResourceRequest;
 import io.skillgap.backend.catalog.web.dto.ResourceResponse;
 import io.skillgap.backend.common.error.DuplicateResourceException;
@@ -37,8 +38,14 @@ public class LearningResourceService {
     }
 
     @Transactional(readOnly = true)
-    public Page<ResourceResponse> adminResources(Pageable pageable) {
-        return mapper.toResourcePage(loadSkills(resources.findAll(pageable)));
+    public Page<ResourceResponse> adminResources(Pageable pageable, ResourceFilter filter) {
+        return mapper.toResourcePage(loadSkills(resources.search(
+            toSearchPattern(filter.search()),
+            filter.type(),
+            filter.difficulty(),
+            filter.active(),
+            pageable
+        )));
     }
 
     private Page<LearningResource> loadSkills(Page<LearningResource> page) {
@@ -150,5 +157,16 @@ public class LearningResourceService {
         }
         String trimmed = description.trim();
         return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    private String toSearchPattern(String search) {
+        if (search == null) {
+            return null;
+        }
+        String trimmed = search.trim().toLowerCase(Locale.ROOT);
+        if (trimmed.isEmpty()) {
+            return null;
+        }
+        return "%" + trimmed + "%";
     }
 }

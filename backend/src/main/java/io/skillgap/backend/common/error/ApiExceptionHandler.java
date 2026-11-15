@@ -14,6 +14,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.validation.BindException;
 import org.springframework.web.server.ResponseStatusException;
 
 @RestControllerAdvice
@@ -41,6 +42,26 @@ public class ApiExceptionHandler {
             return handleAuthenticationFailure(new AuthenticationFailedException(), request);
         }
 
+        String detail = exception.getBindingResult().getAllErrors().stream()
+                .map(error -> error.getDefaultMessage() == null ? "Invalid request" : error.getDefaultMessage())
+                .distinct()
+                .sorted()
+                .collect(Collectors.joining(" "));
+
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, detail);
+        problem.setType(URI.create("about:blank"));
+        problem.setTitle("Request validation failed");
+        if (request != null) {
+            problem.setInstance(URI.create(request.getRequestURI()));
+        }
+        return ResponseEntity.badRequest().body(problem);
+    }
+
+    @ExceptionHandler(BindException.class)
+    public ResponseEntity<ProblemDetail> handleBinding(
+            BindException exception,
+            HttpServletRequest request
+    ) {
         String detail = exception.getBindingResult().getAllErrors().stream()
                 .map(error -> error.getDefaultMessage() == null ? "Invalid request" : error.getDefaultMessage())
                 .distinct()
