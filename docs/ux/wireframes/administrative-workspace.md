@@ -15,7 +15,7 @@ This document specifies the low-fidelity wireframes, structural zoning, informat
 ### Core Architectural & Scope Boundaries
 - **Strict Exclusion of Deferred Features:**
   - Dedicated Angular interface for competency dependency graph maintenance (`/admin/competencies`) is deferred to P1; graph validation and cycle detection remain backend-enforced.
-  - Learning resource catalog management UI (US-14, `/admin/resources`) is deferred to P1; resources are pre-seeded via idempotent startup loaders.
+  - Learning resource catalog management UI (US-14, `/admin/resources`) is deferred to P1; resources are pre-seeded via idempotent startup loaders, and the underlying backend administration endpoints are already available under `/api/v1/resources` and `/api/v1/admin/resources`.
   - Platform analytics dashboards (US-13) and telemetry counters are deferred to P1.
   - Advanced RBAC management (US-15) is deferred to P1; authorization is governed by JWT `ROLE_ADMIN` checks.
   - Candidate directories and recruiter tools are excluded from the MVP.

@@ -17,6 +17,12 @@ export const routes: Routes = [
       import('./pages/admin/framework-admin.component').then((m) => m.FrameworkAdminComponent),
   },
   {
+    path: 'admin/resources',
+    canActivate: [adminGuard],
+    loadComponent: () =>
+      import('./pages/admin/resource-admin.component').then((m) => m.ResourceAdminComponent),
+  },
+  {
     path: 'admin/roles',
     redirectTo: 'admin/framework',
     pathMatch: 'full',
