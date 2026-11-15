@@ -4,9 +4,9 @@ This document collects the UML views that can be derived from the repository's p
 
 ## Scope and implementation status
 
-These diagrams primarily describe the specified MVP target system. The current implementation includes registration, JWT login, profile lookup, profession and competency administration, public profession catalog/detail views, persisted learner target-profession selection, and learning resource catalog management. Catalog reads are public, while resource create, update, and status changes are restricted to administrators. Assessment, result, learning-path, and most ML-facing flows remain target-state designs. The backend API contract defines the implemented identity, framework, and resource catalog operations alongside planned assessment operations; the ML API contract defines health, gap prediction, and learning-path recommendation.
+These diagrams primarily describe the specified MVP target system. The current implementation includes registration, JWT login, profile lookup, profession and competency administration, public profession catalog/detail views, persisted learner target-profession selection, and learning resource catalog management. Catalog reads are public, while resource create, update, and status changes are restricted to administrators. Assessment, result, learning-path, and most ML-facing flows remain target-state designs. The backend API contract defines the implemented identity, framework, and resource catalog operations alongside planned assessment operations and the contracted US-15 user access governance operations; the ML API contract defines health, gap prediction, and learning-path recommendation.
 
-Solid relationships and messages below represent documented domain relationships or specified flows. Notes mark design-level concepts where the repository has no implementation or complete API contract. Recruiter functionality is excluded from MVP. The learning resource catalog administration API is implemented, but its dedicated Angular management interface remains post-MVP. Advanced RBAC, assessment history comparison, and analytics are post-MVP.
+Solid relationships and messages below represent documented domain relationships or specified flows. Notes mark design-level concepts where the repository has no implementation or complete API contract. Recruiter functionality is excluded from MVP. US-15 is limited to administration of the fixed `LEARNER` and `ADMIN` roles, immediate invalidation of stale sessions after an effective role change, and immutable role-change audit history. Dynamic role creation and permission matrices remain outside its scope. Assessment history comparison and analytics remain post-MVP.
 
 ## 1. Class diagram
 
@@ -22,12 +22,27 @@ classDiagram
       +string passwordHash
       +string fullName
       +UserRole role
+      +int securityVersion
+      +int version
       +int targetJobId [0..1]
     }
     class UserRole {
       <<enumeration>>
       LEARNER
       ADMIN
+    }
+    class AdministrativeAuditLog {
+      +int id
+      +AdministrativeAction action
+      +int administratorId
+      +int targetUserId
+      +UserRole previousRole
+      +UserRole newRole
+      +datetime occurredAt
+    }
+    class AdministrativeAction {
+      <<enumeration>>
+      USER_ROLE_CHANGED
     }
     class Job {
       +int id
@@ -120,6 +135,10 @@ classDiagram
     }
 
     User --> UserRole : has
+    AdministrativeAuditLog --> AdministrativeAction : records
+    AdministrativeAuditLog --> UserRole : captures role transition
+    AdministrativeAuditLog "0..*" --> "1" User : administrator
+    AdministrativeAuditLog "0..*" --> "1" User : target account
     User "0..*" --> "0..1" Job : selects target
     Job "1" *-- "1..*" SkillExpectation : defines baseline
     SkillExpectation "0..*" --> "1" Skill : measures
@@ -173,6 +192,8 @@ flowchart LR
       ucManageJobs([Manage jobs and competency baselines])
       ucManageQuestions([Manage question bank])
       ucManageResources([Manage learning resources])
+      ucManageAccess([Assign fixed user roles])
+      ucReviewAudit([Review role-change audit history])
       ucValidateDag([Validate prerequisite graph])
     end
 
@@ -192,6 +213,8 @@ flowchart LR
     admin --> ucManageJobs
     admin --> ucManageQuestions
     admin --> ucManageResources
+    admin --> ucManageAccess
+    admin --> ucReviewAudit
     admin --> ucValidateDag
     ucRecommend --- ml
 
@@ -199,6 +222,7 @@ flowchart LR
     ucSubmit -. "<<include>>" .-> ucScore
     ucRecommend -. "<<include>>" .-> ucScore
     ucManageJobs -. "<<include>>" .-> ucValidateDag
+    ucManageAccess -. "<<include>>" .-> ucReviewAudit
 ```
 
 `Save and resume assessment` and `Track learning progress` are explicit product requirements, but their backend operations are absent from the current OpenAPI contract. Resource catalog administration is available through the backend API; only its dedicated Angular management interface remains P1, so it is shown for scope visibility and should not be read as a committed MVP UI.
@@ -374,6 +398,41 @@ sequenceDiagram
 
 The frontend domain component defines a completion toggle, but no progress endpoint is currently defined by the backend API contract.
 
+### 3.5 Administrative role change and session invalidation
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Admin as Administrator
+    participant UI as Angular frontend
+    participant API as Spring Boot API
+    participant DB as PostgreSQL
+    participant Target as Target user's client
+
+    Admin->>UI: Confirm another user's role replacement
+    UI->>API: PUT /api/v1/admin/users/{id}/role, Bearer JWT
+    API->>DB: Load administrator and target account
+    DB-->>API: Current roles and versions
+    API->>API: Verify ADMIN authority and reject self-change
+    alt Unauthorized, self-change, or stale update
+      API-->>UI: 401, 403, or 409 ProblemDetail
+      UI-->>Admin: Preserve state and show recovery guidance
+    else Effective role change
+      API->>DB: Update role and increment security version
+      API->>DB: Insert immutable role-change audit entry
+      Note over API,DB: User update and audit insert share one transaction
+      DB-->>API: Transaction committed
+      API-->>UI: 200 AdminUserResponse
+      UI-->>Admin: Refresh user and audit ledgers
+    end
+    Target->>API: Request with pre-change JWT
+    API->>DB: Compare JWT role/security version with account
+    DB-->>API: Current account security state
+    API-->>Target: 401 ProblemDetail; sign-in required
+```
+
+The security-version comparison prevents a token issued before a role change from becoming valid again if the account later returns to its previous role. It also ensures that demotion removes administrative access immediately rather than waiting for token expiry.
+
 ## 4. Activity diagrams
 
 Mermaid flowcharts are used to represent UML activity control flow, with decisions and guards shown explicitly.
@@ -459,7 +518,27 @@ flowchart TD
 
 The corresponding administration endpoints and authorization guards for jobs, competencies, and questions are backlog and product requirements; the backend OpenAPI contract defines the learning resource administration endpoints, while the dedicated resource management UI is post-MVP.
 
-### 4.4 ML model promotion activity
+### 4.4 Administrative role governance activity
+
+```mermaid
+flowchart TD
+    start((Start)) --> Login[Administrator signs in]
+    Login --> List[Search or filter user accounts]
+    List --> Choose[Choose another account and a fixed role]
+    Choose --> Confirm[Confirm previous and requested roles]
+    Confirm --> Authorized{Still authorized and not self-targeting?}
+    Authorized -- No --> Denied[Return RFC 9457 forbidden response]
+    Denied --> End((End))
+    Authorized -- Yes --> Current{Role change is effective and version current?}
+    Current -- No --> Conflict[Return RFC 9457 conflict response]
+    Conflict --> List
+    Current -- Yes --> Persist[Atomically update role and security version]
+    Persist --> Audit[Insert immutable audit entry]
+    Audit --> Refresh[Refresh user and audit ledgers]
+    Refresh --> End
+```
+
+### 4.5 ML model promotion activity
 
 ```mermaid
 flowchart TD
@@ -489,6 +568,5 @@ This flow is based on the MLOps user stories and specification; training, evalua
 | Learning-path proxy and deterministic fallback telemetry | `PRODUCT.md`, ML contract, user journey | Backend proxy contract is incomplete; fallback metadata not in ML schema |
 | Learning progress tracking | User journey and frontend domain component | No backend progress endpoint in contract |
 | Competency dependency DAG | `PRODUCT.md`, dependency architecture docs | Required domain behavior; no API schema or implementation currently present |
+| Fixed-role user access governance and audit history | `backend-api.yaml`, US-15 | Contract defined; backend and Angular implementation pending contract approval |
 | Model training/evaluation/promotion | MLOps stories and product specification | Design requirement only |
-
-\n
