@@ -9,5 +9,5 @@ def test_health_check() -> None:
     assert response.status_code == 200
     data = response.json()
     assert data["status"] == "healthy"
-    assert data["modelVersion"] == "v1.0.0"
+    assert data["modelVersion"] == "content-tfidf-1.1.0"
 

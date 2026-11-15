@@ -27,6 +27,10 @@ management:
 skillgap:
   cors:
     allowed-origin: ${SKILLGAP_CORS_ALLOWED_ORIGIN:http://localhost:4200}
+  ml-service:
+    base-url: ${SKILLGAP_ML_SERVICE_BASE_URL:http://localhost:8000/api/v1}
+    connect-timeout: ${SKILLGAP_ML_CONNECT_TIMEOUT:2s}
+    read-timeout: ${SKILLGAP_ML_READ_TIMEOUT:5s}
   security:
     jwt:
       secret: ${SKILLGAP_JWT_SECRET}

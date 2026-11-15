@@ -29,6 +29,18 @@ export type ModelOperationalStatus = 'ONLINE' | 'DEGRADED' | 'FALLBACK';
         </span>
       }
 
+      @if (modelVersion()) {
+        <span class="inline-flex items-center px-1.5 py-0.5 rounded-xs border border-surface-200 bg-surface-50 text-surface-600 font-mono font-medium text-xs">
+          Model: {{ modelVersion() }}
+        </span>
+      }
+
+      @if (confidenceLabel(); as confidence) {
+        <span class="inline-flex items-center px-1.5 py-0.5 rounded-xs border border-surface-200 bg-surface-50 text-surface-700 font-mono font-semibold text-xs">
+          Confidence: {{ confidence }}
+        </span>
+      }
+
       @if (!compact() && source() === 'RULE_ENGINE') {
         <span class="text-surface-500 font-mono text-xs hidden sm:inline">
           (Validated prerequisite DAG ordering)
@@ -40,6 +52,8 @@ export type ModelOperationalStatus = 'ONLINE' | 'DEGRADED' | 'FALLBACK';
 export class ProvenanceIndicatorComponent {
   readonly source = input<RecommendationSource | null>(null);
   readonly modelStatus = input<string | null>(null);
+  readonly modelVersion = input<string | null>(null);
+  readonly confidenceScore = input<number | null>(null);
   readonly compact = input<boolean>(false);
 
   readonly sourceLabel = computed<string>(() => {
@@ -76,9 +90,28 @@ export class ProvenanceIndicatorComponent {
     }
   });
 
+  readonly confidenceLabel = computed<string | null>(() => {
+    const score = this.confidenceScore();
+    if (score === null || Number.isNaN(score) || score < 0 || score > 1) {
+      return null;
+    }
+    return `${Math.round(score * 100)}%`;
+  });
+
   readonly ariaLabel = computed<string>(() => {
-    const src = this.sourceLabel();
+    const parts = [`Recommendation Source: ${this.sourceLabel()}`];
     const status = this.modelStatus();
-    return `Recommendation Source: ${src}${status ? ', Status: ' + status : ''}`;
+    if (status) {
+      parts.push(`Status: ${status}`);
+    }
+    const version = this.modelVersion();
+    if (version) {
+      parts.push(`Model: ${version}`);
+    }
+    const confidence = this.confidenceLabel();
+    if (confidence) {
+      parts.push(`Confidence: ${confidence}`);
+    }
+    return parts.join(', ');
   });
 }

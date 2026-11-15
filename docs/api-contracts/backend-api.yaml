@@ -705,6 +705,43 @@ paths:
         '404':
           $ref: '#/components/responses/ErrorResponse'
 
+  /recommendations:
+    post:
+      summary: Generate ranked learning recommendations for the authenticated learner
+      description: >-
+        Resolves the required competency levels of the target profession from the
+        authoritative framework, submits the observed levels to the ML service for
+        gap prediction, then ranks catalog resources. The response carries model
+        provenance so learners can verify which engine produced the ordering.
+        Observed levels are supplied by the assessment subsystem once US-07 is
+        delivered; the request surface is stable for that integration.
+      operationId: recommendLearningPath
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecommendationRequest'
+      responses:
+        '200':
+          description: Ranked recommendations with model provenance
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LearningPathResponse'
+        '400':
+          $ref: '#/components/responses/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/ErrorResponse'
+        '409':
+          $ref: '#/components/responses/ErrorResponse'
+        '503':
+          $ref: '#/components/responses/ErrorResponse'
+
 components:
   parameters:
     ResourceId:
@@ -1238,6 +1275,188 @@ components:
           type: integer
         gap:
           type: integer
+
+    RecommendationRequest:
+      type: object
+      required:
+        - skillAssessments
+      properties:
+        skillAssessments:
+          type: array
+          minItems: 1
+          description: >-
+            Observed mastery per competency. Target levels are resolved by the
+            backend from the target profession baseline, so they are read-only
+            inputs here.
+          items:
+            $ref: '#/components/schemas/SkillAssessmentInput'
+        maxRecommendations:
+          type: integer
+          minimum: 1
+          maximum: 20
+          default: 5
+
+    SkillAssessmentInput:
+      type: object
+      required:
+        - skillId
+        - currentLevel
+      properties:
+        skillId:
+          type: integer
+        currentLevel:
+          type: integer
+          minimum: 1
+          maximum: 5
+
+    RecommendationSource:
+      type: string
+      enum: [ML_MODEL, RULE_ENGINE]
+      description: Engine that produced the recommendation ordering.
+
+    ModelStatus:
+      type: string
+      enum: [ONLINE, DEGRADED, FALLBACK]
+      description: Operational telemetry of the engine that served the request.
+
+    GapSeverity:
+      type: string
+      enum: [CRITICAL, MODERATE, LOW]
+
+    RecommendedModule:
+      type: object
+      required:
+        - resourceId
+        - title
+        - provider
+        - url
+        - resourceType
+        - difficulty
+        - language
+        - accessType
+        - targetSkillId
+        - estimatedHours
+        - confidenceScore
+        - justification
+      properties:
+        resourceId:
+          type: integer
+        title:
+          type: string
+        provider:
+          type: string
+        url:
+          type: string
+          format: uri
+        resourceType:
+          $ref: '#/components/schemas/ResourceType'
+        difficulty:
+          $ref: '#/components/schemas/ResourceDifficulty'
+        language:
+          type: string
+        accessType:
+          $ref: '#/components/schemas/ResourceAccessType'
+        targetSkillId:
+          type: integer
+        targetSkillName:
+          type: string
+          nullable: true
+        estimatedHours:
+          type: integer
+          minimum: 1
+        gapSeverity:
+          $ref: '#/components/schemas/GapSeverity'
+        relevanceScore:
+          type: number
+          minimum: 0
+          maximum: 1
+        confidenceScore:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: >-
+            Ranking confidence of the module, produced by the inference engine.
+            It expresses gap severity weighted relevance, not measured accuracy.
+        justification:
+          type: string
+
+    LearningPathResponse:
+      type: object
+      required:
+        - targetJobId
+        - recommendationSource
+        - modelStatus
+        - modelVersion
+        - confidenceScore
+        - generatedAt
+        - overallReadinessIndex
+        - gaps
+        - recommendations
+      properties:
+        targetJobId:
+          type: integer
+        recommendationSource:
+          $ref: '#/components/schemas/RecommendationSource'
+        modelStatus:
+          $ref: '#/components/schemas/ModelStatus'
+        modelVersion:
+          type: string
+          description: >-
+            Traceable model identifier reported by the inference engine. Empty
+            when the deterministic rule engine produced the ordering.
+        confidenceScore:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: >-
+            Confidence of the highest-ranked module in this response. Modules
+            are ordered by descending confidence, so this value is the ranking
+            confidence the learner sees first. It is 0 when no module is
+            recommended.
+        generatedAt:
+          type: string
+          format: date-time
+        overallReadinessIndex:
+          type: number
+          minimum: 0
+          maximum: 1
+        gaps:
+          type: array
+          items:
+            $ref: '#/components/schemas/RecommendedGap'
+        recommendations:
+          type: array
+          items:
+            $ref: '#/components/schemas/RecommendedModule'
+
+    RecommendedGap:
+      type: object
+      required:
+        - skillId
+        - currentLevel
+        - targetLevel
+        - deficit
+        - severity
+      properties:
+        skillId:
+          type: integer
+        skillName:
+          type: string
+          nullable: true
+        currentLevel:
+          type: integer
+          minimum: 1
+          maximum: 5
+        targetLevel:
+          type: integer
+          minimum: 1
+          maximum: 5
+        deficit:
+          type: integer
+          minimum: 0
+          maximum: 4
+        severity:
+          $ref: '#/components/schemas/GapSeverity'
 
     ProblemDetail:
       type: object

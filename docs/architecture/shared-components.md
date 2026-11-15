@@ -394,6 +394,8 @@ export type GapSeverity = 'critical' | 'moderate' | 'ready' | 'unassessed';
 - **Inputs:**
   - `source` (`'ML_MODEL' | 'RULE_ENGINE' | null`, default `null`): Engine responsible for recommendation ordering. Nullable to prevent blocking pending OpenAPI schema patch.
   - `modelStatus` (`string | null`, default `null`): Operational telemetry of the ML inference service (`'ONLINE' | 'DEGRADED' | 'FALLBACK'`).
+  - `modelVersion` (`string | null`, default `null`): Traceable model identifier reported by the inference engine. Rendered as a `Model: <version>` chip.
+  - `confidenceScore` (`number | null`, default `null`): Ranking confidence in `[0, 1]`. Rendered as a rounded percentage. Values outside the range are ignored rather than displayed.
   - `compact` (`boolean`, default `false`): When `true`, suppresses the desktop-only supplementary DAG description (`(Validated prerequisite DAG ordering)`), preserving compact layout in dense lists.
 - **OpenAPI Contract Ownership & Separation Rationale:**
   - `ml-service-api.yaml`: Directly produces the ML inference telemetry, generating `recommendationSource` (`'ML_MODEL' | 'RULE_ENGINE'`) and `modelStatus` (`'ONLINE' | 'DEGRADED' | 'FALLBACK'`).
@@ -407,8 +409,10 @@ export type GapSeverity = 'critical' | 'moderate' | 'ready' | 'unassessed';
 - **Usage Example:**
 ```html
 <app-provenance-indicator
-  source="RULE_ENGINE"
-  modelStatus="DEGRADED">
+  source="ML_MODEL"
+  modelStatus="ONLINE"
+  modelVersion="content-tfidf-1.1.0"
+  [confidenceScore]="0.8875">
 </app-provenance-indicator>
 ```
 

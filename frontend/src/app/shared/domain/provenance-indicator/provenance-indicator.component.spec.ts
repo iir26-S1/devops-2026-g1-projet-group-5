@@ -85,4 +85,43 @@ describe('ProvenanceIndicatorComponent', () => {
     compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.textContent).not.toContain('(Validated prerequisite DAG ordering)');
   });
+
+  it('should render the traceable model version when provided', () => {
+    fixture.componentRef.setInput('source', 'ML_MODEL');
+    fixture.componentRef.setInput('modelVersion', 'content-tfidf-1.1.0');
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).toContain('Model: content-tfidf-1.1.0');
+    expect(compiled.querySelector('div')?.getAttribute('aria-label')).toContain(
+      'Model: content-tfidf-1.1.0'
+    );
+  });
+
+  it('should render confidence as a rounded percentage', () => {
+    fixture.componentRef.setInput('source', 'ML_MODEL');
+    fixture.componentRef.setInput('confidenceScore', 0.734);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).toContain('Confidence: 73%');
+  });
+
+  it('should omit confidence outside the zero to one range', () => {
+    fixture.componentRef.setInput('source', 'ML_MODEL');
+    fixture.componentRef.setInput('confidenceScore', 1.4);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).not.toContain('Confidence:');
+  });
+
+  it('should omit model version when null', () => {
+    fixture.componentRef.setInput('source', 'ML_MODEL');
+    fixture.componentRef.setInput('modelVersion', null);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).not.toContain('Model:');
+  });
 });

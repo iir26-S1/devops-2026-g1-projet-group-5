@@ -14,6 +14,10 @@ spring:
 skillgap:
   cors:
     allowed-origin: http://localhost:4200
+  ml-service:
+    base-url: http://localhost:8000/api/v1
+    connect-timeout: 1s
+    read-timeout: 2s
   security:
     jwt:
       secret: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=

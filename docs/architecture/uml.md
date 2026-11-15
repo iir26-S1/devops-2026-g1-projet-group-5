@@ -4,7 +4,7 @@ This document collects the UML views that can be derived from the repository's p
 
 ## Scope and implementation status
 
-These diagrams primarily describe the specified MVP target system. The current implementation includes registration, JWT login, profile lookup, profession and competency administration, public profession catalog/detail views, persisted learner target-profession selection, and learning resource catalog management. Catalog reads are public, while resource create, update, and status changes are restricted to administrators. Assessment, result, learning-path, and most ML-facing flows remain target-state designs. The backend API contract defines the implemented identity, framework, and resource catalog operations alongside planned assessment operations and the contracted US-15 user access governance operations; the ML API contract defines health, gap prediction, and learning-path recommendation.
+These diagrams primarily describe the specified MVP target system. The current implementation includes registration, JWT login, profile lookup, profession and competency administration, public profession catalog/detail views, persisted learner target-profession selection, learning resource catalog management, and ML-driven learning recommendations. Catalog reads are public, while resource create, update, and status changes are restricted to administrators. Assessment, result, and progress flows remain target-state designs. The backend API contract defines the implemented identity, framework, resource catalog, and recommendation operations alongside planned assessment operations and the contracted US-15 user access governance operations; the ML API contract defines health, gap prediction, and learning-path recommendation.
 
 Solid relationships and messages below represent documented domain relationships or specified flows. Notes mark design-level concepts where the repository has no implementation or complete API contract. Recruiter functionality is excluded from MVP. US-15 is limited to administration of the fixed `LEARNER` and `ADMIN` roles, immediate invalidation of stale sessions after an effective role change, and immutable role-change audit history. Dynamic role creation and permission matrices remain outside its scope. Assessment history comparison and analytics remain post-MVP.
 
@@ -379,7 +379,7 @@ sequenceDiagram
     UI-->>Learner: Show ordered milestones and provenance
 ```
 
-The backend recommendation proxy/response is part of the product design but is not currently present in `backend-api.yaml`; the ML API contract does not itself define the deterministic fallback metadata. The target behavior is documented in `PRODUCT.md` and `ml-service-api.yaml`.
+The backend recommendation proxy/response is implemented: `POST /api/v1/recommendations` returns `LearningPathResponse` with `recommendationSource`, `modelStatus`, `modelVersion` and per-module `confidenceScore`. Deterministic fallback metadata (`RULE_ENGINE`, `DEGRADED`) remains specified by `PRODUCT.md` and is delivered by US-09.
 
 ### 3.4 Learning progress update
 
@@ -566,12 +566,12 @@ This flow is based on the MLOps user stories and specification; training, evalua
 
 | Capability | Source of truth | Current implementation/contract status |
 | --- | --- | --- |
-| Registration, login, profile, jobs, assessment start and submit | `backend-api.yaml` | Contract defined; implementation scaffold only |
-| Gap prediction and learning-path recommendation | `ml-service-api.yaml` | Contract defined; service directory empty |
-| Admin job/question management | Backlog and product specification | No backend endpoints or UI route defined |
+| Registration, login, profile, jobs, assessment start and submit | `backend-api.yaml` | Registration, login, profile and jobs implemented; assessment start and submit remain contract-only |
+| Gap prediction and learning-path recommendation | `ml-service-api.yaml` | Implemented: content-based TF-IDF relevance model, gap severity arithmetic, Redis inference cache, backend orchestration through `POST /api/v1/recommendations` |
+| Admin job/question management | Backlog and product specification | Profession and competency administration implemented; question bank has no backend endpoints or UI route |
 | Autosave and pause/resume | User journey and product specification | No per-answer persistence or resume endpoints in backend contract |
-| Learning-path proxy and deterministic fallback telemetry | `PRODUCT.md`, ML contract, user journey | Backend proxy contract is incomplete; fallback metadata not in ML schema |
+| Learning-path proxy and deterministic fallback telemetry | `PRODUCT.md`, ML contract, user journey | Model path implemented with `recommendationSource`/`modelStatus`/`modelVersion` telemetry; deterministic fallback remains US-09 |
 | Learning progress tracking | User journey and frontend domain component | No backend progress endpoint in contract |
 | Competency dependency DAG | `PRODUCT.md`, dependency architecture docs | Required domain behavior; no API schema or implementation currently present |
 | Fixed-role user access governance and audit history | `backend-api.yaml`, US-15 | Contract defined; backend and Angular implementation pending contract approval |
-| Model training/evaluation/promotion | MLOps stories and product specification | Design requirement only |
+| Model training/evaluation/promotion | MLOps stories and product specification | Design requirement only; no fitted supervised model or dataset exists yet |

@@ -1,8 +1,13 @@
 openapi: 3.0.3
 info:
   title: SkillGap ML Service API
-  description: Machine learning service for skill gap prediction and personalized learning path recommendations.
-  version: 1.0.0
+  description: >-
+    Machine learning service for skill gap prediction and personalized learning
+    path recommendations. Competency levels follow the SkillGap L1-L5 scale
+    (1 = Novice, 5 = Expert). The recommendation engine is a content-based
+    relevance model fitted on the resource catalog snapshot supplied by the
+    backend; the backend remains the authoritative source for catalog content.
+  version: 1.1.0
 servers:
   - url: http://localhost:8000/api/v1
     description: Local ML service server
@@ -38,7 +43,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/GapPredictionResponse'
         '422':
-          description: Validation error
+          $ref: '#/components/responses/ValidationError'
 
   /recommend-learning-path:
     post:
@@ -58,19 +63,61 @@ paths:
               schema:
                 $ref: '#/components/schemas/LearningPathResponse'
         '422':
-          description: Validation error
+          $ref: '#/components/responses/ValidationError'
 
 components:
+  responses:
+    ValidationError:
+      description: Request payload violates the declared schema
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ValidationErrorResponse'
+
   schemas:
     HealthStatus:
       type: object
+      required: [status, modelVersion]
       properties:
         status:
           type: string
           example: healthy
         modelVersion:
           type: string
-          example: v1.0.0
+          example: content-tfidf-1.0.0
+
+    ValidationErrorResponse:
+      type: object
+      required: [detail]
+      properties:
+        detail:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+
+    SkillAssessment:
+      type: object
+      required:
+        - skillId
+        - currentLevel
+        - targetLevel
+      properties:
+        skillId:
+          type: integer
+        skillName:
+          type: string
+          nullable: true
+        currentLevel:
+          type: integer
+          minimum: 1
+          maximum: 5
+          description: Observed mastery level on the SkillGap L1-L5 scale.
+        targetLevel:
+          type: integer
+          minimum: 1
+          maximum: 5
+          description: Mastery level required by the target profession baseline.
 
     GapPredictionRequest:
       type: object
@@ -85,31 +132,57 @@ components:
           type: integer
         skillAssessments:
           type: array
+          minItems: 1
           items:
-            $ref: '#/components/schemas/SkillInput'
+            $ref: '#/components/schemas/SkillAssessment'
 
-    SkillInput:
+    Severity:
+      type: string
+      enum: [CRITICAL, MODERATE, LOW]
+
+    PriorityGapItem:
       type: object
       required:
         - skillId
-        - currentScore
-        - requiredScore
+        - currentLevel
+        - targetLevel
+        - deficit
+        - severity
+        - gapScore
       properties:
         skillId:
           type: integer
         skillName:
           type: string
-        currentScore:
+          nullable: true
+        currentLevel:
+          type: integer
+          minimum: 1
+          maximum: 5
+        targetLevel:
+          type: integer
+          minimum: 1
+          maximum: 5
+        deficit:
+          type: integer
+          minimum: 1
+          maximum: 4
+          description: Number of mastery levels between the observed and required level.
+        severity:
+          $ref: '#/components/schemas/Severity'
+        gapScore:
           type: number
           minimum: 0
-          maximum: 100
-        requiredScore:
-          type: number
-          minimum: 0
-          maximum: 100
+          maximum: 1
+          description: Deficit normalized against the maximum observable deficit (4 levels).
 
     GapPredictionResponse:
       type: object
+      required:
+        - learnerId
+        - targetJobId
+        - overallReadinessIndex
+        - priorityGaps
       properties:
         learnerId:
           type: integer
@@ -119,63 +192,222 @@ components:
           type: number
           minimum: 0
           maximum: 1
+          description: >-
+            Ratio of achieved mastery to required mastery across all assessed
+            competencies, capped at 1. Competencies above their target do not
+            compensate for competencies below their target.
         priorityGaps:
           type: array
+          description: Gaps ordered by descending deficit, then by skill identifier.
           items:
             $ref: '#/components/schemas/PriorityGapItem'
 
-    PriorityGapItem:
+    PriorityGapInput:
       type: object
+      required: [skillId, currentLevel, targetLevel, severity, gapScore]
       properties:
         skillId:
           type: integer
         skillName:
           type: string
+          nullable: true
+        currentLevel:
+          type: integer
+          minimum: 1
+          maximum: 5
+        targetLevel:
+          type: integer
+          minimum: 1
+          maximum: 5
         severity:
-          type: string
-          enum: [CRITICAL, MODERATE, LOW]
+          $ref: '#/components/schemas/Severity'
         gapScore:
           type: number
+          minimum: 0
+          maximum: 1
+
+    ResourceCandidateSkill:
+      type: object
+      required: [skillId, name]
+      properties:
+        skillId:
+          type: integer
+        name:
+          type: string
+
+    ResourceCandidate:
+      type: object
+      description: >-
+        Learning resource supplied by the backend from its authoritative
+        catalog. The ML service never discovers resources on its own.
+      required:
+        - resourceId
+        - title
+        - provider
+        - url
+        - type
+        - difficulty
+        - language
+        - accessType
+        - estimatedHours
+        - skills
+      properties:
+        resourceId:
+          type: integer
+        title:
+          type: string
+        provider:
+          type: string
+        url:
+          type: string
+          format: uri
+        description:
+          type: string
+          nullable: true
+        type:
+          type: string
+        difficulty:
+          type: string
+          enum: [BEGINNER, INTERMEDIATE, ADVANCED]
+        language:
+          type: string
+        accessType:
+          type: string
+        estimatedHours:
+          type: integer
+          minimum: 1
+        skills:
+          type: array
+          items:
+            $ref: '#/components/schemas/ResourceCandidateSkill'
 
     LearningPathRequest:
       type: object
       required:
         - learnerId
-        - prioritySkillIds
+        - targetJobId
+        - priorityGaps
+        - resourceCandidates
       properties:
         learnerId:
           type: integer
-        prioritySkillIds:
+        targetJobId:
+          type: integer
+        priorityGaps:
           type: array
+          minItems: 1
           items:
-            type: integer
+            $ref: '#/components/schemas/PriorityGapInput'
+        resourceCandidates:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/ResourceCandidate'
         maxRecommendations:
           type: integer
+          minimum: 1
+          maximum: 20
           default: 5
 
-    LearningPathResponse:
+    ModuleRecommendation:
       type: object
+      required:
+        - resourceId
+        - title
+        - provider
+        - url
+        - resourceType
+        - difficulty
+        - language
+        - accessType
+        - targetSkillId
+        - estimatedHours
+        - relevanceScore
+        - confidenceScore
+        - justification
       properties:
-        learnerId:
+        resourceId:
           type: integer
-        recommendations:
-          type: array
-          items:
-            $ref: '#/components/schemas/CourseRecommendation'
-
-    CourseRecommendation:
-      type: object
-      properties:
-        courseId:
-          type: string
         title:
           type: string
-        targetSkillId:
-          type: integer
-        estimatedHours:
-          type: integer
+        provider:
+          type: string
+        url:
+          type: string
+          format: uri
+        resourceType:
+          type: string
         difficulty:
           type: string
           enum: [BEGINNER, INTERMEDIATE, ADVANCED]
+        language:
+          type: string
+        accessType:
+          type: string
+        targetSkillId:
+          type: integer
+        targetSkillName:
+          type: string
+          nullable: true
+        estimatedHours:
+          type: integer
+          minimum: 1
+        relevanceScore:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: >-
+            Similarity between the target competency and the resource content
+            produced by the fitted relevance model, or 1.0 when the catalog
+            explicitly maps the resource to the competency.
         confidenceScore:
           type: number
+          minimum: 0
+          maximum: 1
+          description: >-
+            Gap-severity weighted relevance of the module. Computed as
+            relevanceScore multiplied by the severity weight of the targeted
+            competency. It is a ranking score, not a measured accuracy metric.
+        justification:
+          type: string
+          description: Human-readable explanation of the module position.
+
+    LearningPathResponse:
+      type: object
+      required:
+        - learnerId
+        - targetJobId
+        - recommendationSource
+        - modelStatus
+        - modelVersion
+        - modelArtifactFingerprint
+        - generatedAt
+        - recommendations
+      properties:
+        learnerId:
+          type: integer
+        targetJobId:
+          type: integer
+        recommendationSource:
+          type: string
+          enum: [ML_MODEL]
+          description: Engine that produced the ranking. This contract only covers model inference.
+        modelStatus:
+          type: string
+          enum: [ONLINE]
+          description: Operational state of the inference engine that served the request.
+        modelVersion:
+          type: string
+          example: content-tfidf-1.0.0
+        modelArtifactFingerprint:
+          type: string
+          description: >-
+            SHA-256 fingerprint of the fitted model artifact (vocabulary and
+            inverse document frequencies) used for this response.
+        generatedAt:
+          type: string
+          format: date-time
+        recommendations:
+          type: array
+          items:
+            $ref: '#/components/schemas/ModuleRecommendation'

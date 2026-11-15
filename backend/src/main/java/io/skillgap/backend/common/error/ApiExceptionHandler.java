@@ -1,6 +1,10 @@
 package io.skillgap.backend.common.error;
 
 import io.skillgap.backend.authentication.service.AuthenticationFailedException;
+import io.skillgap.backend.recommendation.client.MlServiceUnavailableException;
+import io.skillgap.backend.recommendation.service.RecommendationNotAvailableException;
+import io.skillgap.backend.recommendation.service.RecommendationTargetNotFoundException;
+import io.skillgap.backend.recommendation.web.MissingTargetProfessionException;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
@@ -10,6 +14,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -163,5 +168,75 @@ public class ApiExceptionHandler {
             problem.setInstance(URI.create(request.getRequestURI()));
         }
         return ResponseEntity.status(exception.getStatusCode()).body(problem);
+    }
+
+    @ExceptionHandler(RecommendationTargetNotFoundException.class)
+    public ResponseEntity<ProblemDetail> handleRecommendationTargetNotFound(
+            RecommendationTargetNotFoundException exception,
+            HttpServletRequest request
+    ) {
+        return problem(HttpStatus.NOT_FOUND, HttpStatus.NOT_FOUND.getReasonPhrase(), exception, request);
+    }
+
+    @ExceptionHandler(MissingTargetProfessionException.class)
+    public ResponseEntity<ProblemDetail> handleMissingTargetProfession(
+            MissingTargetProfessionException exception,
+            HttpServletRequest request
+    ) {
+        return problem(HttpStatus.CONFLICT, HttpStatus.CONFLICT.getReasonPhrase(), exception, request);
+    }
+
+    @ExceptionHandler(RecommendationNotAvailableException.class)
+    public ResponseEntity<ProblemDetail> handleRecommendationNotAvailable(
+            RecommendationNotAvailableException exception,
+            HttpServletRequest request
+    ) {
+        return problem(HttpStatus.CONFLICT, HttpStatus.CONFLICT.getReasonPhrase(), exception, request);
+    }
+
+    @ExceptionHandler(MlServiceUnavailableException.class)
+    public ResponseEntity<ProblemDetail> handleMlServiceUnavailable(
+            MlServiceUnavailableException exception,
+            HttpServletRequest request
+    ) {
+        log.error("Recommendation inference is unavailable", exception);
+        return problem(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                HttpStatus.SERVICE_UNAVAILABLE.getReasonPhrase(),
+                exception,
+                request
+        );
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ProblemDetail> handleUnreadableBody(
+            HttpMessageNotReadableException exception,
+            HttpServletRequest request
+    ) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.BAD_REQUEST,
+                "The request body is malformed or contains unsupported values."
+        );
+        problem.setType(URI.create("about:blank"));
+        problem.setTitle(HttpStatus.BAD_REQUEST.getReasonPhrase());
+        if (request != null) {
+            problem.setInstance(URI.create(request.getRequestURI()));
+        }
+        return ResponseEntity.badRequest().body(problem);
+    }
+
+    private ResponseEntity<ProblemDetail> problem(
+            HttpStatus status,
+            String title,
+            Exception exception,
+            HttpServletRequest request
+    ) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, exception.getMessage());
+        problem.setType(URI.create("about:blank"));
+        problem.setTitle(title);
+        if (request != null) {
+            problem.setInstance(URI.create(request.getRequestURI()));
+        }
+        return ResponseEntity.status(status).body(problem);
     }
 }
