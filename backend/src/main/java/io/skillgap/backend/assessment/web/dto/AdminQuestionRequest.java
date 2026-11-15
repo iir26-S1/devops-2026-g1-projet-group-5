@@ -13,7 +13,7 @@ public record AdminQuestionRequest(
     @NotBlank @Size(max = 4000) String prompt,
     @NotNull @Min(1) @Max(5) Integer difficulty,
     @NotNull @Size(min = 4, max = 4) List<@NotBlank @Size(max = 1000) String> options,
-    @NotNull @Min(0) @Max(3) Integer correctOptionIndex,
+    @NotNull @Size(min = 1, max = 4) List<@NotNull @Min(0) @Max(3) Integer> correctOptionIndexes,
     @NotBlank @Size(max = 4000) String explanation
 ) {
 }

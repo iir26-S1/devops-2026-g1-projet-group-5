@@ -36,7 +36,7 @@ public class QuestionService {
         List<String> options = distinctOptions(request);
         Skill skill = framework.requireActiveSkills(List.of(request.skillId())).iterator().next();
         Question question = new Question(skill, request.prompt().strip(), request.difficulty(), options,
-            request.correctOptionIndex(), request.explanation().strip());
+            request.correctOptionIndexes(), request.explanation().strip());
         return mapper.toResponse(questions.save(question));
     }
 
@@ -47,7 +47,7 @@ public class QuestionService {
         List<String> options = distinctOptions(request);
         Skill skill = framework.requireActiveSkills(List.of(request.skillId())).iterator().next();
         question.update(skill, request.prompt().strip(), request.difficulty(), options,
-            request.correctOptionIndex(), request.explanation().strip());
+            request.correctOptionIndexes(), request.explanation().strip());
         return mapper.toResponse(question);
     }
 
@@ -55,6 +55,9 @@ public class QuestionService {
         List<String> options = request.options().stream().map(String::strip).toList();
         if (options.stream().distinct().count() != options.size()) {
             throw new IllegalArgumentException("Answer choices must be distinct");
+        }
+        if (request.correctOptionIndexes().stream().distinct().count() != request.correctOptionIndexes().size()) {
+            throw new IllegalArgumentException("Correct answer indexes must be distinct");
         }
         return options;
     }

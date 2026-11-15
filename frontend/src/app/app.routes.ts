@@ -23,6 +23,28 @@ export const routes: Routes = [
       import('./pages/admin/resource-admin.component').then((m) => m.ResourceAdminComponent),
   },
   {
+    path: 'admin/questions',
+    canActivate: [adminGuard],
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        loadComponent: () =>
+          import('./pages/admin/question-bank.component').then((m) => m.QuestionBankComponent),
+      },
+      {
+        path: 'new',
+        loadComponent: () =>
+          import('./pages/admin/question-editor.component').then((m) => m.QuestionEditorComponent),
+      },
+      {
+        path: ':id',
+        loadComponent: () =>
+          import('./pages/admin/question-editor.component').then((m) => m.QuestionEditorComponent),
+      },
+    ],
+  },
+  {
     path: 'admin/roles',
     redirectTo: 'admin/framework',
     pathMatch: 'full',

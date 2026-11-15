@@ -1277,7 +1277,7 @@ components:
 
     AdminQuestionRequest:
       type: object
-      required: [skillId, prompt, difficulty, options, correctOptionIndex, explanation]
+      required: [skillId, prompt, difficulty, options, correctOptionIndexes, explanation]
       properties:
         skillId:
           type: integer
@@ -1302,17 +1302,22 @@ components:
             minLength: 1
             maxLength: 1000
             pattern: '\S'
-        correctOptionIndex:
-          type: integer
-          minimum: 0
-          maximum: 3
-          description: Zero-based index of the single correct choice in options.
+        correctOptionIndexes:
+          type: array
+          minItems: 1
+          maxItems: 4
+          uniqueItems: true
+          description: Zero-based indexes in options. One index means a single-answer question. Two or more mean multiple correct answers.
+          items:
+            type: integer
+            minimum: 0
+            maximum: 3
         explanation:
           type: string
           minLength: 1
           maxLength: 4000
           pattern: '\S'
-          description: Rationale for the correct answer.
+          description: Rationale for the correct choices.
       example:
         skillId: 1
         prompt: A replacement pod starts but cannot yet serve requests. Which probe should keep it out of service routing?
@@ -1322,11 +1327,11 @@ components:
           - Liveness probe
           - Startup probe
           - Node heartbeat
-        correctOptionIndex: 0
+        correctOptionIndexes: [0]
         explanation: A readiness probe controls whether a pod is ready to receive service traffic.
 
     AdminQuestionResponse:
-      description: Admin-only question data. Learner assessment responses use QuestionItem instead.
+      description: Admin-only question data. Correct option indexes are returned in ascending order. Learner assessment responses use QuestionItem instead.
       allOf:
         - $ref: '#/components/schemas/AdminQuestionRequest'
         - type: object

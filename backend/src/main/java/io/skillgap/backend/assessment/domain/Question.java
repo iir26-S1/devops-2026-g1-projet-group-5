@@ -15,6 +15,7 @@ import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.IntStream;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -42,28 +43,34 @@ public class Question {
     @ElementCollection
     @CollectionTable(name = "assessment_question_options", joinColumns = @JoinColumn(name = "question_id"))
     @OrderColumn(name = "option_index")
-    @Column(name = "option_text", nullable = false, length = 1000)
-    private List<String> options = new ArrayList<>();
-
-    @Column(nullable = false)
-    private int correctOptionIndex;
+    @Getter(AccessLevel.NONE)
+    private List<QuestionOption> choices = new ArrayList<>();
 
     @Column(nullable = false, length = 4000)
     private String explanation;
 
     public Question(Skill skill, String prompt, int difficulty, List<String> options,
-                    int correctOptionIndex, String explanation) {
-        update(skill, prompt, difficulty, options, correctOptionIndex, explanation);
+                    List<Integer> correctOptionIndexes, String explanation) {
+        update(skill, prompt, difficulty, options, correctOptionIndexes, explanation);
     }
 
     public void update(Skill skill, String prompt, int difficulty, List<String> options,
-                       int correctOptionIndex, String explanation) {
+                       List<Integer> correctOptionIndexes, String explanation) {
         this.skill = skill;
         this.prompt = prompt;
         this.difficulty = difficulty;
-        this.options.clear();
-        this.options.addAll(options);
-        this.correctOptionIndex = correctOptionIndex;
+        this.choices.clear();
+        for (int index = 0; index < options.size(); index++) {
+            this.choices.add(new QuestionOption(options.get(index), correctOptionIndexes.contains(index)));
+        }
         this.explanation = explanation;
+    }
+
+    public List<String> getOptions() {
+        return choices.stream().map(QuestionOption::getText).toList();
+    }
+
+    public List<Integer> getCorrectOptionIndexes() {
+        return IntStream.range(0, choices.size()).filter(index -> choices.get(index).isCorrect()).boxed().toList();
     }
 }

@@ -12,7 +12,7 @@ import org.springframework.data.repository.query.Param;
 
 public interface QuestionRepository extends JpaRepository<Question, Long> {
 
-    @EntityGraph(attributePaths = {"options", "skill"})
+    @EntityGraph(attributePaths = {"choices", "skill"})
     @Query("""
         select distinct q from Question q
         where (:skillId is null or q.skill.id = :skillId)
@@ -21,7 +21,7 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
         """)
     List<Question> findAdminQuestions(@Param("skillId") Long skillId, @Param("difficulty") Integer difficulty);
 
-    @EntityGraph(attributePaths = {"options", "skill"})
+    @EntityGraph(attributePaths = {"choices", "skill"})
     @Override
     Optional<Question> findById(Long id);
 

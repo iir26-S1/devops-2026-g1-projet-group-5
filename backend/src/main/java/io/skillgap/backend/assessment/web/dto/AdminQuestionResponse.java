@@ -8,7 +8,7 @@ public record AdminQuestionResponse(
     String prompt,
     int difficulty,
     List<String> options,
-    int correctOptionIndex,
+    List<Integer> correctOptionIndexes,
     String explanation
 ) {
 }
