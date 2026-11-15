@@ -35,7 +35,11 @@ classDiagram
       +int id
       +AdministrativeAction action
       +int administratorId
+      +string administratorFullName
+      +string administratorEmail
       +int targetUserId
+      +string targetUserFullName
+      +string targetUserEmail
       +UserRole previousRole
       +UserRole newRole
       +datetime occurredAt
@@ -419,16 +423,17 @@ sequenceDiagram
       UI-->>Admin: Preserve state and show recovery guidance
     else Effective role change
       API->>DB: Update role and increment security version
-      API->>DB: Insert immutable role-change audit entry
+      API->>DB: Insert audit entry with identity snapshots
       Note over API,DB: User update and audit insert share one transaction
       DB-->>API: Transaction committed
       API-->>UI: 200 AdminUserResponse
-      UI-->>Admin: Refresh user and audit ledgers
+      UI-->>Admin: Role updated; existing sessions invalidated
     end
     Target->>API: Request with pre-change JWT
     API->>DB: Compare JWT role/security version with account
     DB-->>API: Current account security state
-    API-->>Target: 401 ProblemDetail; sign-in required
+    API-->>Target: 401 /problems/session-invalidated
+    Target-->>Target: End session and show sign-in guidance
 ```
 
 The security-version comparison prevents a token issued before a role change from becoming valid again if the account later returns to its previous role. It also ensures that demotion removes administrative access immediately rather than waiting for token expiry.

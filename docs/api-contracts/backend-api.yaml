@@ -905,7 +905,11 @@ components:
         - id
         - action
         - administratorId
+        - administratorFullName
+        - administratorEmail
         - targetUserId
+        - targetUserFullName
+        - targetUserEmail
         - previousRole
         - newRole
         - occurredAt
@@ -919,9 +923,27 @@ components:
         administratorId:
           type: integer
           format: int64
+        administratorFullName:
+          type: string
+          maxLength: 120
+          description: Administrator name captured when the role change occurred.
+        administratorEmail:
+          type: string
+          format: email
+          maxLength: 320
+          description: Administrator email captured when the role change occurred.
         targetUserId:
           type: integer
           format: int64
+        targetUserFullName:
+          type: string
+          maxLength: 120
+          description: Target user name captured when the role change occurred.
+        targetUserEmail:
+          type: string
+          format: email
+          maxLength: 320
+          description: Target user email captured when the role change occurred.
         previousRole:
           type: string
           enum: [LEARNER, ADMIN]
@@ -1223,6 +1245,9 @@ components:
         type:
           type: string
           example: about:blank
+          description: >-
+            Stable problem type. A token invalidated by a role change uses
+            /problems/session-invalidated.
         title:
           type: string
         status:

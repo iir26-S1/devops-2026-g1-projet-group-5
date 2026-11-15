@@ -34,10 +34,12 @@ The governance workflow must also prevent stale administrative views from overwr
 5. **Atomic Audit History**:
    - The role update, security-version increment, and audit insert execute in one database transaction.
    - The audit entry records the action, administrator ID, target user ID, previous role, new role, and UTC timestamp.
+   - It also captures administrator and target full-name/email snapshots so historical entries remain human-readable if account details later change.
    - The application exposes no audit update or delete operation.
 
 6. **HTTP and Error Semantics**:
    - Unauthenticated or invalidated tokens return HTTP 401.
+   - A token invalidated by a role change returns the stable problem type `/problems/session-invalidated` with detail instructing the user to sign in again.
    - Authenticated learners and self-role-change attempts return HTTP 403.
    - Stale versions and no-op role requests return HTTP 409.
    - Missing accounts return HTTP 404.
@@ -47,6 +49,8 @@ The governance workflow must also prevent stale administrative views from overwr
 - Demotion and promotion take effect immediately across all existing sessions.
 - Authentication performs an indexed user-account lookup for each protected request so persisted authorization state remains authoritative.
 - Existing sessions issued before the security-version claim is deployed require a one-time sign-in.
+- The Angular authentication interceptor can preserve the session-invalidated reason during its login redirect and show a specific re-authentication message.
+- Audit responses remain readable without additional user lookups, at the cost of retaining identity snapshots in the administrator-only audit table.
 - Security tests that currently use tokens for synthetic, non-persisted users must create real test accounts.
 - Optimistic locking gives the Angular client deterministic conflict recovery instead of last-write-wins behavior.
 - Keeping audit persistence in the same transaction prevents unaudited privilege changes; asynchronous audit publication is intentionally not used for this workflow.

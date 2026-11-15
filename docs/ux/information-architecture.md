@@ -330,11 +330,11 @@ Breadcrumbs and contextual links provide clear location awareness across hierarc
 #### 15. User Access Governance (Contracted Route: `/admin/users`)
 *Access Tier: Admin (`ROLE_ADMIN`)*
 - **Primary Information:** Server-paginated account directory showing full name, email, and current fixed role; immutable role-change audit history ordered newest first.
-- **Secondary Information:** Search and role filters, previous and new role values, administrator ID, target user ID, and event timestamp.
+- **Secondary Information:** Search and role filters, previous and new role values, administrator and target names/emails with their stable IDs, and event timestamp.
 - **Primary User Action:** Replace another account's role after explicit old/new-role confirmation.
 - **Secondary Actions:** Search accounts, filter by role, change pages, and inspect audit history.
 - **Entry & Exit Points:** Entry from the administrative navigation; exit to another administrative workspace or sign out.
-- **Safety Constraints:** The current administrator's role action is disabled in the interface and rejected by the server. Effective changes invalidate the target account's existing sessions. Concurrent account changes return HTTP 409 and require a refresh.
+- **Safety Constraints:** The current administrator's role action is disabled in the interface and rejected by the server. Effective changes invalidate the target account's existing sessions and confirm that impact to the administrator. Affected users are redirected to sign-in with an explicit permissions-changed message. Concurrent account changes return HTTP 409 and require a refresh.
 - **Structural Rationale:** A focused governance ledger keeps high-risk privilege changes reviewable without introducing dynamic role or permission-matrix complexity.
 
 ---

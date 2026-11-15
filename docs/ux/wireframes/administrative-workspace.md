@@ -389,9 +389,11 @@ The authoring interface strictly enforces the following validation criteria befo
 1. **Page Context:** Governance scope, fixed-role limitation, and audit-retention notice.
 2. **User Ledger:** Server-paginated account list with name, email, target profession identifier, current role, and role-change action.
 3. **Filters:** Search by name or email and filter by `LEARNER` or `ADMIN`.
-4. **Confirmation:** Explicitly states the target account, previous role, and requested role before submission.
-5. **Audit Ledger:** Newest-first list containing timestamp, administrator ID, target user ID, action, previous role, and new role.
-6. **Secondary States:** Skeleton rows, no-results messaging, RFC 9457 error recovery, and concise success confirmation.
+4. **Confirmation:** Explicitly states the target account, previous role, requested role, and that existing sessions will be invalidated.
+5. **Status Message:** After success, confirms `Role updated. Existing sessions for this user have been invalidated.` without obscuring the ledger.
+6. **Audit Ledger:** Newest-first list showing administrator and target names/emails, stable IDs, timestamp, action, previous role, and new role.
+7. **Affected User Recovery:** A pre-change token routes to sign-in with `Your access permissions changed. Sign in again to continue.`
+8. **Secondary States:** Skeleton rows, no-results messaging, RFC 9457 error recovery, and concise success confirmation.
 
 ### 7.3 Desktop Wireframe Layout (1440px)
 
@@ -416,11 +418,15 @@ The authoring interface strictly enforces the following validation criteria befo
 |    +------------------------------------------------------------------------------------------+    |
 |    Page 1 of 4                                                        [ Previous ] [ Next ]         |
 |                                                                                                    |
+|    Role updated. Existing sessions for Candidate User have been invalidated.                       |
+|                                                                                                    |
 |    ADMINISTRATIVE ACTIVITY                                                                         |
 |    +------------------------------------------------------------------------------------------+    |
-|    | Timestamp (UTC)       | Administrator | Target User | Action            | Change            |    |
-|    |-----------------------+---------------+-------------+-------------------+-------------------|    |
-|    | 2026-11-15 18:42:09   | 2             | 17          | USER_ROLE_CHANGED | LEARNER -> ADMIN  |    |
+|    | Timestamp (UTC)       | Administrator               | Target User               | Change       |    |
+|    |-----------------------+-----------------------------+---------------------------+--------------|    |
+|    | 2026-11-15 18:42:09   | Program Admin               | Candidate User            | LEARNER ->  |    |
+|    |                       | admin@skillgap.io (ID 2)    | candidate@skillgap.io     | ADMIN        |    |
+|    |                       |                             | (ID 17)                   |              |    |
 |    +------------------------------------------------------------------------------------------+    |
 |                                                                                                    |
 +----------------------------------------------------------------------------------------------------+
@@ -431,4 +437,37 @@ The authoring interface strictly enforces the following validation criteria befo
 - User rows collapse into flat vertical records separated by hairline dividers.
 - Email and user IDs remain selectable text; no value is truncated without an accessible full label.
 - Role-change action spans the row width and remains disabled for the current administrator.
-- Audit rows display timestamp first, followed by actor, target, and the explicit role transition.
+- Audit rows display timestamp first, followed by human-readable actor and target identities with their IDs, then the explicit role transition.
+
+### 7.5 Role Change Confirmation
+
+```text
++--------------------------------------------------------------+
+| Change Candidate User's role?                                |
+| candidate@skillgap.io                                        |
+|                                                              |
+| Current role: LEARNER                                        |
+| New role:     ADMIN                                          |
+|                                                              |
+| Existing sessions for this user will be invalidated.         |
+|                                                              |
+| [ Confirm Role Change ]                         [ Cancel ]    |
++--------------------------------------------------------------+
+```
+
+### 7.6 Affected User Sign-In State
+
+```text
++--------------------------------------------------------------+
+| Sign in                                                      |
+|                                                              |
+| Your access permissions changed. Sign in again to continue.  |
+|                                                              |
+| Email                                                        |
+| [ candidate@skillgap.io                                  ]   |
+| Password                                                     |
+| [                                                       ]    |
+|                                                              |
+| [ Sign In ]                                                  |
++--------------------------------------------------------------+
+```
