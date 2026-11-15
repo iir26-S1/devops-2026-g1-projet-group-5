@@ -49,7 +49,7 @@ public class LearningResourceService {
             request.title().trim(),
             url,
             request.provider().trim(),
-            request.description(),
+            normalizeDescription(request.description()),
             request.type(),
             request.difficulty(),
             request.language().trim().toLowerCase(Locale.ROOT),
@@ -71,7 +71,7 @@ public class LearningResourceService {
             request.title().trim(),
             url,
             request.provider().trim(),
-            request.description(),
+            normalizeDescription(request.description()),
             request.type(),
             request.difficulty(),
             request.language().trim().toLowerCase(Locale.ROOT),
@@ -106,9 +106,39 @@ public class LearningResourceService {
             if (!"http".equals(normalizedScheme) && !"https".equals(normalizedScheme)) {
                 throw new IllegalArgumentException("Resource URL must use the HTTP or HTTPS scheme");
             }
-            return value;
+            return trimTrailingSlashes(value);
         } catch (URISyntaxException exception) {
             throw new IllegalArgumentException("Resource URL is not a valid URI", exception);
         }
+    }
+
+    private String trimTrailingSlashes(String value) {
+        int end = value.length();
+        int query = value.indexOf('?');
+        int fragment = value.indexOf('#');
+        if (query >= 0) {
+            end = Math.min(end, query);
+        }
+        if (fragment >= 0) {
+            end = Math.min(end, fragment);
+        }
+        int pathStart = value.indexOf('/', value.indexOf("://") + 3);
+        if (pathStart < 0 || pathStart >= end) {
+            return value;
+        }
+        String prefix = value.substring(0, pathStart);
+        String path = value.substring(pathStart, end);
+        while (path.length() > 1 && path.endsWith("/")) {
+            path = path.substring(0, path.length() - 1);
+        }
+        return prefix + path + value.substring(end);
+    }
+
+    private String normalizeDescription(String description) {
+        if (description == null) {
+            return null;
+        }
+        String trimmed = description.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 }

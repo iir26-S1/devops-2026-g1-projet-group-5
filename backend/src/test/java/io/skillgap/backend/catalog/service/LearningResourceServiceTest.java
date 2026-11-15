@@ -80,7 +80,7 @@ class LearningResourceServiceTest {
 
         assertThat(response.id()).isEqualTo(10L);
         assertThat(response.title()).isEqualTo("Docker Guide");
-        assertThat(response.url()).isEqualTo("https://docs.docker.com/get-started/");
+        assertThat(response.url()).isEqualTo("https://docs.docker.com/get-started");
         assertThat(response.language()).isEqualTo("en");
         assertThat(response.active()).isTrue();
         assertThat(response.verificationDate()).isNotNull();
@@ -127,6 +127,80 @@ class LearningResourceServiceTest {
     }
 
     @Test
+    void create_normalizesTrailingSlashOnUrl() {
+        when(resources.existsByUrlIgnoreCase(any())).thenReturn(false);
+        when(framework.requireActiveSkills(anyCollection())).thenReturn(skillsOf(docker));
+        when(resources.save(any(LearningResource.class))).thenAnswer(invocation -> {
+            LearningResource saved = invocation.getArgument(0);
+            saved.setId(10L);
+            return saved;
+        });
+
+        ResourceResponse response = service.create(request("https://docs.docker.com/get-started/"));
+
+        assertThat(response.url()).isEqualTo("https://docs.docker.com/get-started");
+        verify(resources).save(any(LearningResource.class));
+    }
+
+    @Test
+    void create_preservesQueryStringWhenNormalizingUrl() {
+        when(resources.existsByUrlIgnoreCase(any())).thenReturn(false);
+        when(framework.requireActiveSkills(anyCollection())).thenReturn(skillsOf(docker));
+        when(resources.save(any(LearningResource.class))).thenAnswer(invocation -> {
+            LearningResource saved = invocation.getArgument(0);
+            saved.setId(10L);
+            return saved;
+        });
+
+        ResourceResponse response = service.create(request("https://docs.docker.com/search/?q=containers"));
+
+        assertThat(response.url()).isEqualTo("https://docs.docker.com/search?q=containers");
+    }
+
+    @Test
+    void create_keepsRootUrlUntouched() {
+        when(resources.existsByUrlIgnoreCase(any())).thenReturn(false);
+        when(framework.requireActiveSkills(anyCollection())).thenReturn(skillsOf(docker));
+        when(resources.save(any(LearningResource.class))).thenAnswer(invocation -> {
+            LearningResource saved = invocation.getArgument(0);
+            saved.setId(10L);
+            return saved;
+        });
+
+        ResourceResponse response = service.create(request("https://docs.docker.com/"));
+
+        assertThat(response.url()).isEqualTo("https://docs.docker.com/");
+    }
+
+    @Test
+    void create_normalizesBlankDescriptionToNull() {
+        when(resources.existsByUrlIgnoreCase(any())).thenReturn(false);
+        when(framework.requireActiveSkills(anyCollection())).thenReturn(skillsOf(docker));
+        when(resources.save(any(LearningResource.class))).thenAnswer(invocation -> {
+            LearningResource saved = invocation.getArgument(0);
+            saved.setId(10L);
+            return saved;
+        });
+
+        ResourceRequest blankDescription = new ResourceRequest(
+            "Docker Guide",
+            "https://docs.docker.com/get-started/",
+            "Docker Inc.",
+            "   ",
+            ResourceType.DOCUMENTATION,
+            ResourceDifficulty.BEGINNER,
+            "EN",
+            ResourceAccessType.FREE,
+            6,
+            List.of(1L)
+        );
+
+        ResourceResponse response = service.create(blankDescription);
+
+        assertThat(response.description()).isNull();
+    }
+
+    @Test
     void update_rejectsUrlOwnedByAnotherResource() {
         LearningResource existing = existingResource();
         when(resources.findById(5L)).thenReturn(Optional.of(existing));
@@ -147,7 +221,7 @@ class LearningResourceServiceTest {
 
         ResourceResponse response = service.update(5L, request("https://kubernetes.io/docs/"));
 
-        assertThat(response.url()).isEqualTo("https://kubernetes.io/docs/");
+        assertThat(response.url()).isEqualTo("https://kubernetes.io/docs");
         assertThat(response.verificationDate()).isNotNull();
         assertThat(response.skills()).singleElement()
             .satisfies(skill -> assertThat(skill.name()).isEqualTo("Kubernetes"));
