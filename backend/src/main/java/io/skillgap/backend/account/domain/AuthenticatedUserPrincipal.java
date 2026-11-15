@@ -11,8 +11,13 @@ public record AuthenticatedUserPrincipal(
         String email,
         String passwordHash,
         String fullName,
-        UserRole role
+        UserRole role,
+        Long targetJobId
 ) implements UserDetails {
+
+    public AuthenticatedUserPrincipal(Long id, String email, String passwordHash, String fullName, UserRole role) {
+        this(id, email, passwordHash, fullName, role, null);
+    }
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {

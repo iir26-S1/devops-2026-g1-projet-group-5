@@ -38,6 +38,16 @@ export class AuthSessionService {
     this.scheduleExpiration(session.expiresAt);
   }
 
+  updateUser(user: UserResponse): void {
+    const session = this.sessionState();
+    if (!session) {
+      return;
+    }
+    const updated: StoredSession = { ...session, user };
+    this.storage().setItem(SESSION_STORAGE_KEY, JSON.stringify(updated));
+    this.sessionState.set(updated);
+  }
+
   end(): void {
     if (this.expirationTimer) {
       clearTimeout(this.expirationTimer);

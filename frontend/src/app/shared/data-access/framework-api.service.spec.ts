@@ -3,7 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { FrameworkApiService } from './framework-api.service';
 import { environment } from '../../../environments/environment';
-import { Job, Skill, SkillExpectation } from '../domain/framework.models';
+import { Job, JobDetail, Skill, SkillExpectation } from '../domain/framework.models';
 
 describe('FrameworkApiService', () => {
   let api: FrameworkApiService;
@@ -22,7 +22,7 @@ describe('FrameworkApiService', () => {
   });
 
   it('loads admin framework catalog endpoints', () => {
-    let jobsResponse: Job[] | undefined;
+    let jobsResponse: JobDetail[] | undefined;
     let skillsResponse: Skill[] | undefined;
 
     api.jobs().subscribe((res) => (jobsResponse = res));
@@ -82,6 +82,40 @@ describe('FrameworkApiService', () => {
     req.flush({ skillId: 2, name: 'Kubernetes', targetLevel: 4 });
     expect(expectation?.skillId).toBe(2);
     expect(expectation?.targetLevel).toBe(4);
+  });
+
+  it('loads public active professions', () => {
+    let response: Job[] | undefined;
+
+    api.publicJobs().subscribe((res) => (response = res));
+
+    const req = http.expectOne(`${environment.apiUrl}/jobs`);
+    expect(req.request.method).toBe('GET');
+    req.flush([{ id: 1, title: 'DevOps Engineer', description: 'Platform automation', category: 'Platform', active: true }]);
+
+    expect(response?.length).toBe(1);
+    expect(response?.[0].title).toBe('DevOps Engineer');
+  });
+
+  it('loads public job detail with competencies by id', () => {
+    let response: JobDetail | undefined;
+
+    api.getJob(1).subscribe((res) => (response = res));
+
+    const req = http.expectOne(`${environment.apiUrl}/jobs/1`);
+    expect(req.request.method).toBe('GET');
+    req.flush({
+      id: 1,
+      title: 'DevOps Engineer',
+      description: 'Platform automation',
+      category: 'Platform',
+      active: true,
+      skills: [{ skillId: 2, name: 'Docker', targetLevel: 4 }],
+    });
+
+    expect(response?.id).toBe(1);
+    expect(response?.skills.length).toBe(1);
+    expect(response?.skills[0].targetLevel).toBe(4);
   });
 
   it('removes a skill from a profession', () => {

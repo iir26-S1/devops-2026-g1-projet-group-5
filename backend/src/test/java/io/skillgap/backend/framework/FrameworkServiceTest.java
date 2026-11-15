@@ -83,7 +83,7 @@ class FrameworkServiceTest {
     @Test
     void job_returnsJobWhenFound() {
         Job job = new Job("Cloud Architect", "Cloud systems", "Infrastructure");
-        when(jobRepository.findByIdWithSkills(1L)).thenReturn(Optional.of(job));
+        when(jobRepository.findActiveByIdWithSkills(1L)).thenReturn(Optional.of(job));
 
         JobDetailResponse response = service.job(1L);
 
@@ -93,9 +93,48 @@ class FrameworkServiceTest {
 
     @Test
     void job_throwsEntityNotFoundExceptionWhenMissing() {
-        when(jobRepository.findByIdWithSkills(999L)).thenReturn(Optional.empty());
+        when(jobRepository.findActiveByIdWithSkills(999L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.job(999L))
+            .isInstanceOf(EntityNotFoundException.class)
+            .hasMessage("Profession not found");
+    }
+
+    @Test
+    void job_throwsEntityNotFoundExceptionWhenInactive() {
+        when(jobRepository.findActiveByIdWithSkills(2L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.job(2L))
+            .isInstanceOf(EntityNotFoundException.class)
+            .hasMessage("Profession not found");
+    }
+
+    @Test
+    void requireActiveJobForSelection_returnsJobWhenActive() {
+        Job job = new Job("DevOps Engineer", "Delivery automation", "Platform");
+        when(jobRepository.findById(1L)).thenReturn(Optional.of(job));
+
+        Job result = service.requireActiveJobForSelection(1L);
+
+        assertThat(result.getTitle()).isEqualTo("DevOps Engineer");
+    }
+
+    @Test
+    void requireActiveJobForSelection_throwsConflictWhenInactive() {
+        Job job = new Job("DevOps Engineer", "Delivery automation", "Platform");
+        job.setActive(false);
+        when(jobRepository.findById(1L)).thenReturn(Optional.of(job));
+
+        assertThatThrownBy(() -> service.requireActiveJobForSelection(1L))
+            .isInstanceOf(io.skillgap.backend.common.error.InactiveResourceException.class)
+            .hasMessage("Profession is inactive and cannot be selected as a target");
+    }
+
+    @Test
+    void requireActiveJobForSelection_throwsNotFoundWhenMissing() {
+        when(jobRepository.findById(999L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.requireActiveJobForSelection(999L))
             .isInstanceOf(EntityNotFoundException.class)
             .hasMessage("Profession not found");
     }
@@ -279,7 +318,7 @@ class FrameworkServiceTest {
         job.getSkills().add(activeLink);
         job.getSkills().add(archivedLink);
 
-        when(jobRepository.findByIdWithSkills(1L)).thenReturn(Optional.of(job));
+        when(jobRepository.findActiveByIdWithSkills(1L)).thenReturn(Optional.of(job));
         when(jobRepository.findAllWithSkills()).thenReturn(List.of(job));
 
         JobDetailResponse publicJob = service.job(1L);

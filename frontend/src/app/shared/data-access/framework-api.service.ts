@@ -27,6 +27,10 @@ export class FrameworkApiService {
     return this.http.get<Job[]>(`${this.base}/jobs`);
   }
 
+  getJob(id: number): Observable<JobDetail> {
+    return this.http.get<JobDetail>(`${this.base}/jobs/${id}`);
+  }
+
   skills(): Observable<Skill[]> {
     return this.http.get<Skill[]>(`${this.base}/admin/skills`);
   }

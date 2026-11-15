@@ -23,4 +23,7 @@ public interface JobRepository extends JpaRepository<Job, Long> {
 
     @Query("SELECT j FROM Job j LEFT JOIN FETCH j.skills s LEFT JOIN FETCH s.skill WHERE j.id = :id")
     Optional<Job> findByIdWithSkills(@Param("id") Long id);
+
+    @Query("SELECT j FROM Job j LEFT JOIN FETCH j.skills s LEFT JOIN FETCH s.skill WHERE j.id = :id AND j.active = true")
+    Optional<Job> findActiveByIdWithSkills(@Param("id") Long id);
 }

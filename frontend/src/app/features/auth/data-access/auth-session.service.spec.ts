@@ -50,4 +50,23 @@ describe('AuthSessionService', () => {
     expect(service.authenticated()).toBeFalse();
     expect(service.token()).toBeNull();
   }));
+
+  it('updates profile and preserves token and expiration', () => {
+    const service = TestBed.inject(AuthSessionService);
+
+    service.start(response(3600));
+    expect(service.user()?.targetJobId).toBeNull();
+
+    service.updateUser({
+      id: 42,
+      email: 'candidate@engineering.org',
+      fullName: 'Candidate User',
+      role: 'LEARNER',
+      targetJobId: 10,
+    });
+
+    expect(service.user()?.targetJobId).toBe(10);
+    expect(service.token()).toBe('signed-token');
+    expect(service.authenticated()).toBeTrue();
+  });
 });

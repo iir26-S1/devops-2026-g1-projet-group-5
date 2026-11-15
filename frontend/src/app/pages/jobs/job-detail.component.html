@@ -1,0 +1,190 @@
+<section class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+  @let current = state();
+
+  <nav class="mb-6" aria-label="Breadcrumb">
+    <ol class="flex items-center gap-2 p-0 m-0 list-none text-xs font-mono text-surface-500">
+      <li>
+        <a routerLink="/jobs" class="no-underline text-surface-600 hover:text-primary transition-colors">
+          Professions
+        </a>
+      </li>
+      <li aria-hidden="true">/</li>
+      @if (current.status === 'ready') {
+        <li class="text-surface-900 font-semibold truncate max-w-xs sm:max-w-md">
+          {{ current.job.title }}
+        </li>
+      } @else {
+        <li class="text-surface-500">Detail</li>
+      }
+    </ol>
+  </nav>
+  @if (current.status === 'loading') {
+    <div
+      class="border border-surface-200 bg-surface-0 rounded-sm p-8 text-center"
+      role="status"
+      aria-label="Loading profession detail">
+      <div class="inline-flex items-center gap-3 text-surface-600 font-sans text-sm">
+        <i class="pi pi-spin pi-spinner text-primary text-base" aria-hidden="true"></i>
+        <span>Loading profession details and competency expectations...</span>
+      </div>
+    </div>
+  } @else if (current.status === 'not-found') {
+    <app-empty-state
+      title="Profession Not Found"
+      [description]="current.message"
+      icon="pi pi-exclamation-circle">
+      <div action>
+        <a routerLink="/jobs" class="no-underline">
+          <p-button
+            label="Browse all professions"
+            icon="pi pi-arrow-left"
+            severity="secondary"
+            size="small"
+            styleClass="rounded-sm font-sans">
+          </p-button>
+        </a>
+      </div>
+    </app-empty-state>
+  } @else if (current.status === 'error') {
+    <app-error-state
+      title="Profession Details Unavailable"
+      [message]="current.message"
+      actionLabel="Try again"
+      (retry)="retry()">
+    </app-error-state>
+  } @else if (current.status === 'ready') {
+    @let job = current.job;
+
+    <app-page-header
+      eyebrow="ENGINEERING PROFESSION"
+      [title]="job.title"
+      [description]="job.description || 'Target engineering role baseline definition.'">
+      <div metadata class="flex items-center gap-2 pt-1">
+        <p-tag
+          [value]="job.category"
+          severity="secondary"
+          styleClass="text-xs font-mono font-medium uppercase tracking-wider">
+        </p-tag>
+        <span class="text-xs font-mono text-surface-500">
+          {{ job.skills.length }} required {{ job.skills.length === 1 ? 'competency' : 'competencies' }}
+        </span>
+      </div>
+
+      <div actions>
+        @if (isCurrentTarget()) {
+          <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-sm bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold font-mono">
+            <i class="pi pi-check text-xs" aria-hidden="true"></i>
+            <span>Current target profession</span>
+          </div>
+        } @else if (isLearner()) {
+          <p-button
+            [label]="authSession.user()?.targetJobId ? 'Change target to this profession' : 'Set as target profession'"
+            icon="pi pi-bookmark"
+            severity="primary"
+            size="small"
+            [loading]="saving()"
+            (onClick)="onSelectTarget()"
+            styleClass="rounded-sm font-sans whitespace-nowrap">
+          </p-button>
+        } @else if (isAdmin()) {
+          <span class="text-xs font-sans text-surface-500 border border-surface-200 bg-surface-50 px-2.5 py-1.5 rounded-sm">
+            Learner target selection only
+          </span>
+        } @else {
+          <p-button
+            label="Sign in to select target"
+            icon="pi pi-sign-in"
+            severity="primary"
+            size="small"
+            (onClick)="onSelectTarget()"
+            styleClass="rounded-sm font-sans whitespace-nowrap">
+          </p-button>
+        }
+      </div>
+    </app-page-header>
+
+    @if (selectionSuccess()) {
+      <div
+        class="mb-6 p-4 rounded-sm border border-emerald-200 bg-emerald-50 text-emerald-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        role="status"
+        aria-live="polite">
+        <div class="flex items-center gap-2 text-sm font-sans">
+          <i class="pi pi-check-circle text-emerald-600 text-base" aria-hidden="true"></i>
+          <span>
+            <strong>{{ job.title }}</strong> is now your selected target profession.
+          </span>
+        </div>
+        <a routerLink="/dashboard" class="no-underline shrink-0">
+          <p-button
+            label="Go to dashboard"
+            icon="pi pi-arrow-right"
+            iconPos="right"
+            severity="success"
+            size="small"
+            [outlined]="true"
+            styleClass="rounded-sm font-sans text-xs">
+          </p-button>
+        </a>
+      </div>
+    }
+
+    @if (selectionError(); as errorMsg) {
+      <div class="mb-6" role="alert">
+        <app-error-state
+          title="Selection Failed"
+          [message]="errorMsg"
+          actionLabel="Try again"
+          (retry)="onSelectTarget()">
+        </app-error-state>
+      </div>
+    }
+
+    <section aria-labelledby="competencies-heading" class="mt-8">
+      <div class="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 pb-4 border-b border-surface-200">
+        <div>
+          <h2 id="competencies-heading" class="text-lg sm:text-xl font-bold text-surface-900 font-sans tracking-tight m-0">
+            Competency Expectations
+          </h2>
+          <p class="text-xs sm:text-sm text-surface-600 font-sans m-0 mt-1">
+            Required mastery levels (L1 to L5) expected for this engineering role baseline.
+          </p>
+        </div>
+        <span class="text-xs font-mono text-surface-500">
+          Scale: L1 (Novice) to L5 (Expert)
+        </span>
+      </div>
+
+      @if (job.skills.length === 0) {
+        <div class="py-10 text-center border border-dashed border-surface-200 rounded-sm bg-surface-50 mt-4">
+          <p class="text-sm text-surface-600 font-sans m-0">
+            No competencies are currently assigned to this profession.
+          </p>
+        </div>
+      } @else {
+        <div class="mt-4 border border-surface-200 bg-surface-0 rounded-sm divide-y divide-surface-200">
+          @for (skill of job.skills; track skill.skillId) {
+            <div class="p-4 sm:p-5 flex flex-col md:flex-row md:items-start justify-between gap-4 hover:bg-surface-50 transition-colors">
+              <div class="flex flex-col gap-1.5 max-w-2xl">
+                <h3 class="text-sm sm:text-base font-bold text-surface-900 font-sans m-0">
+                  {{ skill.name }}
+                </h3>
+                <p class="text-xs sm:text-sm text-surface-600 font-sans leading-relaxed m-0">
+                  {{ metadata[skill.targetLevel].description }}
+                </p>
+              </div>
+
+              <div class="shrink-0 self-start md:self-center">
+                <app-skill-level-indicator
+                  [level]="skill.targetLevel"
+                  variant="target"
+                  [showDescriptor]="true">
+                </app-skill-level-indicator>
+              </div>
+            </div>
+          }
+        </div>
+      }
+    </section>
+  }
+</section>
+

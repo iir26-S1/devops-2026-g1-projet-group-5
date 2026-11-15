@@ -1,12 +1,16 @@
 package io.skillgap.backend.account.domain;
 
+import io.skillgap.backend.framework.domain.Job;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -35,10 +39,22 @@ public class UserAccount {
     @Column(name = "role", nullable = false, length = 20)
     private UserRole role;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "target_job_id")
+    private Job targetJob;
+
     public UserAccount(String email, String passwordHash, String fullName, UserRole role) {
         this.email = email;
         this.passwordHash = passwordHash;
         this.fullName = fullName;
         this.role = role;
+    }
+
+    public void selectTargetJob(Job targetJob) {
+        this.targetJob = targetJob;
+    }
+
+    public Long getTargetJobId() {
+        return targetJob != null ? targetJob.getId() : null;
     }
 }

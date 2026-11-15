@@ -9,6 +9,10 @@ export interface LoginRequest {
   password: string;
 }
 
+export interface TargetJobRequest {
+  jobId: number;
+}
+
 export type UserRole = 'LEARNER' | 'ADMIN';
 
 export interface UserResponse {

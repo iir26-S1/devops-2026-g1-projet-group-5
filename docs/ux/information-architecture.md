@@ -11,7 +11,7 @@ This document specifies the Information Architecture (IA) and navigation model f
 3. **Administrative Workspace:** Protected governance portal for job framework expectations (US-03, US-04) and scenario question bank curation (US-05).
 
 ### Core IA Invariants & Scope Governance
-- **Strict Separation of Existing vs. Proposed Routes:** In the current application router ([app.routes.ts](file:///home/yassineamjad/skillgap/frontend/src/app/app.routes.ts)), only the root route (`/`) is registered. All other routes defined herein represent proposed target destinations for MVP feature implementation.
+- **Strict Separation of Existing vs. Proposed Routes:** The current application router implements the public landing, authentication, dashboard, profession catalog/detail, framework administration, and UI showcase routes. Assessment and learning-path destinations remain proposed and are identified as such in the route table.
 - **Dual Role Access Model (Public Browsing vs. Authenticated Actions):** Role profiles and competency benchmarks (`/jobs` and `/jobs/:id`) are accessible to unauthenticated visitors for discovery and evaluation. Selecting a target role and initiating an assessment requires authentication (`ROLE_LEARNER`). Authenticated candidates retain full access to browse the catalog and initiate assessments directly.
 - **Session-Bound Assessment Introduction:** The pre-flight briefing is explicitly bound to a created session at `/assessments/:id/intro`, maintaining architectural alignment with the session lifecycle and user journeys.
 - **Lean Candidate Navigation Hierarchy:** Candidate navigation is strictly limited to three primary destinations: Roles (`/jobs`), Learning Path (`/learning-path`), and Account. In-progress assessments are surfaced exclusively through a contextual resume interaction. Assessment history lists and analytics dashboards (US-12, US-13) remain deferred to P1.
@@ -31,13 +31,13 @@ This document specifies the Information Architecture (IA) and navigation model f
 flowchart TD
     subgraph PublicZone["1. Public Experience"]
         Home["Landing Page\n(Existing: /)"]
-        Login["Sign In\n(Proposed: /login)"]
-        Register["Register Account\n(Proposed: /register)"]
+        Login["Sign In\n(Existing: /login)"]
+        Register["Register Account\n(Existing: /register)"]
     end
 
     subgraph SharedBrowsing["Shared Role Exploration (Public & Candidate)"]
-        RoleCatalog["Role Exploration Catalog\n(Proposed: /jobs)"]
-        RoleDetail["Role Competency Detail\n(Proposed: /jobs/:id)"]
+        RoleCatalog["Role Exploration Catalog\n(Existing: /jobs)"]
+        RoleDetail["Role Competency Detail\n(Existing: /jobs/:id)"]
     end
 
     subgraph CandidateZone["2. Authenticated Candidate Workspace (ROLE_LEARNER)"]
@@ -170,7 +170,7 @@ Breadcrumbs and contextual links provide clear location awareness across hierarc
 - **Entry & Exit Points:** Entry via root URL or external referral; exit via authentication or role exploration.
 - **Structural Rationale:** Welcomes prospective candidates, establishes technical credibility, and explains diagnostic methodology without requiring upfront commitment.
 
-#### 2. Authentication: Sign In (Proposed Route: `/login`)
+#### 2. Authentication: Sign In (Existing Route: `/login`)
 - **Primary Information:** Email and password input fields; clear authentication purpose.
 - **Secondary Information:** Password reset assistance link; link to registration for new users.
 - **Primary User Action:** "Sign In" button dispatching authentication request.
@@ -178,7 +178,7 @@ Breadcrumbs and contextual links provide clear location awareness across hierarc
 - **Entry & Exit Points:** Entry from header trigger, role selection redirect, or session timeout; exit to return URL (e.g., `/jobs/:id`), `/jobs` on success, or `/admin` if user carries `ROLE_ADMIN`.
 - **Structural Rationale:** Clean, dedicated authentication gateway preventing modal congestion on mobile devices.
 
-#### 3. Authentication: Account Registration (Proposed Route: `/register`)
+#### 3. Authentication: Account Registration (Existing Route: `/register`)
 - **Primary Information:** Full name, email address, password, password confirmation.
 - **Secondary Information:** Notice explaining that account persistence enables saving assessment progress and custom learning paths.
 - **Primary User Action:** "Create Account" button dispatching registration request.
@@ -190,26 +190,27 @@ Breadcrumbs and contextual links provide clear location awareness across hierarc
 
 ### 5.2 Role Exploration & Candidate Workspace Screens
 
-#### 4. Role Exploration Catalog (Proposed Route: `/jobs`)
+#### 4. Role Exploration Catalog (Existing Route: `/jobs`)
 *Access Tier: Public & Candidate (Shared Discovery)*
-- **Primary Information:** Standardized engineering role entries detailing role titles, track descriptions, and configured competency counts.
-- **Secondary Information:** Overview of required competency domains (e.g., IaC, Orchestration, CI/CD, Networking).
+- **Primary Information:** Standardized engineering role entries detailing role titles, categories, and track descriptions.
+- **Secondary Information:** Links to each role's configured competency expectations.
 - **User Actions:**
   - *Unauthenticated Visitor:* "View Competency Expectations" (routes to `/jobs/:id`).
-  - *Authenticated Candidate:* "Select Role" (routes to `/jobs/:id` to inspect baseline or start assessment).
+  - *Authenticated Candidate:* "View Competency Expectations" (routes to `/jobs/:id` to inspect and select the baseline).
 - **Entry & Exit Points:** Entry via global navigation or landing CTA; exit to role competency detail view.
 - **Structural Rationale:** Central exploration surface allowing visitors and candidates alike to evaluate available engineering benchmarks.
 
-#### 5. Role Competency Detail View (Proposed Route: `/jobs/:id`)
+#### 5. Role Competency Detail View (Existing Route: `/jobs/:id`)
 *Access Tier: Public & Candidate (Shared Discovery)*
 - **Primary Information:** Complete list of all configured competencies for the role with required target levels (L1 Novice to L5 Expert).
 - **Secondary Information:** Pedagogical descriptions of target proficiency levels and benchmark criteria.
 - **User Actions:**
-  - *Unauthenticated Visitor:* "Sign In to Start Assessment" (routes to `/login?redirect=/jobs/:id` or `/register`).
-  - *Authenticated Candidate:* "Start Diagnostic Assessment" (dispatches `POST /assessments/start` and transitions to `/assessments/:id/intro`).
+  - *Unauthenticated Visitor:* "Sign In to Select Target" (routes to `/login?redirect=/jobs/:id`).
+  - *Authenticated Candidate:* "Set as Target Profession" (dispatches `PUT /users/me/target-job` and persists the selected baseline in the learner profile).
+  - *Authenticated Candidate with Existing Target:* "Change Target to This Profession" after explicit replacement confirmation.
   - *Both:* "Back to Roles" (returns to `/jobs`).
-- **Entry & Exit Points:** Entry from role catalog; exit to authentication, pre-flight briefing, or catalog.
-- **Structural Rationale:** Provides full transparency into competency expectations before requiring authentication or initiating an assessment session.
+- **Entry & Exit Points:** Entry from role catalog; exit to authentication, the candidate dashboard, or catalog.
+- **Structural Rationale:** Provides full transparency into competency expectations before requiring authentication and establishes the persisted baseline consumed by the future assessment workflow.
 
 #### 6. Assessment Pre-Flight Briefing (Proposed Route: `/assessments/:id/intro`)
 *Access Tier: Candidate (`ROLE_LEARNER`)*
@@ -323,29 +324,31 @@ Breadcrumbs and contextual links provide clear location awareness across hierarc
 
 ---
 
-## 6. Route Architecture Proposal
+## 6. Route Architecture
 
-The table below specifies the proposed Angular route architecture. Only the root route (`/`) exists in the current codebase; all other routes are proposed for implementation:
+The table distinguishes routes implemented in the Angular router from remaining MVP proposals:
 
-| Proposed Route Path | Associated View | Access Tier | Shell Mode | Route Status |
+| Route Path | Associated View | Access Tier | Shell Mode | Route Status |
 | :--- | :--- | :--- | :--- | :--- |
 | `/` | Public Landing View | Public | Mode A (Public) | **Existing** |
-| `/login` | Account Sign In | Public | Mode A (Public) | Proposed |
-| `/register` | Account Registration | Public | Mode A (Public) | Proposed |
-| `/jobs` | Role Exploration Catalog | Public & Candidate | Mode A / Mode B | Proposed |
-| `/jobs/:id` | Role Competency Details | Public & Candidate | Mode A / Mode B | Proposed |
+| `/login` | Account Sign In | Public | Mode A (Public) | **Existing** |
+| `/register` | Account Registration | Public | Mode A (Public) | **Existing** |
+| `/dashboard` | Candidate Profile and Target Profession | Authenticated | Mode B (Candidate) | **Existing** |
+| `/jobs` | Role Exploration Catalog | Public & Candidate | Mode A / Mode B | **Existing** |
+| `/jobs/:id` | Role Competency Details and Target Selection | Public & Candidate | Mode A / Mode B | **Existing** |
 | `/assessments/:id/intro` | Assessment Pre-Flight Briefing | Candidate (`ROLE_LEARNER`) | Mode B (Candidate) | Proposed |
 | `/assessments/:id` | Active Assessment Workspace | Candidate (`ROLE_LEARNER`) | Mode D (Focus Mode) | Proposed |
 | `/assessments/:id/results`| Diagnostic Results | Candidate (`ROLE_LEARNER`) | Mode B (Candidate) | Proposed |
 | `/learning-path` | Personalized Learning Path | Candidate (`ROLE_LEARNER`) | Mode B (Candidate) | Proposed |
 | `/admin` | Admin Gateway Hub | Admin (`ROLE_ADMIN`) | Mode C (Admin) | Proposed |
-| `/admin/roles` | Role Framework Inventory | Admin (`ROLE_ADMIN`) | Mode C (Admin) | Proposed |
+| `/admin/framework` | Role Framework Inventory and Calibration | Admin (`ROLE_ADMIN`) | Mode C (Admin) | **Existing** |
+| `/admin/roles` | Redirect to `/admin/framework` | Admin (`ROLE_ADMIN`) | Mode C (Admin) | **Existing** |
 | `/admin/roles/:id` | Role Target Calibration | Admin (`ROLE_ADMIN`) | Mode C (Admin) | Proposed |
 | `/admin/questions` | Question Bank Inventory | Admin (`ROLE_ADMIN`) | Mode C (Admin) | Proposed |
 | `/admin/questions/new` | Question Item Authoring | Admin (`ROLE_ADMIN`) | Mode C (Admin) | Proposed |
 | `/admin/questions/:id` | Question Item Editing | Admin (`ROLE_ADMIN`) | Mode C (Admin) | Proposed |
 
-*Note on Guard Architecture:* When implemented, candidate assessment and learning path routes will be guarded by an authentication guard, and administrative routes will be guarded by an administrative role guard evaluating the `ROLE_ADMIN` JWT claim. In accordance with task constraints, no routes or guards are implemented in this phase.
+*Note on Guard Architecture:* The dashboard uses the authentication guard and framework administration uses the administrative role guard evaluating the `ROLE_ADMIN` JWT claim. Profession catalog and detail routes remain public; the target-selection mutation is protected by the backend and available only to learners. Future assessment and learning-path routes must add their corresponding guards when implemented.
 
 ---
 
