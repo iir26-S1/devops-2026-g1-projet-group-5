@@ -5,9 +5,11 @@ import io.skillgap.backend.catalog.web.dto.ResourceRequest;
 import io.skillgap.backend.catalog.web.dto.ResourceResponse;
 import io.skillgap.backend.catalog.web.dto.ResourceStatusRequest;
 import jakarta.validation.Valid;
-import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -28,8 +30,10 @@ public class ResourceController {
     private final LearningResourceService service;
 
     @GetMapping("/resources")
-    public List<ResourceResponse> resources() {
-        return service.publicResources();
+    public Page<ResourceResponse> resources(
+        @PageableDefault(sort = "title") Pageable pageable
+    ) {
+        return service.publicResources(pageable);
     }
 
     @PostMapping("/resources")
@@ -39,8 +43,10 @@ public class ResourceController {
     }
 
     @GetMapping("/admin/resources")
-    public List<ResourceResponse> adminResources() {
-        return service.adminResources();
+    public Page<ResourceResponse> adminResources(
+        @PageableDefault(sort = "title") Pageable pageable
+    ) {
+        return service.adminResources(pageable);
     }
 
     @PutMapping("/resources/{id}")

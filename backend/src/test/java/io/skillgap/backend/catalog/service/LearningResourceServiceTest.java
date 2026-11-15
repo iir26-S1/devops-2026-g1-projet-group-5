@@ -30,6 +30,11 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mapstruct.factory.Mappers;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 
 @ExtendWith(MockitoExtension.class)
 class LearningResourceServiceTest {
@@ -248,14 +253,34 @@ class LearningResourceServiceTest {
     }
 
     @Test
-    void publicResources_returnsOnlyActiveEntries() {
-        when(resources.findActiveWithSkills()).thenReturn(List.of(existingResource()));
+    void publicResources_returnsPagedActiveEntries() {
+        Pageable pageable = PageRequest.of(0, 10, Sort.by("title"));
+        when(resources.findByActiveTrue(pageable))
+            .thenReturn(new PageImpl<>(List.of(existingResource()), pageable, 1));
 
-        List<ResourceResponse> result = service.publicResources();
+        Page<ResourceResponse> result = service.publicResources(pageable);
 
-        assertThat(result).singleElement()
+        assertThat(result.getTotalElements()).isEqualTo(1);
+        assertThat(result.getNumber()).isZero();
+        assertThat(result.getSize()).isEqualTo(10);
+        assertThat(result.getContent()).singleElement()
             .satisfies(resource -> assertThat(resource.active()).isTrue());
-        verify(resources).findActiveWithSkills();
+        verify(resources).findByActiveTrue(pageable);
+    }
+
+    @Test
+    void adminResources_forwardsPageableToRepository() {
+        Pageable pageable = PageRequest.of(1, 5, Sort.by("title").ascending());
+        when(resources.findAll(pageable))
+            .thenReturn(new PageImpl<>(List.of(existingResource()), pageable, 20));
+
+        Page<ResourceResponse> result = service.adminResources(pageable);
+
+        assertThat(result.getTotalElements()).isEqualTo(20);
+        assertThat(result.getTotalPages()).isEqualTo(4);
+        assertThat(result.getNumber()).isEqualTo(1);
+        assertThat(result.getSize()).isEqualTo(5);
+        verify(resources).findAll(pageable);
     }
 
     private LearningResource existingResource() {

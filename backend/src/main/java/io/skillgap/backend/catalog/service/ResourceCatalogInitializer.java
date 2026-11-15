@@ -34,7 +34,7 @@ public class ResourceCatalogInitializer implements CommandLineRunner {
         int created = 0;
         created += seed(
             "Docker Getting Started Guide",
-            "https://docs.docker.com/get-started/",
+            "https://docs.docker.com/get-started",
             "Docker Inc.",
             "Official introduction to images, containers, and the Docker workflow.",
             ResourceType.DOCUMENTATION,
@@ -46,7 +46,7 @@ public class ResourceCatalogInitializer implements CommandLineRunner {
         );
         created += seed(
             "Kubernetes Basics",
-            "https://kubernetes.io/docs/tutorials/kubernetes-basics/",
+            "https://kubernetes.io/docs/tutorials/kubernetes-basics",
             "Cloud Native Computing Foundation",
             "Interactive tutorial covering pods, deployments, and services.",
             ResourceType.DOCUMENTATION,
@@ -70,7 +70,7 @@ public class ResourceCatalogInitializer implements CommandLineRunner {
         );
         created += seed(
             "GitLab CI/CD Pipeline Documentation",
-            "https://docs.gitlab.com/ee/ci/",
+            "https://docs.gitlab.com/ee/ci",
             "GitLab",
             "Reference for pipeline configuration, runners, and deployment jobs.",
             ResourceType.DOCUMENTATION,

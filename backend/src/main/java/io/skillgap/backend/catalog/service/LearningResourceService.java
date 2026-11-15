@@ -16,6 +16,8 @@ import java.util.Locale;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,13 +32,21 @@ public class LearningResourceService {
     private final LearningResourceMapper mapper;
 
     @Transactional(readOnly = true)
-    public List<ResourceResponse> publicResources() {
-        return mapper.toResourceResponses(resources.findActiveWithSkills());
+    public Page<ResourceResponse> publicResources(Pageable pageable) {
+        return mapper.toResourcePage(loadSkills(resources.findByActiveTrue(pageable)));
     }
 
     @Transactional(readOnly = true)
-    public List<ResourceResponse> adminResources() {
-        return mapper.toResourceResponses(resources.findAllWithSkills());
+    public Page<ResourceResponse> adminResources(Pageable pageable) {
+        return mapper.toResourcePage(loadSkills(resources.findAll(pageable)));
+    }
+
+    private Page<LearningResource> loadSkills(Page<LearningResource> page) {
+        List<Long> ids = page.getContent().stream().map(LearningResource::getId).toList();
+        if (!ids.isEmpty()) {
+            resources.findWithSkillsByIdIn(ids);
+        }
+        return page;
     }
 
     public ResourceResponse create(ResourceRequest request) {

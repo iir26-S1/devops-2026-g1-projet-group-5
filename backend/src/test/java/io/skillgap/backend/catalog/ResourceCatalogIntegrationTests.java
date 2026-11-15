@@ -2,6 +2,7 @@ package io.skillgap.backend.catalog;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -67,6 +68,8 @@ class ResourceCatalogIntegrationTests {
     void anonymousVisitorListsActiveResources() throws Exception {
         mvc.perform(get("/api/v1/resources"))
             .andExpect(status().isOk())
+            .andExpect(jsonPath("$.content").isArray())
+            .andExpect(jsonPath("$.totalElements").isNumber())
             .andExpect(content().string(containsString("Docker Getting Started Guide")));
     }
 
@@ -111,10 +114,12 @@ class ResourceCatalogIntegrationTests {
 
         mvc.perform(get("/api/v1/resources"))
             .andExpect(status().isOk())
+            .andExpect(jsonPath("$.content").isArray())
             .andExpect(content().string(containsString(CREATED_URL)));
 
         mvc.perform(get("/api/v1/admin/resources"))
             .andExpect(status().isOk())
+            .andExpect(jsonPath("$.content").isArray())
             .andExpect(content().string(containsString(CREATED_URL)));
     }
 
@@ -218,5 +223,53 @@ class ResourceCatalogIntegrationTests {
                 .content(body("https://example.org/missing-resource")))
             .andExpect(status().isNotFound())
             .andExpect(jsonPath("$.status").value(404));
+    }
+
+    @Test
+    void resourcesArePagedWithRequestedSize() throws Exception {
+        mvc.perform(get("/api/v1/resources").param("page", "0").param("size", "2"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.number").value(0))
+            .andExpect(jsonPath("$.size").value(2))
+            .andExpect(jsonPath("$.content.length()").value(2))
+            .andExpect(jsonPath("$.totalElements").isNumber())
+            .andExpect(jsonPath("$.totalPages").isNumber())
+            .andExpect(jsonPath("$.first").value(true));
+    }
+
+    @Test
+    void resourcesAreSortedByRequestedProperty() throws Exception {
+        String ascendingTitle = firstResourceTitle("title,asc");
+        String descendingTitle = firstResourceTitle("title,desc");
+
+        assertThat(ascendingTitle).isNotEqualTo(descendingTitle);
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void adminResourcesArePaged() throws Exception {
+        mvc.perform(get("/api/v1/admin/resources").param("page", "0").param("size", "1"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.number").value(0))
+            .andExpect(jsonPath("$.size").value(1))
+            .andExpect(jsonPath("$.content.length()").value(1))
+            .andExpect(jsonPath("$.totalElements").isNumber());
+    }
+
+    private String firstResourceTitle(String sort) throws Exception {
+        String body = mvc.perform(get("/api/v1/resources")
+                .param("page", "0")
+                .param("size", "1")
+                .param("sort", sort))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+        return objectMapper.readTree(body)
+            .get("content")
+            .get(0)
+            .get("title")
+            .asText();
     }
 }
