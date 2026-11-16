@@ -188,7 +188,7 @@ The following capabilities are approved for subsequent iterations following MVP 
 - **US-12 (Assessment History & Skill Evolution):** Longitudinal comparison of repeated assessments to demonstrate capability growth over time.
 - **US-13 (Learner Analytics Dashboard):** Visual dashboard summarizing observed skill levels, identified gaps, and recommended next steps (per US-13 backlog specification).
 - **US-14 (Learning Resource Catalog Management UI):** Administrative interface for editing, deprecating, and adding learning resources.
-- **US-15 (Advanced Role-Based Access Governance Admin):** Dedicated administrative interface for managing user role assignments and access permissions.
+- **US-15 (Fixed-Role User Access Governance):** Dedicated administrative interface for assigning the fixed `LEARNER` and `ADMIN` roles, invalidating stale sessions, and reviewing immutable role-change audit history. Custom roles and permission matrices are not included.
 
 ### Proposed Future Directions (Distinct from Approved Scope)
 

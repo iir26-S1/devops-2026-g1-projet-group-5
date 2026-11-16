@@ -49,7 +49,7 @@ Deterministic evaluation over trivia. SkillGap diagnoses exact proficiency level
 | **P1** | US-12 | Assessment History & Skill Evolution Comparison | Backlog specification | Deferred to post-MVP |
 | **P1** | US-13 | Learner Analytics Dashboard | Backlog specification | Deferred to post-MVP |
 | **P1** | US-14 | Learning Resource Catalog Management UI | Backlog specification | Deferred to post-MVP (catalog is pre-seeded via P0 loader) |
-| **P1** | US-15 | Advanced Role-Based Access Governance Admin | Backlog specification | Deferred to post-MVP (dynamic RBAC, policy matrix) |
+| **P1** | US-15 | Fixed-Role User Access Governance & Audit | Defined in `backend-api.yaml` | Contract prepared; backend and Angular implementation pending contract approval |
 | **Deferred** | - | Recruiter Portal & Verified Candidate Screening | Not in backlog | Post-MVP roadmap; removed from approved MVP homepage scope |
 | **Deferred** | - | Live Code Execution & Terminal Sandboxes | Out of scope | Excluded in favor of scenario-based QCM |
 
@@ -183,7 +183,8 @@ The menubar declares target destinations for candidate workflows:
 
 ### Authorization Architecture
 - **Basic Administrative Authorization (P0):** Securing administrative REST endpoints (question bank management, job framework updates, resource verification) using JWT role checks (e.g., `@PreAuthorize("hasRole('ADMIN')")`) is a P0 core MVP requirement.
-- **Advanced RBAC Governance (P1):** Dynamic role-permission matrices, custom role creation, and self-service role management interfaces remain deferred to P1 (US-15).
+- **Fixed-Role Access Governance (P1, US-15):** Administrators may assign the existing `LEARNER` and `ADMIN` roles to other accounts. Effective changes invalidate prior sessions and create immutable audit entries. Self-role changes are rejected by the server.
+- **Dynamic RBAC (Deferred):** Custom roles, permission matrices, and policy-authoring interfaces remain outside US-15 scope.
 
 ### Engineering & Styling Invariants
 - **Strict Typing:** No `any` in TypeScript; Bean Validation records in Java; Pydantic models in Python.
@@ -222,6 +223,6 @@ The following core product decisions are formally resolved for MVP implementatio
 2. **Recruiter Scope:** Recruiter-facing functionality is fully deferred to the post-MVP roadmap. The recruiter section and call-to-action are removed from the approved MVP homepage scope.
 3. **Assessment Configuration:** Assessments feature 2 baseline questions per competency plus 1 to 2 adaptive follow-up questions where needed (~14 to 24 questions for 7-8 competencies), untimed, with progress tracking, autosave, and pause/resume. These are explicitly marked as initial pilot assumptions requiring empirical calibration.
 4. **Learning Resource Catalog:** Pre-seeded via an idempotent startup mechanism outside database schema migrations, capturing provider, URL, competency mapping, difficulty, language, access information, and verification date.
-5. **Authorization Tiering:** Basic administrative authorization via JWT role guards (`ROLE_ADMIN`) is classified as P0; advanced RBAC management remains P1.
+5. **Authorization Tiering:** Basic administrative authorization via JWT role guards (`ROLE_ADMIN`) is classified as P0. US-15 adds P1 governance for fixed-role assignment, stale-session invalidation, and immutable audit history; dynamic RBAC remains deferred.
 6. **Observable ML Fallback:** Successful deterministic fallback returns an appropriate successful API response (HTTP 200 OK) with `recommendationSource` and `modelStatus` metadata, structured logs, and Prometheus metrics. RFC 7807 problem details apply strictly to actual request failures.
 7. **Benchmark Methodology:** Formulated using traceable sources (CNCF, Google SRE, AWS/Azure, SFIA/e-CF), concrete L1-L5 proficiency descriptors, and an explicit distinction between framework alignment and psychometrically validated benchmarks.

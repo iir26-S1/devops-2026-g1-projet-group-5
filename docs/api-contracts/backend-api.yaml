@@ -94,6 +94,124 @@ paths:
         '409':
           $ref: '#/components/responses/ErrorResponse'
 
+  /admin/users:
+    get:
+      summary: List user accounts available to administrators
+      operationId: listAdminUsers
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: size
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: search
+          in: query
+          description: Case-insensitive match against email or full name.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 120
+        - name: role
+          in: query
+          schema:
+            type: string
+            enum: [LEARNER, ADMIN]
+      responses:
+        '200':
+          description: Paginated user accounts ordered by full name and identifier
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserPageResponse'
+        '400':
+          $ref: '#/components/responses/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/ErrorResponse'
+
+  /admin/users/{id}/role:
+    put:
+      summary: Replace a user account role
+      description: >-
+        Administrators may change another user's role. Self-role changes are
+        rejected and every effective change creates an immutable audit entry.
+        The expected version prevents a stale administrative view from
+        overwriting a concurrent account update. Requesting the account's
+        existing role returns a conflict and does not create an audit entry.
+      operationId: updateAdminUserRole
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateUserRoleRequest'
+      responses:
+        '200':
+          description: Role replaced and updated user returned
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserResponse'
+        '400':
+          $ref: '#/components/responses/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/ErrorResponse'
+        '409':
+          $ref: '#/components/responses/ErrorResponse'
+
+  /admin/audit-logs:
+    get:
+      summary: List administrative governance operations
+      operationId: listAdminAuditLogs
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: size
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Administrative operations ordered newest first
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminAuditLogPageResponse'
+        '400':
+          $ref: '#/components/responses/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/ErrorResponse'
+
   /jobs:
     get:
       summary: List all target professions
@@ -607,6 +725,14 @@ components:
       required: true
       schema:
         type: integer
+    UserId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
     PageIndex:
       name: page
       in: query
@@ -779,6 +905,147 @@ components:
           type: integer
           format: int64
           minimum: 1
+
+    UpdateUserRoleRequest:
+      type: object
+      required:
+        - role
+        - expectedVersion
+      properties:
+        role:
+          type: string
+          enum: [LEARNER, ADMIN]
+        expectedVersion:
+          type: integer
+          format: int64
+          minimum: 0
+
+    AdminUserResponse:
+      type: object
+      required: [id, email, fullName, role, version]
+      properties:
+        id:
+          type: integer
+          format: int64
+        email:
+          type: string
+          format: email
+        fullName:
+          type: string
+        role:
+          type: string
+          enum: [LEARNER, ADMIN]
+        version:
+          type: integer
+          format: int64
+          minimum: 0
+        targetJobId:
+          type: integer
+          format: int64
+          nullable: true
+
+    AdminUserPageResponse:
+      type: object
+      required: [content, page, size, totalElements, totalPages, last]
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminUserResponse'
+        page:
+          type: integer
+          minimum: 0
+        size:
+          type: integer
+          minimum: 1
+        totalElements:
+          type: integer
+          format: int64
+          minimum: 0
+        totalPages:
+          type: integer
+          minimum: 0
+        last:
+          type: boolean
+
+    AdminAuditLogResponse:
+      type: object
+      required:
+        - id
+        - action
+        - administratorId
+        - administratorFullName
+        - administratorEmail
+        - targetUserId
+        - targetUserFullName
+        - targetUserEmail
+        - previousRole
+        - newRole
+        - occurredAt
+      properties:
+        id:
+          type: integer
+          format: int64
+        action:
+          type: string
+          enum: [USER_ROLE_CHANGED]
+        administratorId:
+          type: integer
+          format: int64
+        administratorFullName:
+          type: string
+          maxLength: 120
+          description: Administrator name captured when the role change occurred.
+        administratorEmail:
+          type: string
+          format: email
+          maxLength: 320
+          description: Administrator email captured when the role change occurred.
+        targetUserId:
+          type: integer
+          format: int64
+        targetUserFullName:
+          type: string
+          maxLength: 120
+          description: Target user name captured when the role change occurred.
+        targetUserEmail:
+          type: string
+          format: email
+          maxLength: 320
+          description: Target user email captured when the role change occurred.
+        previousRole:
+          type: string
+          enum: [LEARNER, ADMIN]
+        newRole:
+          type: string
+          enum: [LEARNER, ADMIN]
+        occurredAt:
+          type: string
+          format: date-time
+
+    AdminAuditLogPageResponse:
+      type: object
+      required: [content, page, size, totalElements, totalPages, last]
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminAuditLogResponse'
+        page:
+          type: integer
+          minimum: 0
+        size:
+          type: integer
+          minimum: 1
+        totalElements:
+          type: integer
+          format: int64
+          minimum: 0
+        totalPages:
+          type: integer
+          minimum: 0
+        last:
+          type: boolean
 
     JobResponse:
       type: object
@@ -1081,6 +1348,9 @@ components:
         type:
           type: string
           example: about:blank
+          description: >-
+            Stable problem type. A token invalidated by a role change uses
+            /problems/session-invalidated.
         title:
           type: string
         status:

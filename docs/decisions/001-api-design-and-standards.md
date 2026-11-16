@@ -21,7 +21,7 @@ To allow autonomous, parallel development across team members and avoid uncoordi
    - Resource identifiers use standard integers or UUIDs.
    - Dates and timestamps follow ISO 8601 UTC format (`YYYY-MM-DDTHH:mm:ssZ`).
 4. **Standard Error Responses**:
-   Errors follow RFC 7807 problem details:
+   Errors follow RFC 9457 problem details:
    ```json
    {
      "type": "about:blank",

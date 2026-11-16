@@ -4,22 +4,23 @@
 
 ## 1. Overview & Architectural Scope
 
-This document specifies the low-fidelity wireframes, structural zoning, information hierarchy, and interaction patterns for the **SkillGap Administrative Workspace**. It covers the approved P0 administrative capabilities:
+This document specifies the low-fidelity wireframes, structural zoning, information hierarchy, and interaction patterns for the **SkillGap Administrative Workspace**. It covers the approved administrative capabilities:
 
 1. **Administrative Gateway Hub** (`/admin`)
 2. **Role Framework & Benchmark Administration** (`/admin/roles`)
 3. **Role Competency Target Calibration** (`/admin/roles/:id`)
 4. **Question Bank Curation Workspace** (`/admin/questions`)
 5. **Question Item Authoring & Editing** (`/admin/questions/new` & `/admin/questions/:id`)
+6. **User Access Governance** (`/admin/users`)
 
 ### Core Architectural & Scope Boundaries
 - **Strict Exclusion of Deferred Features:**
   - Dedicated Angular interface for competency dependency graph maintenance (`/admin/competencies`) is deferred to P1; graph validation and cycle detection remain backend-enforced.
   - Learning resource catalog management UI (US-14, `/admin/resources`) is deferred to P1; resources are pre-seeded via idempotent startup loaders, and the underlying backend administration endpoints are already available under `/api/v1/resources` and `/api/v1/admin/resources`.
   - Platform analytics dashboards (US-13) and telemetry counters are deferred to P1.
-  - Advanced RBAC management (US-15) is deferred to P1; authorization is governed by JWT `ROLE_ADMIN` checks.
+  - US-15 is limited to assignment of the fixed `LEARNER` and `ADMIN` roles plus immutable role-change audit history. Dynamic roles and permission matrices remain deferred.
   - Candidate directories and recruiter tools are excluded from the MVP.
-- **Uncluttered Admin Gateway:** `/admin` serves as a clean, lean navigation portal to Role Administration and Question Bank Curation.
+- **Uncluttered Admin Gateway:** `/admin` serves as a clean navigation portal to framework, resource, question, and access governance.
 - **Structural Integrity Enforcement:** The question authoring environment strictly enforces the 4-option single-correct-answer model with mandatory diagnostic rationales.
 
 ---
@@ -34,15 +35,17 @@ This document specifies the low-fidelity wireframes, structural zoning, informat
 - **Exit Points:**
   - "Manage Roles & Benchmarks" -> `/admin/roles`.
   - "Curate Question Bank" -> `/admin/questions`.
+  - "Users & Access" -> `/admin/users`.
   - "Sign Out" -> Account menu.
 
 ### 2.2 Content Hierarchy & Zoning
-1. **Admin Header Zone:** Brand mark ("SkillGap Admin"), primary links ("Roles & Benchmarks", "Question Bank"), Administrator Account menu.
+1. **Admin Header Zone:** Brand mark ("SkillGap Admin"), primary links ("Roles & Benchmarks", "Question Bank", "Users & Access"), Administrator Account menu.
 2. **Wayfinding Zone:** Simple breadcrumb (`Admin`).
 3. **Welcome & Role Context Zone:** Administrative identity confirmation and governance scope summary.
-4. **Governance Portals Zone:** Two primary functional gateways:
+4. **Governance Portals Zone:** Three primary functional gateways:
    - **Role Frameworks & Competency Baselines:** Curate official engineering roles, tracks, and target mastery levels (L1–L5).
    - **Scenario Question Bank:** Author, review, and validate practical scenario questions, code artifacts, and diagnostic rationales.
+   - **Users & Access:** Assign fixed roles to other accounts and review immutable role-change history.
 5. **Reference Documentation Zone:** References to verified OpenAPI contracts and competency taxonomy blueprints.
 
 ### 2.3 Desktop Wireframe Layout (1440px)
@@ -79,6 +82,9 @@ This document specifies the low-fidelity wireframes, structural zoning, informat
 |    | [ Curate Question Bank -> ]                                                              |    |
 |    +------------------------------------------------------------------------------------------+    |
 |                                                                                                    |
+|    USERS & ACCESS: Assign LEARNER or ADMIN roles and review immutable role-change history.         |
+|    [ Open Users & Access -> ]                                                                       |
+|                                                                                                    |
 |    --------------------------------------------------------------------------------------------    |
 |    ADMINISTRATIVE GOVERNANCE REFERENCES                                                            |
 |    - OpenAPI Backend Contract: docs/api-contracts/backend-api.yaml                                |
@@ -114,6 +120,10 @@ This document specifies the low-fidelity wireframes, structural zoning, informat
 | |                                   | |
 | | [ Curate Question Bank -> ]       | |
 | +-----------------------------------+ |
+|                                       |
+| USERS & ACCESS                        |
+| Assign fixed roles and inspect audit. |
+| [ Open Users & Access -> ]            |
 +---------------------------------------+
 ```
 
@@ -362,4 +372,102 @@ The authoring interface strictly enforces the following validation criteria befo
 |    [ Save Question Item -> ]                                 [ Discard Changes ]                   |
 |                                                                                                    |
 +----------------------------------------------------------------------------------------------------+
+```
+
+---
+
+## 7. Screen 6: User Access Governance (`/admin/users`)
+
+### 7.1 Screen Specifications
+- **Purpose:** Allow authenticated administrators to review user accounts, replace another user's fixed role, and monitor immutable role-change history.
+- **Access Tier:** Authenticated Administrator (`ROLE_ADMIN`).
+- **Entry Points:** Administrative navigation link "Users & Access".
+- **Exit Points:** Framework administration, resource administration, account menu, or sign out.
+- **Security Constraints:** The current administrator cannot change their own role. Learners cannot invoke the API even if they manipulate the client. Dynamic roles and permission matrices are not presented.
+
+### 7.2 Content Hierarchy & Interaction
+1. **Page Context:** Governance scope, fixed-role limitation, and audit-retention notice.
+2. **User Ledger:** Server-paginated account list with name, email, target profession identifier, current role, and role-change action.
+3. **Filters:** Search by name or email and filter by `LEARNER` or `ADMIN`.
+4. **Confirmation:** Explicitly states the target account, previous role, requested role, and that existing sessions will be invalidated.
+5. **Status Message:** After success, confirms `Role updated. Existing sessions for this user have been invalidated.` without obscuring the ledger.
+6. **Audit Ledger:** Newest-first list showing administrator and target names/emails, stable IDs, timestamp, action, previous role, and new role.
+7. **Affected User Recovery:** A pre-change token routes to sign-in with `Your access permissions changed. Sign in again to continue.`
+8. **Secondary States:** Skeleton rows, no-results messaging, RFC 9457 error recovery, and concise success confirmation.
+
+### 7.3 Desktop Wireframe Layout (1440px)
+
+```text
++----------------------------------------------------------------------------------------------------+
+| SkillGap [Admin]        Framework        Resources        Users & Access        [Admin Account]    |
++----------------------------------------------------------------------------------------------------+
+| Admin > Users & Access                                                                             |
++----------------------------------------------------------------------------------------------------+
+|                                                                                                    |
+|    USER ACCESS GOVERNANCE                                                                          |
+|    Assign fixed platform roles and review immutable administrative activity.                       |
+|                                                                                                    |
+|    [ Search name or email...                 ]  Role: [ All Roles v ]                              |
+|    --------------------------------------------------------------------------------------------    |
+|    USER ACCOUNTS                                                                                   |
+|    +------------------------------------------------------------------------------------------+    |
+|    | User              | Email                     | Role     | Target Job | Action             |    |
+|    |-------------------+---------------------------+----------+------------+--------------------|    |
+|    | Candidate User    | candidate@skillgap.io     | LEARNER  | 1          | [ Change Role ]    |    |
+|    | Program Admin     | admin@skillgap.io         | ADMIN    | -          | Current account    |    |
+|    +------------------------------------------------------------------------------------------+    |
+|    Page 1 of 4                                                        [ Previous ] [ Next ]         |
+|                                                                                                    |
+|    Role updated. Existing sessions for Candidate User have been invalidated.                       |
+|                                                                                                    |
+|    ADMINISTRATIVE ACTIVITY                                                                         |
+|    +------------------------------------------------------------------------------------------+    |
+|    | Timestamp (UTC)       | Administrator               | Target User               | Change       |    |
+|    |-----------------------+-----------------------------+---------------------------+--------------|    |
+|    | 2026-11-15 18:42:09   | Program Admin               | Candidate User            | LEARNER ->  |    |
+|    |                       | admin@skillgap.io (ID 2)    | candidate@skillgap.io     | ADMIN        |    |
+|    |                       |                             | (ID 17)                   |              |    |
+|    +------------------------------------------------------------------------------------------+    |
+|                                                                                                    |
++----------------------------------------------------------------------------------------------------+
+```
+
+### 7.4 Mobile Behavior (390px)
+- Filters stack vertically and preserve 44px touch targets.
+- User rows collapse into flat vertical records separated by hairline dividers.
+- Email and user IDs remain selectable text; no value is truncated without an accessible full label.
+- Role-change action spans the row width and remains disabled for the current administrator.
+- Audit rows display timestamp first, followed by human-readable actor and target identities with their IDs, then the explicit role transition.
+
+### 7.5 Role Change Confirmation
+
+```text
++--------------------------------------------------------------+
+| Change Candidate User's role?                                |
+| candidate@skillgap.io                                        |
+|                                                              |
+| Current role: LEARNER                                        |
+| New role:     ADMIN                                          |
+|                                                              |
+| Existing sessions for this user will be invalidated.         |
+|                                                              |
+| [ Confirm Role Change ]                         [ Cancel ]    |
++--------------------------------------------------------------+
+```
+
+### 7.6 Affected User Sign-In State
+
+```text
++--------------------------------------------------------------+
+| Sign in                                                      |
+|                                                              |
+| Your access permissions changed. Sign in again to continue.  |
+|                                                              |
+| Email                                                        |
+| [ candidate@skillgap.io                                  ]   |
+| Password                                                     |
+| [                                                       ]    |
+|                                                              |
+| [ Sign In ]                                                  |
++--------------------------------------------------------------+
 ```
