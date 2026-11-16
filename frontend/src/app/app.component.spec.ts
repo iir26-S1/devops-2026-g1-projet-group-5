@@ -64,15 +64,19 @@ describe('AppComponent', () => {
     expect(labels).not.toContain('Framework');
   });
 
-  it('should include Framework menu item when user is admin', () => {
+  it('should include the administration menu when user is admin', () => {
     mockRoleSignal.set('ADMIN');
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
     const app = fixture.componentInstance;
 
     const labels = app.menuItems().map((item) => item.label);
+    const administration = app.menuItems().find((item) => item.label === 'Administration');
+    const administrationLabels = administration?.items?.map((item) => item.label);
     expect(labels).toContain('Home');
-    expect(labels).toContain('Framework');
+    expect(labels).toContain('Administration');
+    expect(administrationLabels).toContain('Users and access');
+    expect(administrationLabels).toContain('Framework');
   });
 
   it('should render platform attribution in the footer', () => {

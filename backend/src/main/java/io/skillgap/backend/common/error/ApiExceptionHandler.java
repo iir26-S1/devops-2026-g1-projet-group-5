@@ -1,12 +1,15 @@
 package io.skillgap.backend.common.error;
 
+import io.skillgap.backend.account.service.RoleChangeConflictException;
 import io.skillgap.backend.authentication.service.AuthenticationFailedException;
 import jakarta.persistence.EntityNotFoundException;
+import jakarta.validation.ConstraintViolationException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -53,6 +56,23 @@ public class ApiExceptionHandler {
         if (request != null) {
             problem.setInstance(URI.create(request.getRequestURI()));
         }
+        return ResponseEntity.badRequest().body(problem);
+    }
+
+    @ExceptionHandler(ConstraintViolationException.class)
+    public ResponseEntity<ProblemDetail> handleConstraintViolation(
+            ConstraintViolationException exception,
+            HttpServletRequest request
+    ) {
+        String detail = exception.getConstraintViolations().stream()
+                .map(violation -> violation.getMessage())
+                .distinct()
+                .sorted()
+                .collect(Collectors.joining(" "));
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, detail);
+        problem.setType(URI.create("about:blank"));
+        problem.setTitle("Request validation failed");
+        problem.setInstance(URI.create(request.getRequestURI()));
         return ResponseEntity.badRequest().body(problem);
     }
 
@@ -127,6 +147,21 @@ public class ApiExceptionHandler {
         if (request != null) {
             problem.setInstance(URI.create(request.getRequestURI()));
         }
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(problem);
+    }
+
+    @ExceptionHandler({RoleChangeConflictException.class, OptimisticLockingFailureException.class})
+    public ResponseEntity<ProblemDetail> handleRoleChangeConflict(
+            RuntimeException exception,
+            HttpServletRequest request
+    ) {
+        String detail = exception instanceof RoleChangeConflictException
+                ? exception.getMessage()
+                : "The user was modified by another request. Refresh and try again.";
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, detail);
+        problem.setType(URI.create("about:blank"));
+        problem.setTitle(HttpStatus.CONFLICT.getReasonPhrase());
+        problem.setInstance(URI.create(request.getRequestURI()));
         return ResponseEntity.status(HttpStatus.CONFLICT).body(problem);
     }
 

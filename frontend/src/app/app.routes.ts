@@ -6,6 +6,12 @@ import { authGuard, guestGuard } from './features/auth/guards/auth.guard';
 export const routes: Routes = [
   { path: '', component: HomeComponent, pathMatch: 'full' },
   {
+    path: 'admin/users',
+    canActivate: [adminGuard],
+    loadComponent: () =>
+      import('./pages/admin/access-governance.component').then((m) => m.AccessGovernanceComponent),
+  },
+  {
     path: 'register',
     loadComponent: () =>
       import('./features/auth/pages/register/register.component').then((m) => m.RegisterComponent),
@@ -24,7 +30,7 @@ export const routes: Routes = [
   },
   {
     path: 'admin/roles',
-    redirectTo: 'admin/framework',
+    redirectTo: 'admin/users',
     pathMatch: 'full',
   },
   {

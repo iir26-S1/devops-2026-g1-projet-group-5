@@ -12,11 +12,12 @@ public record AuthenticatedUserPrincipal(
         String passwordHash,
         String fullName,
         UserRole role,
-        Long targetJobId
+        Long targetJobId,
+        long securityVersion
 ) implements UserDetails {
 
     public AuthenticatedUserPrincipal(Long id, String email, String passwordHash, String fullName, UserRole role) {
-        this(id, email, passwordHash, fullName, role, null);
+        this(id, email, passwordHash, fullName, role, null, 0);
     }
 
     @Override

@@ -3,6 +3,7 @@ package io.skillgap.backend.config;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import io.skillgap.backend.account.domain.AuthenticatedUserPrincipal;
 import io.skillgap.backend.account.repository.UserAccountRepository;
+import io.skillgap.backend.authentication.security.AccountJwtAuthenticationConverter;
 import io.skillgap.backend.authentication.security.JwtProperties;
 import io.skillgap.backend.authentication.security.RestAccessDeniedHandler;
 import io.skillgap.backend.authentication.security.RestAuthenticationEntryPoint;
@@ -13,7 +14,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.core.convert.converter.Converter;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
@@ -36,8 +36,6 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
-import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
-import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
@@ -54,8 +52,7 @@ public class SecurityConfig {
             CorsConfigurationSource corsConfigurationSource,
             RestAuthenticationEntryPoint authenticationEntryPoint,
             RestAccessDeniedHandler accessDeniedHandler,
-            Converter<Jwt, ? extends org.springframework.security.authentication.AbstractAuthenticationToken>
-                    jwtAuthenticationConverter
+            AccountJwtAuthenticationConverter jwtAuthenticationConverter
     ) throws Exception {
         http
             .csrf(AbstractHttpConfigurer::disable)
@@ -93,7 +90,8 @@ public class SecurityConfig {
                         account.getPasswordHash(),
                         account.getFullName(),
                         account.getRole(),
-                        account.getTargetJobId()
+                        account.getTargetJobId(),
+                        account.getSecurityVersion()
                 ))
                 .orElseThrow(() -> new UsernameNotFoundException("User not found"));
     }
@@ -146,18 +144,6 @@ public class SecurityConfig {
         };
         decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(issuerValidator, audienceValidator));
         return decoder;
-    }
-
-    @Bean
-    public Converter<Jwt, ? extends org.springframework.security.authentication.AbstractAuthenticationToken>
-            jwtAuthenticationConverter() {
-        JwtGrantedAuthoritiesConverter authoritiesConverter = new JwtGrantedAuthoritiesConverter();
-        authoritiesConverter.setAuthoritiesClaimName("role");
-        authoritiesConverter.setAuthorityPrefix("ROLE_");
-
-        JwtAuthenticationConverter authenticationConverter = new JwtAuthenticationConverter();
-        authenticationConverter.setJwtGrantedAuthoritiesConverter(authoritiesConverter);
-        return authenticationConverter;
     }
 
     @Bean

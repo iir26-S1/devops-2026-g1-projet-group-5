@@ -29,8 +29,15 @@ export class AppComponent {
     ];
 
     if (this.authSession.role() === 'ADMIN') {
-      items.push({ label: 'Framework', icon: 'pi pi-cog', routerLink: '/admin/framework' });
-      items.push({ label: 'Resources', icon: 'pi pi-book', routerLink: '/admin/resources' });
+      items.push({
+        label: 'Administration',
+        icon: 'pi pi-shield',
+        items: [
+          { label: 'Users and access', icon: 'pi pi-users', routerLink: '/admin/users' },
+          { label: 'Framework', icon: 'pi pi-cog', routerLink: '/admin/framework' },
+          { label: 'Resources', icon: 'pi pi-book', routerLink: '/admin/resources' },
+        ],
+      });
     }
 
     return items;
