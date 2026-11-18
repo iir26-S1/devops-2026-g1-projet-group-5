@@ -1,5 +1,6 @@
 import csv
 import json
+import os
 import random
 import sys
 import time
@@ -12,8 +13,8 @@ DATASETS_DIR = Path(__file__).resolve().parent.parent
 ENRICHED_CATALOG_PATH = DATASETS_DIR / "enriched_catalog.csv"
 TRAINING_DATA_PATH = DATASETS_DIR / "training_data.csv"
 SCHEMA_PATH = DATASETS_DIR / "schemas" / "training_data.schema.json"
-OLLAMA_SYSTEMONE_URL = "http://127.0.0.1:11434/v1/systemone"
-MODEL_NAME = "tev1:0.8b"
+OLLAMA_SYSTEMONE_URL = os.getenv("OLLAMA_HOST_URL", "http://127.0.0.1:11434/v1/systemone")
+MODEL_NAME = os.getenv("OLLAMA_MODEL", "tev1:0.8b")
 
 DIFFICULTY_ORDINAL = {"BEGINNER": 1, "INTERMEDIATE": 2, "ADVANCED": 3}
 BLOOM_ORDINAL = {

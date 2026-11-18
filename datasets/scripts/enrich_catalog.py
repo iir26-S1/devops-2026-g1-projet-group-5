@@ -1,5 +1,6 @@
 import csv
 import json
+import os
 import re
 import sys
 import time
@@ -11,8 +12,8 @@ from typing import Any
 DATASETS_DIR = Path(__file__).resolve().parent.parent
 RAW_CATALOG_PATH = DATASETS_DIR / "raw_courses.csv"
 ENRICHED_CATALOG_PATH = DATASETS_DIR / "enriched_catalog.csv"
-OLLAMA_SYSTEMONE_URL = "http://127.0.0.1:11434/v1/systemone"
-MODEL_NAME = "tev1:0.8b"
+OLLAMA_SYSTEMONE_URL = os.getenv("OLLAMA_HOST_URL", "http://127.0.0.1:11434/v1/systemone")
+MODEL_NAME = os.getenv("OLLAMA_MODEL", "tev1:0.8b")
 
 PREREQUISITE_DEPENDENCIES = {
     "Kubernetes": ["Docker", "Linux Administration"],
