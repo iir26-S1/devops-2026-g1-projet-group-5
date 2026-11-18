@@ -9,6 +9,7 @@ import io.skillgap.backend.account.web.dto.UpdateUserRoleRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -33,7 +34,7 @@ public class AccessGovernanceController {
     public AdminUserPageResponse users(
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size,
-            @RequestParam(required = false) String search,
+            @RequestParam(required = false) @Size(max = 120, message = "Search query must not exceed 120 characters") String search,
             @RequestParam(required = false) UserRole role
     ) {
         return service.users(page, size, search, role);

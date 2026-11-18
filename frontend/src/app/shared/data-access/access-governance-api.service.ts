@@ -17,7 +17,7 @@ export class AccessGovernanceApiService {
 
   users(page: number, size: number, search: string, role: UserRole | null): Observable<AdminUserPage> {
     let params = new HttpParams().set('page', page).set('size', size);
-    if (search.trim()) params = params.set('search', search.trim());
+    if (search?.trim()) params = params.set('search', search.trim());
     if (role) params = params.set('role', role);
     return this.http.get<AdminUserPage>(`${this.base}/users`, { params });
   }

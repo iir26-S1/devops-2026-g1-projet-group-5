@@ -1,10 +1,12 @@
 package io.skillgap.backend.account.repository;
 
 import io.skillgap.backend.account.domain.UserAccount;
-import java.util.Optional;
 import io.skillgap.backend.account.domain.UserRole;
+import io.skillgap.backend.account.service.AccountSecurityState;
+import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -15,6 +17,7 @@ public interface UserAccountRepository extends JpaRepository<UserAccount, Long> 
 
     Optional<UserAccount> findByEmail(String email);
 
+    @EntityGraph(attributePaths = {"targetJob"})
     @Query("""
             SELECT user FROM UserAccount user
             WHERE (:search IS NULL
@@ -27,4 +30,12 @@ public interface UserAccountRepository extends JpaRepository<UserAccount, Long> 
             @Param("role") UserRole role,
             Pageable pageable
     );
+
+    @Query("""
+            SELECT new io.skillgap.backend.account.service.AccountSecurityState(user.role, user.securityVersion)
+            FROM UserAccount user
+            WHERE user.id = :userId
+            """)
+    Optional<AccountSecurityState> findSecurityStateById(@Param("userId") Long userId);
 }
+

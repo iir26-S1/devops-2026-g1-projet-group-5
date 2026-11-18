@@ -14,7 +14,6 @@ public class AccountSecurityService {
 
     @Transactional(readOnly = true)
     public Optional<AccountSecurityState> findSecurityState(Long userId) {
-        return userAccountRepository.findById(userId)
-                .map(user -> new AccountSecurityState(user.getRole(), user.getSecurityVersion()));
+        return userAccountRepository.findSecurityStateById(userId);
     }
 }

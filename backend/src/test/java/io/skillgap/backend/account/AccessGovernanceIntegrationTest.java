@@ -119,9 +119,20 @@ class AccessGovernanceIntegrationTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + administratorToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"role\":\"LEARNER\",\"expectedVersion\":" + administrator.getVersion() + "}"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.detail").value("Access is denied."));
 
         assertThat(auditLogRepository.count()).isZero();
+    }
+
+    @Test
+    void excessivelyLongSearchQueryIsRejected() throws Exception {
+        mockMvc.perform(get("/api/v1/admin/users")
+                        .param("search", "a".repeat(121))
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + administratorToken))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.detail").value("Search query must not exceed 120 characters"));
     }
 
     @Test

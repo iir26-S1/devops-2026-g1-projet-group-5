@@ -27,7 +27,8 @@ public class AccountJwtAuthenticationConverter implements Converter<Jwt, Abstrac
     @Override
     public AbstractAuthenticationToken convert(Jwt jwt) {
         Long userId;
-        Long securityVersion = jwt.getClaim("securityVersion");
+        Number securityVersionClaim = jwt.getClaim("securityVersion");
+        Long securityVersion = securityVersionClaim != null ? securityVersionClaim.longValue() : null;
         String roleClaim = jwt.getClaimAsString("role");
         try {
             userId = Long.valueOf(jwt.getSubject());
@@ -44,7 +45,7 @@ public class AccountJwtAuthenticationConverter implements Converter<Jwt, Abstrac
 
         return new JwtAuthenticationToken(
                 jwt,
-                List.of(new SimpleGrantedAuthority("ROLE_" + UserRole.valueOf(roleClaim).name())),
+                List.of(new SimpleGrantedAuthority("ROLE_" + state.role().name())),
                 jwt.getSubject()
         );
     }
