@@ -144,3 +144,4 @@ if __name__ == "__main__":
         catalog_path = Path(sys.argv[1])
     success = validate_catalog(catalog_path)
     sys.exit(0 if success else 1)
+
