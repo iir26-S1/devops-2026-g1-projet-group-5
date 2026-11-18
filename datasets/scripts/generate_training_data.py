@@ -44,6 +44,8 @@ AUTHORITATIVE_SKILLS = [
 
 
 def check_ollama() -> bool:
+    if os.getenv("USE_OLLAMA", "true").lower() in ("false", "0", "no"):
+        return False
     payload = json.dumps({
         "model": MODEL_NAME,
         "state": "test",
@@ -132,7 +134,7 @@ def generate_dataset() -> None:
     ollama_online = check_ollama()
     print(f"Ollama decision model status: {'ONLINE (' + MODEL_NAME + ')' if ollama_online else 'OFFLINE (Using calibrated formula)'}")
 
-    num_learners = 500
+    num_learners = int(os.getenv("NUM_LEARNERS", "5000"))
     interactions: list[dict[str, Any]] = []
 
     courses_by_skill: dict[str, list[dict[str, Any]]] = {s: [] for s in AUTHORITATIVE_SKILLS}

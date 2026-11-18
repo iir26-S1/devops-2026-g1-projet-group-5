@@ -41,6 +41,8 @@ PREREQ_CRITERIA = {
 
 
 def check_ollama_availability() -> bool:
+    if os.getenv("USE_OLLAMA", "true").lower() in ("false", "0", "no"):
+        return False
     payload = json.dumps({"model": MODEL_NAME, "state": "test", "questions": {"q": {"type": "choice", "instructions": "test", "criteria": {"A": "a", "B": "b"}}}}).encode("utf-8")
     req = urllib.request.Request(OLLAMA_SYSTEMONE_URL, data=payload, headers={"Content-Type": "application/json"})
     try:
