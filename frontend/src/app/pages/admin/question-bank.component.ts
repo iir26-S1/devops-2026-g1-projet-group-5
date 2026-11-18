@@ -39,5 +39,7 @@ export class QuestionBankComponent {
       startWith(undefined),
     )),
   ));
-  readonly skillNames = computed(() => new Map(this.bank()?.skills.map(({ id, name }) => [id, name])));
+  readonly skillNames = computed(() => new Map(
+    this.bank()?.skills.map(({ id, name }): [number, string] => [id, name]) ?? []
+  ));
 }

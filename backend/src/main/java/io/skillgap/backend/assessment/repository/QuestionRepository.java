@@ -21,6 +21,10 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
         """)
     List<Question> findAdminQuestions(@Param("skillId") Long skillId, @Param("difficulty") Integer difficulty);
 
+    @EntityGraph(attributePaths = {"choices", "skill"})
+    @Query("select q from Question q where q.id = :id")
+    Optional<Question> findDetailById(@Param("id") Long id);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select q from Question q where q.id = :id")
     Optional<Question> findForUpdate(@Param("id") Long id);

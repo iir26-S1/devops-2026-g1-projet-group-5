@@ -27,7 +27,7 @@ public class QuestionService {
     }
 
     public AdminQuestionResponse get(Long id) {
-        return mapper.toResponse(questions.findById(id)
+        return mapper.toResponse(questions.findDetailById(id)
             .orElseThrow(() -> new EntityNotFoundException("Assessment question not found")));
     }
 
