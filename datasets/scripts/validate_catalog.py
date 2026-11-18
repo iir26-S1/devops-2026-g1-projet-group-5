@@ -23,6 +23,8 @@ AUTHORITATIVE_SKILLS = {
 VALID_DIFFICULTIES = {"BEGINNER", "INTERMEDIATE", "ADVANCED"}
 VALID_TYPES = {"COURSE", "DOCUMENTATION", "VIDEO", "WORKSHOP"}
 VALID_ACCESS_TYPES = {"FREE", "SUBSCRIPTION", "PAID"}
+VALID_BLOOM_LEVELS = {"L1_REMEMBER", "L2_UNDERSTAND", "L3_APPLY", "L4_ANALYZE", "L5_EVALUATE"}
+VALID_PREREQ_LEVELS = {"NONE", "FOUNDATIONAL", "ADVANCED"}
 REQUIRED_FIELDS = [
     "id",
     "title",
@@ -113,6 +115,25 @@ def validate_catalog(csv_path: Path) -> bool:
                     else:
                         if diff in VALID_DIFFICULTIES:
                             skill_coverage[s].add(diff)
+
+            if "bloom_level" in reader.fieldnames:
+                bloom = row.get("bloom_level", "").strip()
+                if bloom not in VALID_BLOOM_LEVELS:
+                    errors.append(f"Row {row_idx}: Invalid bloom_level '{bloom}'")
+
+                prereq_lvl = row.get("prerequisite_level", "").strip()
+                if prereq_lvl not in VALID_PREREQ_LEVELS:
+                    errors.append(f"Row {row_idx}: Invalid prerequisite_level '{prereq_lvl}'")
+
+                try:
+                    conf = float(row.get("bloom_confidence", "0"))
+                    if not (0.0 <= conf <= 1.0):
+                        errors.append(f"Row {row_idx}: bloom_confidence out of range: {conf}")
+                except ValueError:
+                    errors.append(f"Row {row_idx}: Invalid bloom_confidence '{row.get('bloom_confidence')}'")
+
+                if not row.get("prerequisite_skills", "").strip():
+                    errors.append(f"Row {row_idx}: Empty prerequisite_skills")
 
     if errors:
         print(f"Validation failed with {len(errors)} error(s):", file=sys.stderr)

@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "EnrichedLearningResourceCatalogItem",
+  "description": "Schema for courses enriched with Bloom cognitive levels and prerequisite dependencies",
+  "type": "object",
+  "required": [
+    "id",
+    "title",
+    "provider",
+    "url",
+    "description",
+    "difficulty",
+    "type",
+    "access_type",
+    "estimated_hours",
+    "target_skills",
+    "bloom_level",
+    "prerequisite_level",
+    "prerequisite_skills",
+    "bloom_confidence"
+  ],
+  "properties": {
+    "id": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "provider": {
+      "type": "string",
+      "minLength": 1
+    },
+    "url": {
+      "type": "string",
+      "format": "uri"
+    },
+    "description": {
+      "type": "string",
+      "minLength": 10
+    },
+    "difficulty": {
+      "type": "string",
+      "enum": ["BEGINNER", "INTERMEDIATE", "ADVANCED"]
+    },
+    "type": {
+      "type": "string",
+      "enum": ["COURSE", "DOCUMENTATION", "VIDEO", "WORKSHOP"]
+    },
+    "access_type": {
+      "type": "string",
+      "enum": ["FREE", "SUBSCRIPTION", "PAID"]
+    },
+    "estimated_hours": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "target_skills": {
+      "type": "string"
+    },
+    "bloom_level": {
+      "type": "string",
+      "enum": ["L1_REMEMBER", "L2_UNDERSTAND", "L3_APPLY", "L4_ANALYZE", "L5_EVALUATE"]
+    },
+    "prerequisite_level": {
+      "type": "string",
+      "enum": ["NONE", "FOUNDATIONAL", "ADVANCED"]
+    },
+    "prerequisite_skills": {
+      "type": "string"
+    },
+    "bloom_confidence": {
+      "type": "number",
+      "minimum": 0.0,
+      "maximum": 1.0
+    }
+  }
+}
+

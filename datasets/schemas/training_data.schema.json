@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "LearnerCourseInteractionItem",
+  "description": "Synthetic training interaction record for recommender model",
+  "type": "object",
+  "required": [
+    "learner_id",
+    "skill_name",
+    "current_level",
+    "target_level",
+    "deficit",
+    "course_id",
+    "course_difficulty",
+    "course_bloom_level",
+    "prerequisite_met",
+    "fit_score",
+    "fit_label"
+  ],
+  "properties": {
+    "learner_id": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "skill_name": {
+      "type": "string"
+    },
+    "current_level": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5
+    },
+    "target_level": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5
+    },
+    "deficit": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4
+    },
+    "course_id": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "course_difficulty": {
+      "type": "string",
+      "enum": ["BEGINNER", "INTERMEDIATE", "ADVANCED"]
+    },
+    "course_bloom_level": {
+      "type": "string",
+      "enum": ["L1_REMEMBER", "L2_UNDERSTAND", "L3_APPLY", "L4_ANALYZE", "L5_EVALUATE"]
+    },
+    "prerequisite_met": {
+      "type": "integer",
+      "enum": [0, 1]
+    },
+    "fit_score": {
+      "type": "number",
+      "minimum": 0.0,
+      "maximum": 1.0
+    },
+    "fit_label": {
+      "type": "integer",
+      "enum": [0, 1]
+    }
+  }
+}
+

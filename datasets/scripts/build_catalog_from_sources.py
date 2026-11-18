@@ -212,3 +212,4 @@ def build_catalog() -> None:
 
 if __name__ == "__main__":
     build_catalog()
+
