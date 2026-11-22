@@ -17,6 +17,7 @@ jobs:
       frontend: ${{ steps.filter.outputs.frontend }}
       backend: ${{ steps.filter.outputs.backend }}
       ml: ${{ steps.filter.outputs.ml }}
+      evaluation: ${{ steps.filter.outputs.evaluation }}
       infra: ${{ steps.filter.outputs.infra }}
     steps:
       - uses: actions/checkout@v4
@@ -32,13 +33,54 @@ jobs:
               - '.github/workflows/ci.yml'
             ml:
               - 'ml-service/**'
-              - 'mlops/**'
               - 'datasets/**'
               - '.github/workflows/ci.yml'
             infra:
               - 'infrastructure/**'
               - 'compose.yaml'
               - '.github/workflows/ci.yml'
+            evaluation:
+              - 'mlops/evaluation/**'
+              - '.github/workflows/ci.yml'
+
+  evaluation-check:
+    name: Model Evaluation Gate (US-17)
+    needs: changes
+    if: ${{ needs.changes.outputs.evaluation == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install evaluation dependencies
+        working-directory: mlops/evaluation
+        run: python -m pip install --disable-pip-version-check -r requirements.txt
+      - name: Audit evaluation dependencies
+        working-directory: mlops/evaluation
+        run: |
+          python -m pip install --disable-pip-version-check "pip-audit==2.10.1"
+          python -m pip_audit -r requirements.txt
+      - name: Lint evaluation sources
+        working-directory: mlops/evaluation
+        run: |
+          python -m pip install --disable-pip-version-check "ruff==0.14.5"
+          python -m ruff check --select E,F,W,I,UP,B,SIM,ARG,RET,PIE,C4 --line-length 110 .
+      - name: Run evaluation tests
+        working-directory: mlops/evaluation
+        run: python -m pytest
+      - name: Enforce candidate acceptance gate (synthetic self-test)
+        working-directory: mlops/evaluation
+        run: |
+          echo "NOTE: this gate runs on synthetic fixtures. It validates the acceptance"
+          echo "mechanism only; it does not certify any SkillGap production model."
+          python run_candidate_evaluation.py \
+            --candidate fixtures/candidate_approved.joblib \
+            --baseline fixtures/baseline.joblib \
+            --dataset fixtures/synthetic_evaluation_split.csv \
+                  --feature-contract fixtures/synthetic_feature_contract.json \
+            --training-data fixtures/synthetic_training_split.csv \
+            --report reports/candidate-evaluation.json
 
   security-secrets:
     name: Secret Scanning (Gitleaks)

@@ -21,6 +21,11 @@ __pycache__/
 **/.venv/
 venv/
 **/venv/
+.ruff_cache/
+**/.ruff_cache/
+
+# US-17 evaluation evidence generated at run time (fixtures stay tracked)
+mlops/evaluation/reports/
 
 # Environment and sensitive files
 .env

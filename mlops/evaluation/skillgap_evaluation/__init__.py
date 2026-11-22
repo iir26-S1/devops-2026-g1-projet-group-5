@@ -1,0 +1,107 @@
+"""Automated candidate evaluation and baseline gatekeeping (US-17)."""
+
+from .dataset import (
+    EvaluationDataset,
+    assert_split_is_disjoint,
+    compute_dataset_digest,
+    load_evaluation_dataset,
+)
+from .errors import (
+    DatasetValidationError,
+    EvaluationError,
+    FeatureContractError,
+    GateRejectedError,
+    MetricsValidationError,
+    ModelLoadError,
+    PublisherError,
+)
+from .feature_contract import (
+    CONTRACT_ORIGIN_ARTIFACT,
+    CONTRACT_ORIGIN_EXPLICIT,
+    DTYPE_INTEGER,
+    DTYPE_NUMBER,
+    FeatureContract,
+    FeatureSpec,
+    ResolvedFeatureContract,
+    assert_contract_matches_dataset,
+    resolve_contract,
+)
+from .gate import (
+    DECISION_APPROVED,
+    DECISION_REJECTED,
+    REASON_BASELINE_NOT_BEATEN,
+    REASON_THRESHOLD_BELOW,
+    CandidateEvaluation,
+    GateDecision,
+    evaluate_gate,
+)
+from .metrics import EvaluationMetrics, compute_metrics, validate_metrics
+from .models import LoadedModel, load_joblib_model, wrap_model
+from .policy import (
+    APPROVAL_STATUS_TAG,
+    APPROVED_STATUS,
+    DEFAULT_ACCURACY_THRESHOLD,
+    EVALUATION_RECORD_KIND,
+    MINIMUM_BASELINE_IMPROVEMENT,
+    AcceptancePolicy,
+)
+from .publisher import (
+    EvaluationPublisher,
+    JsonRecordPublisher,
+    MlflowRegistryPublisher,
+    NullPublisher,
+    RecordingRegistryPublisher,
+    RegistryPublisher,
+)
+from .runner import EvaluationOutcome, EvaluationRequest, run_evaluation
+
+__all__ = [
+    "APPROVAL_STATUS_TAG",
+    "APPROVED_STATUS",
+    "CONTRACT_ORIGIN_ARTIFACT",
+    "CONTRACT_ORIGIN_EXPLICIT",
+    "DECISION_APPROVED",
+    "DECISION_REJECTED",
+    "DEFAULT_ACCURACY_THRESHOLD",
+    "DTYPE_INTEGER",
+    "DTYPE_NUMBER",
+    "EVALUATION_RECORD_KIND",
+    "MINIMUM_BASELINE_IMPROVEMENT",
+    "REASON_BASELINE_NOT_BEATEN",
+    "REASON_THRESHOLD_BELOW",
+    "AcceptancePolicy",
+    "CandidateEvaluation",
+    "DatasetValidationError",
+    "EvaluationDataset",
+    "EvaluationError",
+    "EvaluationMetrics",
+    "EvaluationOutcome",
+    "EvaluationPublisher",
+    "EvaluationRequest",
+    "FeatureContract",
+    "FeatureContractError",
+    "FeatureSpec",
+    "GateDecision",
+    "GateRejectedError",
+    "JsonRecordPublisher",
+    "LoadedModel",
+    "MetricsValidationError",
+    "MlflowRegistryPublisher",
+    "ModelLoadError",
+    "NullPublisher",
+    "PublisherError",
+    "RecordingRegistryPublisher",
+    "RegistryPublisher",
+    "ResolvedFeatureContract",
+    "assert_contract_matches_dataset",
+    "assert_split_is_disjoint",
+    "compute_dataset_digest",
+    "compute_metrics",
+    "evaluate_gate",
+    "load_evaluation_dataset",
+    "load_joblib_model",
+    "resolve_contract",
+    "run_evaluation",
+    "validate_metrics",
+    "wrap_model",
+]
