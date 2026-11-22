@@ -13,7 +13,6 @@ from .errors import (
 )
 from .execution import TrainingExecution, TrainingExecutor
 from .experiment_tracking import (
-    REQUIRED_METRICS,
     ExperimentTracker,
     TrainingRunDefinition,
     TrainingRunHandle,
@@ -37,7 +36,7 @@ from .reproducibility import (
 )
 from .semantic_version import validate_semantic_version
 from .settings import MlflowSettings, load_settings
-from .tags import REPRODUCTION_RUN_KIND, TRAINING_RUN_KIND
+from .tags import REPRODUCTION_RUN_KIND, REQUIRED_METRICS, TRAINING_RUN_KIND
 
 __all__ = [
     "DEFAULT_METRIC_TOLERANCE",

@@ -94,6 +94,7 @@ def set_deterministic_seeds(random_seed: int) -> None:
         raise ReproductionError(f"Random seed must be an integer, received {type(random_seed).__name__}")
     random.seed(random_seed)
     np.random.seed(random_seed)
+    # Subprocess hash seed
     os.environ["PYTHONHASHSEED"] = str(random_seed)
 
 
