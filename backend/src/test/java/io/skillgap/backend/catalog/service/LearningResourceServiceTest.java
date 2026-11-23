@@ -97,12 +97,13 @@ class LearningResourceServiceTest {
 
     @Test
     void create_rejectsDuplicateUrl() {
-        when(resources.existsByUrlIgnoreCase(any())).thenReturn(true);
+        when(resources.existsByUrlIgnoreCase("https://docs.docker.com/get-started")).thenReturn(true);
 
         assertThatThrownBy(() -> service.create(request("https://docs.docker.com/get-started/")))
             .isInstanceOf(DuplicateResourceException.class)
             .hasMessageContaining("already exists");
 
+        verify(resources).existsByUrlIgnoreCase("https://docs.docker.com/get-started");
         verify(resources, never()).save(any(LearningResource.class));
     }
 
@@ -161,6 +162,36 @@ class LearningResourceServiceTest {
         ResourceResponse response = service.create(request("https://docs.docker.com/search/?q=containers"));
 
         assertThat(response.url()).isEqualTo("https://docs.docker.com/search?q=containers");
+    }
+
+    @Test
+    void create_preservesFragmentWhenNormalizingUrl() {
+        when(resources.existsByUrlIgnoreCase(any())).thenReturn(false);
+        when(framework.requireActiveSkills(anyCollection())).thenReturn(skillsOf(docker));
+        when(resources.save(any(LearningResource.class))).thenAnswer(invocation -> {
+            LearningResource saved = invocation.getArgument(0);
+            saved.setId(10L);
+            return saved;
+        });
+
+        ResourceResponse response = service.create(request("https://docs.docker.com/search///?lang=en#intro"));
+
+        assertThat(response.url()).isEqualTo("https://docs.docker.com/search?lang=en#intro");
+    }
+
+    @Test
+    void create_normalizesMultipleTrailingSlashes() {
+        when(resources.existsByUrlIgnoreCase(any())).thenReturn(false);
+        when(framework.requireActiveSkills(anyCollection())).thenReturn(skillsOf(docker));
+        when(resources.save(any(LearningResource.class))).thenAnswer(invocation -> {
+            LearningResource saved = invocation.getArgument(0);
+            saved.setId(10L);
+            return saved;
+        });
+
+        ResourceResponse response = service.create(request("https://docs.docker.com/get-started///"));
+
+        assertThat(response.url()).isEqualTo("https://docs.docker.com/get-started");
     }
 
     @Test
@@ -293,6 +324,17 @@ class LearningResourceServiceTest {
         service.adminResources(pageable, new ResourceFilter("  TerraForm  ", null, null, null));
 
         verify(resources).search("%terraform%", null, null, null, pageable);
+    }
+
+    @Test
+    void adminResources_escapesLikeWildcardCharactersInSearch() {
+        Pageable pageable = PageRequest.of(0, 10, Sort.by("title"));
+        when(resources.search("%100!%!_ ready!!%", null, null, null, pageable))
+            .thenReturn(new PageImpl<>(List.of(existingResource()), pageable, 1));
+
+        service.adminResources(pageable, new ResourceFilter("100%_ Ready!", null, null, null));
+
+        verify(resources).search("%100!%!_ ready!!%", null, null, null, pageable);
     }
 
     @Test

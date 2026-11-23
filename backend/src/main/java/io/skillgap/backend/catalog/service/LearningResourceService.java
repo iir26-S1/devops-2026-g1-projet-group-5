@@ -167,6 +167,10 @@ public class LearningResourceService {
         if (trimmed.isEmpty()) {
             return null;
         }
-        return "%" + trimmed + "%";
+        String escaped = trimmed
+            .replace("!", "!!")
+            .replace("%", "!%")
+            .replace("_", "!_");
+        return "%" + escaped + "%";
     }
 }

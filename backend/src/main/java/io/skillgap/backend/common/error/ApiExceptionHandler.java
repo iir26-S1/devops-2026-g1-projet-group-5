@@ -10,11 +10,14 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.validation.BindException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-import org.springframework.validation.BindException;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.server.ResponseStatusException;
 
 @RestControllerAdvice
@@ -89,6 +92,12 @@ public class ApiExceptionHandler {
             problem.setInstance(URI.create(request.getRequestURI()));
         }
         return ResponseEntity.badRequest().body(problem);
+    }
+
+    @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class,
+        HandlerMethodValidationException.class})
+    public ResponseEntity<ProblemDetail> handleInvalidRequest(HttpServletRequest request) {
+        return handleIllegalArgument(new IllegalArgumentException("Request JSON or parameters are invalid."), request);
     }
 
     @ExceptionHandler(EntityNotFoundException.class)

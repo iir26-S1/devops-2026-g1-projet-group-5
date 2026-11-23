@@ -25,10 +25,10 @@ public interface LearningResourceRepository extends JpaRepository<LearningResour
     @Query("""
         SELECT r FROM LearningResource r
         WHERE (:search IS NULL
-               OR LOWER(r.title) LIKE :search
-               OR LOWER(r.provider) LIKE :search
-               OR LOWER(COALESCE(r.description, '')) LIKE :search
-               OR EXISTS (SELECT 1 FROM r.skills s WHERE LOWER(s.name) LIKE :search))
+               OR LOWER(r.title) LIKE :search ESCAPE '!'
+               OR LOWER(r.provider) LIKE :search ESCAPE '!'
+               OR LOWER(COALESCE(r.description, '')) LIKE :search ESCAPE '!'
+               OR EXISTS (SELECT 1 FROM r.skills s WHERE LOWER(s.name) LIKE :search ESCAPE '!'))
           AND (:type IS NULL OR r.type = :type)
           AND (:difficulty IS NULL OR r.difficulty = :difficulty)
           AND (:active IS NULL OR r.active = :active)

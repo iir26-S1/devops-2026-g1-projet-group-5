@@ -17,6 +17,7 @@ jobs:
       frontend: ${{ steps.filter.outputs.frontend }}
       backend: ${{ steps.filter.outputs.backend }}
       ml: ${{ steps.filter.outputs.ml }}
+      mlops: ${{ steps.filter.outputs.mlops }}
       infra: ${{ steps.filter.outputs.infra }}
     steps:
       - uses: actions/checkout@v4
@@ -32,8 +33,10 @@ jobs:
               - '.github/workflows/ci.yml'
             ml:
               - 'ml-service/**'
-              - 'mlops/**'
               - 'datasets/**'
+              - '.github/workflows/ci.yml'
+            mlops:
+              - 'mlops/**'
               - '.github/workflows/ci.yml'
             infra:
               - 'infrastructure/**'
@@ -184,6 +187,32 @@ jobs:
           else
             echo "ML service not yet initialized. Skipping checks."
           fi
+
+  mlops-check:
+    needs: changes
+    if: ${{ needs.changes.outputs.mlops == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install MLOps dependencies
+        working-directory: mlops
+        run: python -m pip install --disable-pip-version-check -r requirements.txt
+      - name: Audit MLOps dependencies
+        working-directory: mlops
+        run: |
+          python -m pip install --disable-pip-version-check "pip-audit==2.10.1"
+          python -m pip_audit -r requirements.txt
+      - name: Lint MLOps sources
+        working-directory: mlops
+        run: |
+          python -m pip install --disable-pip-version-check "ruff==0.14.5"
+          python -m ruff check --select E,F,W,I,UP,B,SIM,ARG,RET,PIE,C4 --line-length 110 .
+      - name: Run MLOps tests
+        working-directory: mlops
+        run: python -m pytest
 
   infra-check:
     needs: changes
