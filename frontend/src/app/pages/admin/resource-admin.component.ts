@@ -2,7 +2,6 @@ import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { finalize } from 'rxjs';
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ConfirmationService } from 'primeng/api';
 import { Button } from 'primeng/button';
@@ -13,8 +12,9 @@ import { InputNumber } from 'primeng/inputnumber';
 import { InputText } from 'primeng/inputtext';
 import { MultiSelect } from 'primeng/multiselect';
 import { Select } from 'primeng/select';
-import { TableModule } from 'primeng/table';
+import { TableLazyLoadEvent, TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
+import { Subject, catchError, debounceTime, of, startWith, switchMap, tap } from 'rxjs';
 import { FrameworkApiService } from '../../shared/data-access/framework-api.service';
 import { ResourceApiService } from '../../shared/data-access/resource-api.service';
 import { Skill } from '../../shared/domain/framework.models';
@@ -22,6 +22,7 @@ import {
   LearningResource,
   ResourceAccessType,
   ResourceDifficulty,
+  ResourcePageQuery,
   ResourceRequest,
   ResourceType,
 } from '../../shared/domain/resource.models';
@@ -32,6 +33,31 @@ import { PageHeaderComponent } from '../../shared/ui/page-header/page-header.com
 interface SelectOption<T> {
   label: string;
   value: T;
+}
+
+type ResourceStatusFilter = 'ALL' | 'ACTIVE' | 'ARCHIVED';
+
+type ResourceSortField =
+  | 'title'
+  | 'provider'
+  | 'type'
+  | 'difficulty'
+  | 'active'
+  | 'estimatedHours'
+  | 'verificationDate';
+
+const SORTABLE_FIELDS: readonly ResourceSortField[] = [
+  'title',
+  'provider',
+  'type',
+  'difficulty',
+  'active',
+  'estimatedHours',
+  'verificationDate',
+];
+
+function isSortableField(field: string): field is ResourceSortField {
+  return (SORTABLE_FIELDS as readonly string[]).includes(field);
 }
 
 @Component({
@@ -72,10 +98,19 @@ export class ResourceAdminComponent {
   readonly dialogOpen = signal(false);
   readonly selectedResourceId = signal<number | null>(null);
 
+  readonly totalRecords = signal(0);
+  readonly first = signal(0);
+  readonly rows = signal(10);
+  readonly sortField = signal<ResourceSortField>('title');
+  readonly sortOrder = signal(1);
+
   readonly search = signal('');
-  readonly typeFilter = signal<string>('ALL');
-  readonly difficultyFilter = signal<string>('ALL');
-  readonly statusFilter = signal<string>('ALL');
+  readonly typeFilter = signal<ResourceType | 'ALL'>('ALL');
+  readonly difficultyFilter = signal<ResourceDifficulty | 'ALL'>('ALL');
+  readonly statusFilter = signal<ResourceStatusFilter>('ALL');
+
+  private readonly searchInput = new Subject<string>();
+  private readonly pageTrigger = new Subject<void>();
 
   readonly loadingRows = [0, 1, 2, 3, 4];
   readonly typeOptions: SelectOption<ResourceType>[] = [
@@ -107,17 +142,17 @@ export class ResourceAdminComponent {
     { label: 'German', value: 'de' },
   ];
 
-  readonly typeFilterOptions = [
+  readonly typeFilterOptions: { label: string; value: ResourceType | 'ALL' }[] = [
     { label: 'All Types', value: 'ALL' },
-    ...this.typeOptions.map((o) => ({ label: o.label, value: o.value as string })),
+    ...this.typeOptions.map((o) => ({ label: o.label, value: o.value })),
   ];
 
-  readonly difficultyFilterOptions = [
+  readonly difficultyFilterOptions: { label: string; value: ResourceDifficulty | 'ALL' }[] = [
     { label: 'All Levels', value: 'ALL' },
-    ...this.difficultyOptions.map((o) => ({ label: o.label, value: o.value as string })),
+    ...this.difficultyOptions.map((o) => ({ label: o.label, value: o.value })),
   ];
 
-  readonly statusFilterOptions = [
+  readonly statusFilterOptions: { label: string; value: ResourceStatusFilter }[] = [
     { label: 'All Statuses', value: 'ALL' },
     { label: 'Active', value: 'ACTIVE' },
     { label: 'Archived', value: 'ARCHIVED' },
@@ -125,35 +160,28 @@ export class ResourceAdminComponent {
 
   readonly activeSkills = computed(() => this.skills().filter((s) => s.active));
 
-  readonly filteredResources = computed(() => {
-    const term = this.search().trim().toLowerCase();
+  readonly pageQuery = computed<ResourcePageQuery>(() => {
+    const search = this.search().trim();
     const type = this.typeFilter();
     const difficulty = this.difficultyFilter();
     const status = this.statusFilter();
 
-    return this.resources().filter((resource) => {
-      const matchesType = type === 'ALL' || resource.type === type;
-      const matchesDifficulty = difficulty === 'ALL' || resource.difficulty === difficulty;
-      const matchesStatus =
-        status === 'ALL' ||
-        (status === 'ACTIVE' && resource.active) ||
-        (status === 'ARCHIVED' && !resource.active);
-
-      if (!matchesType || !matchesDifficulty || !matchesStatus) return false;
-      if (!term) return true;
-
-      return (
-        resource.title.toLowerCase().includes(term) ||
-        resource.provider.toLowerCase().includes(term) ||
-        (resource.description ?? '').toLowerCase().includes(term) ||
-        resource.skills.some((s) => s.name.toLowerCase().includes(term))
-      );
-    });
+    return {
+      page: Math.floor(this.first() / this.rows()),
+      size: this.rows(),
+      sort: `${this.sortField()},${this.sortOrder() === -1 ? 'desc' : 'asc'}`,
+      filter: {
+        search: search.length > 0 ? search : undefined,
+        type: type === 'ALL' ? undefined : type,
+        difficulty: difficulty === 'ALL' ? undefined : difficulty,
+        active: status === 'ALL' ? undefined : status === 'ACTIVE',
+      },
+    };
   });
 
   readonly isFiltered = computed(
     () =>
-      this.search().length > 0 ||
+      this.search().trim().length > 0 ||
       this.typeFilter() !== 'ALL' ||
       this.difficultyFilter() !== 'ALL' ||
       this.statusFilter() !== 'ALL'
@@ -198,34 +226,71 @@ export class ResourceAdminComponent {
   });
 
   constructor() {
-    this.reload();
-  }
-
-  reload(): void {
-    this.loading.set(true);
-    let pending = 2;
-    const settle = (): void => {
-      pending -= 1;
-      if (pending === 0) {
+    this.pageTrigger
+      .pipe(
+        startWith(undefined),
+        tap(() => this.loading.set(true)),
+        switchMap(() =>
+          this.api.adminResources(this.pageQuery()).pipe(
+            catchError((error: unknown) => {
+              this.fail(error);
+              return of(null);
+            })
+          )
+        ),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe((page) => {
+        if (page) {
+          this.resources.set(page.content);
+          this.totalRecords.set(page.totalElements);
+        }
         this.loading.set(false);
-      }
-    };
-
-    this.api
-      .adminResources()
-      .pipe(takeUntilDestroyed(this.destroyRef), finalize(settle))
-      .subscribe({
-        next: (value) => this.resources.set(value),
-        error: (error) => this.fail(error),
       });
+
+    this.searchInput
+      .pipe(debounceTime(250), takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.pageTrigger.next());
 
     this.frameworkApi
       .skills()
-      .pipe(takeUntilDestroyed(this.destroyRef), finalize(settle))
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (value) => this.skills.set(value),
         error: (error) => this.fail(error),
       });
+  }
+
+  reload(): void {
+    this.pageTrigger.next();
+  }
+
+  onLazyLoad(event: TableLazyLoadEvent): void {
+    const first = typeof event.first === 'number' ? event.first : this.first();
+    const rows = typeof event.rows === 'number' && event.rows > 0 ? event.rows : this.rows();
+    const sortField =
+      typeof event.sortField === 'string' && isSortableField(event.sortField)
+        ? event.sortField
+        : this.sortField();
+    const sortOrder =
+      typeof event.sortOrder === 'number' && event.sortOrder !== 0
+        ? event.sortOrder
+        : this.sortOrder();
+
+    const changed =
+      first !== this.first() ||
+      rows !== this.rows() ||
+      sortField !== this.sortField() ||
+      sortOrder !== this.sortOrder();
+
+    this.first.set(first);
+    this.rows.set(rows);
+    this.sortField.set(sortField);
+    this.sortOrder.set(sortOrder);
+
+    if (changed) {
+      this.reload();
+    }
   }
 
   openResource(resource?: LearningResource): void {
@@ -302,6 +367,35 @@ export class ResourceAdminComponent {
   setSearch(event: Event): void {
     const input = event.target as HTMLInputElement;
     this.search.set(input?.value ?? '');
+    this.first.set(0);
+    this.searchInput.next(this.search());
+  }
+
+  setTypeFilter(value: ResourceType | 'ALL'): void {
+    this.typeFilter.set(value);
+    this.first.set(0);
+    this.reload();
+  }
+
+  setDifficultyFilter(value: ResourceDifficulty | 'ALL'): void {
+    this.difficultyFilter.set(value);
+    this.first.set(0);
+    this.reload();
+  }
+
+  setStatusFilter(value: ResourceStatusFilter): void {
+    this.statusFilter.set(value);
+    this.first.set(0);
+    this.reload();
+  }
+
+  clearFilters(): void {
+    this.search.set('');
+    this.typeFilter.set('ALL');
+    this.difficultyFilter.set('ALL');
+    this.statusFilter.set('ALL');
+    this.first.set(0);
+    this.reload();
   }
 
   getTypeLabel(type: ResourceType): string {

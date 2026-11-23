@@ -3,7 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ResourceApiService } from './resource-api.service';
 import { environment } from '../../../environments/environment';
-import { LearningResource, ResourceRequest } from '../domain/resource.models';
+import { LearningResource, PageResponse, ResourceRequest } from '../domain/resource.models';
 
 describe('ResourceApiService', () => {
   let api: ResourceApiService;
@@ -38,6 +38,18 @@ describe('ResourceApiService', () => {
     targetSkillIds: [10],
   };
 
+  const page: PageResponse<LearningResource> = {
+    content: [resource],
+    totalElements: 1,
+    totalPages: 1,
+    number: 0,
+    size: 10,
+    numberOfElements: 1,
+    first: true,
+    last: true,
+    empty: false,
+  };
+
   beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting()],
@@ -50,17 +62,60 @@ describe('ResourceApiService', () => {
     http.verify();
   });
 
-  it('loads the administrative catalog including archived records', () => {
-    let response: LearningResource[] | undefined;
+  it('loads the administrative catalog with paging parameters only', () => {
+    let response: PageResponse<LearningResource> | undefined;
 
-    api.adminResources().subscribe((res) => (response = res));
+    api
+      .adminResources({ page: 2, size: 25, sort: 'provider,desc', filter: {} })
+      .subscribe((res) => (response = res));
 
-    const req = http.expectOne(`${environment.apiUrl}/admin/resources`);
+    const req = http.expectOne(
+      (request) => request.url === `${environment.apiUrl}/admin/resources`
+    );
     expect(req.request.method).toBe('GET');
-    req.flush([resource]);
+    expect(req.request.params.get('page')).toBe('2');
+    expect(req.request.params.get('size')).toBe('25');
+    expect(req.request.params.get('sort')).toBe('provider,desc');
+    expect(req.request.params.has('search')).toBeFalse();
+    expect(req.request.params.has('type')).toBeFalse();
+    expect(req.request.params.has('difficulty')).toBeFalse();
+    expect(req.request.params.has('active')).toBeFalse();
+    req.flush(page);
 
-    expect(response?.length).toBe(1);
-    expect(response?.[0].title).toBe('Kubernetes Pod Lifecycle');
+    expect(response?.totalElements).toBe(1);
+    expect(response?.content[0].title).toBe('Kubernetes Pod Lifecycle');
+  });
+
+  it('appends trimmed search, type, difficulty and active filters', () => {
+    api
+      .adminResources({
+        page: 0,
+        size: 10,
+        sort: 'title,asc',
+        filter: { search: '  kube  ', type: 'DOCUMENTATION', difficulty: 'BEGINNER', active: false },
+      })
+      .subscribe();
+
+    const req = http.expectOne(
+      (request) => request.url === `${environment.apiUrl}/admin/resources`
+    );
+    expect(req.request.params.get('search')).toBe('kube');
+    expect(req.request.params.get('type')).toBe('DOCUMENTATION');
+    expect(req.request.params.get('difficulty')).toBe('BEGINNER');
+    expect(req.request.params.get('active')).toBe('false');
+    req.flush(page);
+  });
+
+  it('drops a blank search term', () => {
+    api
+      .adminResources({ page: 0, size: 10, sort: 'title,asc', filter: { search: '   ' } })
+      .subscribe();
+
+    const req = http.expectOne(
+      (request) => request.url === `${environment.apiUrl}/admin/resources`
+    );
+    expect(req.request.params.has('search')).toBeFalse();
+    req.flush(page);
   });
 
   it('creates a resource through the public collection path', () => {

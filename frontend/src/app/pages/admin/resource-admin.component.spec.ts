@@ -1,13 +1,35 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { ConfirmationService } from 'primeng/api';
+import { TableLazyLoadEvent } from 'primeng/table';
 import { of, throwError } from 'rxjs';
 import { ResourceAdminComponent } from './resource-admin.component';
 import { FrameworkApiService } from '../../shared/data-access/framework-api.service';
 import { ResourceApiService } from '../../shared/data-access/resource-api.service';
-import { LearningResource } from '../../shared/domain/resource.models';
+import {
+  LearningResource,
+  PageResponse,
+  ResourcePageQuery,
+} from '../../shared/domain/resource.models';
 import { Skill } from '../../shared/domain/framework.models';
+
+function pageOf(
+  content: LearningResource[],
+  totalElements = content.length
+): PageResponse<LearningResource> {
+  return {
+    content,
+    totalElements,
+    totalPages: Math.ceil(totalElements / 10),
+    number: 0,
+    size: 10,
+    numberOfElements: content.length,
+    first: true,
+    last: true,
+    empty: content.length === 0,
+  };
+}
 
 describe('ResourceAdminComponent', () => {
   let fixture: ComponentFixture<ResourceAdminComponent>;
@@ -65,7 +87,7 @@ describe('ResourceAdminComponent', () => {
     frameworkApiSpy = jasmine.createSpyObj('FrameworkApiService', ['skills']);
     confirmSpy = jasmine.createSpyObj('ConfirmationService', ['confirm']);
 
-    resourceApiSpy.adminResources.and.returnValue(of(mockResources));
+    resourceApiSpy.adminResources.and.returnValue(of(pageOf(mockResources)));
     resourceApiSpy.createResource.and.returnValue(of(mockResources[0]));
     resourceApiSpy.updateResource.and.returnValue(of(mockResources[0]));
     resourceApiSpy.setResourceActive.and.returnValue(of({ ...mockResources[0], active: false }));
@@ -104,24 +126,71 @@ describe('ResourceAdminComponent', () => {
     expect(options.some((s) => s.name === 'Legacy Skill')).toBeFalse();
   });
 
-  it('filters resources by search term, type, difficulty and status', () => {
-    component.setSearch({ target: { value: 'terraform' } } as unknown as Event);
-    expect(component.filteredResources().length).toBe(1);
-    expect(component.filteredResources()[0].id).toBe(2);
+  it('debounces the search term into a single trimmed filter request', fakeAsync(() => {
+    const initialCalls = resourceApiSpy.adminResources.calls.count();
 
-    component.setSearch({ target: { value: '' } } as unknown as Event);
-    component.typeFilter.set('DOCUMENTATION');
-    expect(component.filteredResources().length).toBe(1);
-    expect(component.filteredResources()[0].id).toBe(1);
+    component.setSearch({ target: { value: '  terraform  ' } } as unknown as Event);
+    tick(250);
 
-    component.typeFilter.set('ALL');
-    component.difficultyFilter.set('ADVANCED');
-    expect(component.filteredResources().length).toBe(1);
+    expect(resourceApiSpy.adminResources.calls.count()).toBe(initialCalls + 1);
+    expect(lastQuery().page).toBe(0);
+    expect(lastQuery().filter.search).toBe('terraform');
+  }));
 
-    component.difficultyFilter.set('ALL');
-    component.statusFilter.set('ARCHIVED');
-    expect(component.filteredResources().length).toBe(1);
-    expect(component.filteredResources()[0].active).toBeFalse();
+  it('forwards type, difficulty and status filters then resets to the first page', () => {
+    component.first.set(20);
+
+    component.setTypeFilter('DOCUMENTATION');
+    expect(lastQuery().page).toBe(0);
+    expect(lastQuery().filter.type).toBe('DOCUMENTATION');
+
+    component.setDifficultyFilter('ADVANCED');
+    expect(lastQuery().filter.difficulty).toBe('ADVANCED');
+
+    component.setStatusFilter('ARCHIVED');
+    expect(lastQuery().filter.active).toBeFalse();
+
+    component.setStatusFilter('ACTIVE');
+    expect(lastQuery().filter.active).toBeTrue();
+  });
+
+  it('sends page, size and sort from lazily loaded table events', () => {
+    component.onLazyLoad({
+      first: 20,
+      rows: 20,
+      sortField: 'provider',
+      sortOrder: -1,
+    } as TableLazyLoadEvent);
+
+    expect(lastQuery().page).toBe(1);
+    expect(lastQuery().size).toBe(20);
+    expect(lastQuery().sort).toBe('provider,desc');
+  });
+
+  it('ignores a lazy load sort field outside the allow list', () => {
+    component.onLazyLoad({
+      first: 0,
+      rows: 10,
+      sortField: 'skills',
+      sortOrder: 1,
+    } as TableLazyLoadEvent);
+
+    expect(lastQuery().sort).toBe('title,asc');
+  });
+
+  it('clears every filter and returns to the first page', () => {
+    component.setTypeFilter('COURSE');
+    component.setStatusFilter('ARCHIVED');
+
+    component.clearFilters();
+
+    expect(lastQuery().page).toBe(0);
+    expect(lastQuery().filter).toEqual({
+      search: undefined,
+      type: undefined,
+      difficulty: undefined,
+      active: undefined,
+    });
   });
 
   it('opens the editor pre-filled when editing an existing resource', () => {
@@ -224,6 +293,10 @@ describe('ResourceAdminComponent', () => {
 
     expect(component.error()).toBe('Catalog unavailable');
   });
+
+  function lastQuery(): ResourcePageQuery {
+    return resourceApiSpy.adminResources.calls.mostRecent().args[0];
+  }
 
   function apiLoaded(): boolean {
     return (
