@@ -3,6 +3,9 @@ import { adminGuard } from './core/guards/admin.guard';
 import { HomeComponent } from './pages/home/home.component';
 import { authGuard, guestGuard } from './features/auth/guards/auth.guard';
 
+const loadQuestionEditor = () =>
+  import('./pages/admin/question-editor.component').then(m => m.QuestionEditorComponent);
+
 export const routes: Routes = [
   { path: '', component: HomeComponent, pathMatch: 'full' },
   {
@@ -27,6 +30,20 @@ export const routes: Routes = [
     canActivate: [adminGuard],
     loadComponent: () =>
       import('./pages/admin/resource-admin.component').then((m) => m.ResourceAdminComponent),
+  },
+  {
+    path: 'admin/questions',
+    canActivate: [adminGuard],
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        loadComponent: () =>
+          import('./pages/admin/question-bank.component').then((m) => m.QuestionBankComponent),
+      },
+      { path: 'new', loadComponent: loadQuestionEditor },
+      { path: ':id', loadComponent: loadQuestionEditor },
+    ],
   },
   {
     path: 'admin/roles',

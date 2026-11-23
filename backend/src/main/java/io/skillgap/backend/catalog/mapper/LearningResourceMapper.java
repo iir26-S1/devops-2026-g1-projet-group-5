@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Set;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
+import org.springframework.data.domain.Page;
 
 @Mapper(componentModel = "spring")
 public interface LearningResourceMapper {
@@ -17,6 +18,10 @@ public interface LearningResourceMapper {
     ResourceResponse toResourceResponse(LearningResource resource);
 
     List<ResourceResponse> toResourceResponses(List<LearningResource> resources);
+
+    default Page<ResourceResponse> toResourcePage(Page<LearningResource> resources) {
+        return resources.map(this::toResourceResponse);
+    }
 
     default List<ResourceSkill> toResourceSkills(Set<Skill> skills) {
         if (skills == null) {

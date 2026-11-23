@@ -36,6 +36,7 @@ export class AppComponent {
           { label: 'Users and access', icon: 'pi pi-users', routerLink: '/admin/users' },
           { label: 'Framework', icon: 'pi pi-cog', routerLink: '/admin/framework' },
           { label: 'Resources', icon: 'pi pi-book', routerLink: '/admin/resources' },
+          { label: 'Question Bank', icon: 'pi pi-list-check', routerLink: '/admin/questions' },
         ],
       });
     }

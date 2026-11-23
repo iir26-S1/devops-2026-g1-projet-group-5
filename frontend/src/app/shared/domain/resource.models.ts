@@ -30,6 +30,32 @@ export interface LearningResource {
   skills: ResourceSkill[];
 }
 
+export interface PageResponse<T> {
+  content: T[];
+  totalElements: number;
+  totalPages: number;
+  number: number;
+  size: number;
+  numberOfElements: number;
+  first: boolean;
+  last: boolean;
+  empty: boolean;
+}
+
+export interface ResourceFilterQuery {
+  search?: string;
+  type?: ResourceType;
+  difficulty?: ResourceDifficulty;
+  active?: boolean;
+}
+
+export interface ResourcePageQuery {
+  page: number;
+  size: number;
+  sort: string;
+  filter: ResourceFilterQuery;
+}
+
 export interface ResourceRequest {
   title: string;
   url: string;

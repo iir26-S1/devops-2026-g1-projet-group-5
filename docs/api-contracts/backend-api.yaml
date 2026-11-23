@@ -541,6 +541,64 @@ paths:
         '404':
           $ref: '#/components/responses/ErrorResponse'
 
+  /admin/questions:
+    get:
+      summary: List assessment questions
+      description: Requires the ADMIN role. Filters are combined when both are supplied.
+      operationId: listAdminQuestions
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: skillId, in: query, schema: { type: integer, format: int64, minimum: 1 } }
+        - { name: difficulty, in: query, schema: { $ref: '#/components/schemas/QuestionDifficulty' } }
+      responses:
+        '200':
+          description: Questions matching the filters, or an empty array
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/AdminQuestionResponse' } }
+        '400': { $ref: '#/components/responses/ErrorResponse' }
+        '401': { $ref: '#/components/responses/ErrorResponse' }
+        '403': { $ref: '#/components/responses/ErrorResponse' }
+    post:
+      summary: Create an assessment question
+      description: Requires ADMIN and an active competency.
+      operationId: createAdminQuestion
+      security: [{ BearerAuth: [] }]
+      requestBody: { $ref: '#/components/requestBodies/AdminQuestionBody' }
+      responses:
+        '201': { $ref: '#/components/responses/AdminQuestion' }
+        '400': { $ref: '#/components/responses/ErrorResponse' }
+        '401': { $ref: '#/components/responses/ErrorResponse' }
+        '403': { $ref: '#/components/responses/ErrorResponse' }
+        '404': { $ref: '#/components/responses/ErrorResponse' }
+
+  /admin/questions/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: integer, format: int64, minimum: 1 } }
+    get:
+      summary: Get an assessment question for editing
+      description: Requires ADMIN.
+      operationId: getAdminQuestion
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/AdminQuestion' }
+        '400': { $ref: '#/components/responses/ErrorResponse' }
+        '401': { $ref: '#/components/responses/ErrorResponse' }
+        '403': { $ref: '#/components/responses/ErrorResponse' }
+        '404': { $ref: '#/components/responses/ErrorResponse' }
+    put:
+      summary: Replace an assessment question's content
+      description: Requires ADMIN and an active competency.
+      operationId: updateAdminQuestion
+      security: [{ BearerAuth: [] }]
+      requestBody: { $ref: '#/components/requestBodies/AdminQuestionBody' }
+      responses:
+        '200': { $ref: '#/components/responses/AdminQuestion' }
+        '400': { $ref: '#/components/responses/ErrorResponse' }
+        '401': { $ref: '#/components/responses/ErrorResponse' }
+        '403': { $ref: '#/components/responses/ErrorResponse' }
+        '404': { $ref: '#/components/responses/ErrorResponse' }
+
   /assessments/start:
     post:
       summary: Start a new skill assessment for a target job
@@ -597,15 +655,19 @@ paths:
     get:
       summary: List active learning resources
       operationId: listResources
+      parameters:
+        - $ref: '#/components/parameters/PageIndex'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/PageSort'
       responses:
         '200':
-          description: Active learning resources
+          description: Paged active learning resources
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/ResourceResponse'
+                $ref: '#/components/schemas/ResourcePageResponse'
+        '400':
+          $ref: '#/components/responses/ErrorResponse'
     post:
       summary: Create a learning resource
       operationId: createResource
@@ -639,15 +701,23 @@ paths:
       operationId: listAdminResources
       security:
         - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PageIndex'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/PageSort'
+        - $ref: '#/components/parameters/ResourceSearch'
+        - $ref: '#/components/parameters/ResourceTypeFilter'
+        - $ref: '#/components/parameters/ResourceDifficultyFilter'
+        - $ref: '#/components/parameters/ResourceActiveFilter'
       responses:
         '200':
-          description: All learning resources
+          description: Paged learning resources including archived records
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/ResourceResponse'
+                $ref: '#/components/schemas/ResourcePageResponse'
+        '400':
+          $ref: '#/components/responses/ErrorResponse'
         '403':
           $ref: '#/components/responses/ErrorResponse'
 
@@ -721,6 +791,63 @@ components:
         type: integer
         format: int64
         minimum: 1
+    PageIndex:
+      name: page
+      in: query
+      required: false
+      description: Zero-based page index. Negative values return 400.
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+    PageSize:
+      name: size
+      in: query
+      required: false
+      description: Number of records per page. Values outside 1-100 return 400.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 10
+    PageSort:
+      name: sort
+      in: query
+      required: false
+      description: Sort criteria as property,direction pairs. Supported properties are title, provider, type, difficulty, active, estimatedHours, and verificationDate. Unsupported properties return 400.
+      schema:
+        type: string
+        default: title,asc
+      example: title,asc
+    ResourceSearch:
+      name: search
+      in: query
+      required: false
+      description: Case-insensitive literal term matched against title, provider, description and competency names. Percent and underscore are treated as literal characters.
+      schema:
+        type: string
+        maxLength: 200
+    ResourceTypeFilter:
+      name: type
+      in: query
+      required: false
+      description: Restrict results to a single delivery format.
+      schema:
+        $ref: '#/components/schemas/ResourceType'
+    ResourceDifficultyFilter:
+      name: difficulty
+      in: query
+      required: false
+      description: Restrict results to a single difficulty level.
+      schema:
+        $ref: '#/components/schemas/ResourceDifficulty'
+    ResourceActiveFilter:
+      name: active
+      in: query
+      required: false
+      description: Restrict results to active records or archived records only.
+      schema:
+        type: boolean
   securitySchemes:
     BearerAuth:
       type: http
@@ -728,12 +855,23 @@ components:
       bearerFormat: JWT
 
   responses:
+    AdminQuestion:
+      description: The question, answer key, and explanation.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/AdminQuestionResponse' }
     ErrorResponse:
       description: Standard problem detail response
       content:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetail'
+
+  requestBodies:
+    AdminQuestionBody:
+      required: true
+      content:
+        application/json: { schema: { $ref: '#/components/schemas/AdminQuestionRequest' } }
 
   schemas:
     JobRequest:
@@ -1149,6 +1287,73 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ResourceSkill'
+
+    ResourcePageResponse:
+      type: object
+      required:
+        - content
+        - totalElements
+        - totalPages
+        - number
+        - size
+        - numberOfElements
+        - first
+        - last
+        - empty
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/ResourceResponse'
+        totalElements:
+          type: integer
+        totalPages:
+          type: integer
+        number:
+          type: integer
+        size:
+          type: integer
+        numberOfElements:
+          type: integer
+        first:
+          type: boolean
+        last:
+          type: boolean
+        empty:
+          type: boolean
+
+    QuestionDifficulty: { type: integer, minimum: 1, maximum: 5, description: Difficulty level from L1 to L5. }
+
+    AdminQuestionRequest:
+      type: object
+      required: [skillId, prompt, difficulty, options, correctOptionIndexes, explanation]
+      properties:
+        skillId: { type: integer, format: int64, minimum: 1 }
+        prompt: { type: string, minLength: 1, maxLength: 4000, pattern: '\S' }
+        difficulty: { $ref: '#/components/schemas/QuestionDifficulty' }
+        options:
+          type: array
+          minItems: 4
+          maxItems: 4
+          uniqueItems: true
+          description: Ordered answer choices. Values must be distinct after trimming surrounding whitespace.
+          items: { type: string, minLength: 1, maxLength: 1000, pattern: '\S' }
+        correctOptionIndexes:
+          type: array
+          minItems: 1
+          maxItems: 4
+          uniqueItems: true
+          description: Zero-based indexes in options. One index means a single-answer question. Two or more mean multiple correct answers.
+          items: { type: integer, minimum: 0, maximum: 3 }
+        explanation: { type: string, minLength: 1, maxLength: 4000, pattern: '\S' }
+
+    AdminQuestionResponse:
+      description: Admin-only question data. Correct option indexes are returned in ascending order. Learner assessment responses use QuestionItem instead.
+      allOf:
+        - $ref: '#/components/schemas/AdminQuestionRequest'
+        - type: object
+          required: [id]
+          properties: { id: { type: integer, format: int64, minimum: 1 } }
 
     StartAssessmentRequest:
       type: object

@@ -21,6 +21,18 @@ __pycache__/
 **/.venv/
 venv/
 **/venv/
+.ruff_cache/
+**/.ruff_cache/
+
+# MLOps experiment tracking (MLflow local store, artifacts and generated models)
+mlops/mlruns/
+mlops/**/mlruns/
+/mlruns/
+mlops/**/mlflow.db
+mlops/**/*.db-journal
+mlops/artifacts/
+mlflow.db
+mlflow.db-journal
 
 # Environment and sensitive files
 .env
