@@ -13,6 +13,8 @@ import joblib
 import numpy as np
 import pandas as pd
 import pytest
+from sklearn.ensemble import RandomForestClassifier
+
 from conftest import (
     APPROVED_MODEL,
     BASELINE_MODEL,
@@ -20,8 +22,6 @@ from conftest import (
     FEATURE_CONTRACT,
     WEAK_MODEL,
 )
-from sklearn.ensemble import RandomForestClassifier
-
 from skillgap_evaluation import (
     EvaluationRequest,
     FeatureContract,

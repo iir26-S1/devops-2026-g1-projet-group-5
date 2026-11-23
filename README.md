@@ -10,9 +10,11 @@ frontend/                 Angular application
 backend/                  Spring Boot application
 ml-service/               FastAPI and scikit-learn service
 mlops/
-├── training/             Model training workflows
+├── skillgap_mlops/       Reusable MLflow experiment tracking library (US-16)
+├── training/             Model training workflows and reference pipeline (US-16)
 ├── evaluation/           Candidate evaluation and baseline gatekeeping (US-17)
-└── experiments/          Reproducible experiments
+├── experiments/          Reproducible experiments
+└── README.md             MLOps setup, tracking, registry and reproduction guide
 datasets/
 ├── README.md             Dataset documentation and usage
 └── schemas/              Dataset schemas
@@ -47,6 +49,18 @@ docker compose up --build
 ```
 
 See the README in [datasets](datasets/README.md) for dataset conventions.
+
+### MLOps experiment tracking (US-16)
+
+Model training runs, hyperparameters, dataset digests, evaluation metrics and model
+versions are tracked with MLflow. See the [MLOps guide](mlops/README.md) for setup,
+environment variables, the reference training command and the reproduction procedure.
+
+```bash
+pip install -r mlops/requirements.txt
+python mlops/training/run_reference_training.py --semantic-version v1.0.0
+python mlops/training/run_reference_training.py --reproduce <run_id>
+```
 
 ### Verify saved question answers (US-05)
 

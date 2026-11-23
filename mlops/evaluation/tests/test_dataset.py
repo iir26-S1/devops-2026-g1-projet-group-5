@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
-from conftest import EVALUATION_CSV, LEAKY_CSV, TRAINING_CSV
 
+from conftest import EVALUATION_CSV, LEAKY_CSV, TRAINING_CSV
 from skillgap_evaluation import (
     DatasetValidationError,
     assert_split_is_disjoint,

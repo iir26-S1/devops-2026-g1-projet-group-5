@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import pytest
+
 from conftest import (
     APPROVED_MODEL,
     BASELINE_MODEL,
@@ -12,7 +13,6 @@ from conftest import (
     TRAINING_CSV,
     WEAK_MODEL,
 )
-
 from skillgap_evaluation import (
     AcceptancePolicy,
     DatasetValidationError,

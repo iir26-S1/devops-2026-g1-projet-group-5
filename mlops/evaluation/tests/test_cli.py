@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import pytest
+
 from conftest import (
     APPROVED_MODEL,
     BASELINE_MODEL,
@@ -11,7 +12,6 @@ from conftest import (
     FEATURE_CONTRACT,
     WEAK_MODEL,
 )
-
 from run_candidate_evaluation import (
     EXIT_APPROVED,
     EXIT_INVALID,
