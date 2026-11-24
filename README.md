@@ -11,8 +11,8 @@ backend/                  Spring Boot application
 ml-service/               FastAPI and scikit-learn service
 mlops/
 ├── skillgap_mlops/       Reusable MLflow experiment tracking library (US-16)
-├── training/             Model training workflows and reference pipeline
-├── evaluation/           Model evaluation workflows
+├── training/             Model training workflows and reference pipeline (US-16)
+├── evaluation/           Candidate evaluation and baseline gatekeeping (US-17)
 ├── experiments/          Reproducible experiments
 └── README.md             MLOps setup, tracking, registry and reproduction guide
 datasets/
@@ -71,4 +71,17 @@ Run this query in VS Code on `skillgap`. Replace `2` with the question ID and co
 ```sql
 SELECT option_index, chr(65 + option_index) AS choice, option_text, is_correct
 FROM public.assessment_question_options WHERE question_id = 2 ORDER BY option_index;
+```
+
+### Model evaluation gate (US-17)
+
+Candidate models are evaluated against a baseline before packaging. See the
+[evaluation guide](mlops/evaluation/README.md) for the acceptance rule, exit codes and
+US-16 integration status.
+
+```bash
+cd mlops/evaluation
+python -m pytest
+python run_candidate_evaluation.py --candidate fixtures/candidate_approved.joblib \
+  --baseline fixtures/baseline.joblib --training-data fixtures/synthetic_training_split.csv
 ```
