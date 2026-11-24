@@ -21,9 +21,18 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
         session.authenticated() &&
         !request.url.endsWith('/auth/login')
       ) {
-        const redirect = router.url.startsWith('/') ? router.url : '/dashboard';
+        const currentRedirect = router.url.startsWith('/') ? router.url : '/dashboard';
+        const problemType = typeof error.error === 'object' && error.error !== null
+          ? (error.error as { type?: string }).type
+          : undefined;
         session.end();
-        void router.navigate(['/login'], { queryParams: { redirect } });
+        const invalidated = problemType === '/problems/session-invalidated';
+        void router.navigate(['/login'], {
+          queryParams: {
+            redirect: invalidated ? '/dashboard' : currentRedirect,
+            ...(invalidated ? { reason: 'session-invalidated' } : {}),
+          },
+        });
       }
       return throwError(() => error);
     })

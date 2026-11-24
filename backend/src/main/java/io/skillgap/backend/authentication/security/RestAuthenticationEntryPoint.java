@@ -10,6 +10,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.stereotype.Component;
 
@@ -25,12 +26,14 @@ public class RestAuthenticationEntryPoint implements AuthenticationEntryPoint {
             HttpServletResponse response,
             AuthenticationException authenticationException
     ) throws IOException {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
-                HttpStatus.UNAUTHORIZED,
-                "Authentication is required to access this resource."
-        );
-        problem.setType(URI.create("about:blank"));
-        problem.setTitle("Authentication required");
+        boolean invalidated = authenticationException instanceof OAuth2AuthenticationException oauthException
+                && AccountJwtAuthenticationConverter.SESSION_INVALIDATED.equals(oauthException.getError().getErrorCode());
+        String detail = invalidated
+                ? AccountJwtAuthenticationConverter.SESSION_INVALIDATED_DETAIL
+                : "Authentication is required to access this resource.";
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, detail);
+        problem.setType(URI.create(invalidated ? "/problems/session-invalidated" : "about:blank"));
+        problem.setTitle(invalidated ? "Session invalidated" : "Authentication required");
         problem.setInstance(URI.create(request.getRequestURI()));
 
         response.setStatus(HttpStatus.UNAUTHORIZED.value());

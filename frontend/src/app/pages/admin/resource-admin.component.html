@@ -58,9 +58,9 @@
           @if (loading()) {
             Loading
           } @else if (isFiltered()) {
-            {{ filteredResources().length }} of {{ resources().length }} Resources
+            {{ totalRecords() }} Matching
           } @else {
-            {{ resources().length }} Resources
+            {{ totalRecords() }} Resources
           }
         </span>
       </div>
@@ -80,7 +80,7 @@
         <p-select
           [options]="typeFilterOptions"
           [ngModel]="typeFilter()"
-          (ngModelChange)="typeFilter.set($event)"
+          (ngModelChange)="setTypeFilter($event)"
           optionLabel="label"
           optionValue="value"
           styleClass="text-xs h-8 min-w-[7.5rem]"
@@ -89,7 +89,7 @@
         <p-select
           [options]="difficultyFilterOptions"
           [ngModel]="difficultyFilter()"
-          (ngModelChange)="difficultyFilter.set($event)"
+          (ngModelChange)="setDifficultyFilter($event)"
           optionLabel="label"
           optionValue="value"
           styleClass="text-xs h-8 min-w-[8rem]"
@@ -98,7 +98,7 @@
         <p-select
           [options]="statusFilterOptions"
           [ngModel]="statusFilter()"
-          (ngModelChange)="statusFilter.set($event)"
+          (ngModelChange)="setStatusFilter($event)"
           optionLabel="label"
           optionValue="value"
           styleClass="text-xs h-8 min-w-[6.5rem]"
@@ -116,15 +116,21 @@
     </div>
 
     <p-table
-      [value]="filteredResources()"
+      [value]="resources()"
       dataKey="id"
       [rowHover]="true"
       responsiveLayout="scroll"
+      [lazy]="true"
       [paginator]="true"
-      [rows]="10"
+      [first]="first()"
+      [rows]="rows()"
+      [totalRecords]="totalRecords()"
+      [sortField]="sortField()"
+      [sortOrder]="sortOrder()"
       [rowsPerPageOptions]="[5, 10, 20, 50]"
       paginatorDropdownAppendTo="body"
       [loading]="loading()"
+      (onLazyLoad)="onLazyLoad($event)"
       styleClass="p-datatable-sm">
       <ng-template #loadingbody>
         @for (row of loadingRows; track row) {
@@ -141,12 +147,20 @@
       </ng-template>
       <ng-template #header>
         <tr class="text-xs uppercase font-mono tracking-wider text-surface-600 border-b border-surface-200 bg-surface-50/30">
-          <th class="py-3 px-4 font-semibold text-left">Resource</th>
-          <th class="py-3 px-4 font-semibold text-left w-40">Provider</th>
-          <th class="py-3 px-4 font-semibold text-left w-44">Format</th>
+          <th pSortableColumn="title" class="py-3 px-4 font-semibold text-left">
+            <div class="flex items-center gap-1.5">Resource <p-sortIcon field="title" /></div>
+          </th>
+          <th pSortableColumn="provider" class="py-3 px-4 font-semibold text-left w-40">
+            <div class="flex items-center gap-1.5">Provider <p-sortIcon field="provider" /></div>
+          </th>
+          <th pSortableColumn="type" class="py-3 px-4 font-semibold text-left w-44">
+            <div class="flex items-center gap-1.5">Format <p-sortIcon field="type" /></div>
+          </th>
           <th class="py-3 px-4 font-semibold text-left">Target Competencies</th>
           <th class="py-3 px-4 font-semibold text-left w-32">Access</th>
-          <th class="py-3 px-4 font-semibold text-center w-28">Status</th>
+          <th pSortableColumn="active" class="py-3 px-4 font-semibold text-center w-28">
+            <div class="flex items-center justify-center gap-1.5">Status <p-sortIcon field="active" /></div>
+          </th>
           <th class="py-3 px-4 font-semibold text-right w-48">Actions</th>
         </tr>
       </ng-template>
@@ -236,13 +250,23 @@
       <ng-template #emptymessage>
         <tr>
           <td colspan="7" class="p-8 text-center">
-            <app-empty-state
-              title="No Learning Resources Found"
-              description="Add verified external material to start mapping curriculum content to technical competencies."
-              actionLabel="Add Resource"
-              icon="pi pi-book"
-              (actionClick)="openResource()">
-            </app-empty-state>
+            @if (isFiltered()) {
+              <app-empty-state
+                title="No Resources Match These Filters"
+                description="Adjust the search term, delivery format, difficulty level or status to widen the catalog view."
+                actionLabel="Clear Filters"
+                icon="pi pi-filter-slash"
+                (actionClick)="clearFilters()">
+              </app-empty-state>
+            } @else {
+              <app-empty-state
+                title="No Learning Resources Found"
+                description="Add verified external material to start mapping curriculum content to technical competencies."
+                actionLabel="Add Resource"
+                icon="pi pi-book"
+                (actionClick)="openResource()">
+              </app-empty-state>
+            }
           </td>
         </tr>
       </ng-template>

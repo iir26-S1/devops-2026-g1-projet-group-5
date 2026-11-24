@@ -31,6 +31,16 @@
           <p class="m-0 text-sm leading-6 text-surface-600">Use the credentials linked to your learner or administrator account.</p>
         </div>
 
+        @if (sessionNotice()) {
+          <div class="mb-6 flex items-start gap-3 rounded-sm border border-blue-300 bg-surface-0 p-4 text-sm text-blue-900" role="status" aria-live="polite">
+            <i class="pi pi-info-circle mt-0.5" aria-hidden="true"></i>
+            <div>
+              <p class="m-0 font-semibold">Sign in required</p>
+              <p class="mb-0 mt-1 leading-5">{{ sessionNotice() }}</p>
+            </div>
+          </div>
+        }
+
         @if (authenticationError()) {
           <div
             class="mb-6 flex items-start gap-3 border border-red-200 bg-red-50 p-4 text-sm text-red-800"

@@ -3,6 +3,7 @@ package io.skillgap.backend.catalog.service;
 import io.skillgap.backend.catalog.domain.LearningResource;
 import io.skillgap.backend.catalog.mapper.LearningResourceMapper;
 import io.skillgap.backend.catalog.repository.LearningResourceRepository;
+import io.skillgap.backend.catalog.web.dto.ResourceFilter;
 import io.skillgap.backend.catalog.web.dto.ResourceRequest;
 import io.skillgap.backend.catalog.web.dto.ResourceResponse;
 import io.skillgap.backend.common.error.DuplicateResourceException;
@@ -16,6 +17,8 @@ import java.util.Locale;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,13 +33,27 @@ public class LearningResourceService {
     private final LearningResourceMapper mapper;
 
     @Transactional(readOnly = true)
-    public List<ResourceResponse> publicResources() {
-        return mapper.toResourceResponses(resources.findActiveWithSkills());
+    public Page<ResourceResponse> publicResources(Pageable pageable) {
+        return mapper.toResourcePage(loadSkills(resources.findByActiveTrue(pageable)));
     }
 
     @Transactional(readOnly = true)
-    public List<ResourceResponse> adminResources() {
-        return mapper.toResourceResponses(resources.findAllWithSkills());
+    public Page<ResourceResponse> adminResources(Pageable pageable, ResourceFilter filter) {
+        return mapper.toResourcePage(loadSkills(resources.search(
+            toSearchPattern(filter.search()),
+            filter.type(),
+            filter.difficulty(),
+            filter.active(),
+            pageable
+        )));
+    }
+
+    private Page<LearningResource> loadSkills(Page<LearningResource> page) {
+        List<Long> ids = page.getContent().stream().map(LearningResource::getId).toList();
+        if (!ids.isEmpty()) {
+            resources.findWithSkillsByIdIn(ids);
+        }
+        return page;
     }
 
     public ResourceResponse create(ResourceRequest request) {
@@ -49,7 +66,7 @@ public class LearningResourceService {
             request.title().trim(),
             url,
             request.provider().trim(),
-            request.description(),
+            normalizeDescription(request.description()),
             request.type(),
             request.difficulty(),
             request.language().trim().toLowerCase(Locale.ROOT),
@@ -71,7 +88,7 @@ public class LearningResourceService {
             request.title().trim(),
             url,
             request.provider().trim(),
-            request.description(),
+            normalizeDescription(request.description()),
             request.type(),
             request.difficulty(),
             request.language().trim().toLowerCase(Locale.ROOT),
@@ -106,9 +123,54 @@ public class LearningResourceService {
             if (!"http".equals(normalizedScheme) && !"https".equals(normalizedScheme)) {
                 throw new IllegalArgumentException("Resource URL must use the HTTP or HTTPS scheme");
             }
-            return value;
+            return trimTrailingSlashes(value);
         } catch (URISyntaxException exception) {
             throw new IllegalArgumentException("Resource URL is not a valid URI", exception);
         }
+    }
+
+    private String trimTrailingSlashes(String value) {
+        int end = value.length();
+        int query = value.indexOf('?');
+        int fragment = value.indexOf('#');
+        if (query >= 0) {
+            end = Math.min(end, query);
+        }
+        if (fragment >= 0) {
+            end = Math.min(end, fragment);
+        }
+        int pathStart = value.indexOf('/', value.indexOf("://") + 3);
+        if (pathStart < 0 || pathStart >= end) {
+            return value;
+        }
+        String prefix = value.substring(0, pathStart);
+        String path = value.substring(pathStart, end);
+        while (path.length() > 1 && path.endsWith("/")) {
+            path = path.substring(0, path.length() - 1);
+        }
+        return prefix + path + value.substring(end);
+    }
+
+    private String normalizeDescription(String description) {
+        if (description == null) {
+            return null;
+        }
+        String trimmed = description.trim();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    private String toSearchPattern(String search) {
+        if (search == null) {
+            return null;
+        }
+        String trimmed = search.trim().toLowerCase(Locale.ROOT);
+        if (trimmed.isEmpty()) {
+            return null;
+        }
+        String escaped = trimmed
+            .replace("!", "!!")
+            .replace("%", "!%")
+            .replace("_", "!_");
+        return "%" + escaped + "%";
     }
 }

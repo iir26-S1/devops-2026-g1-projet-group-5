@@ -20,14 +20,14 @@ public class JwtTokenService {
     private final JwtProperties properties;
 
     public String createToken(AuthenticatedUserPrincipal principal) {
-        return createToken(principal.id(), principal.email(), principal.role().name());
+        return createToken(principal.id(), principal.email(), principal.role().name(), principal.securityVersion());
     }
 
     public String createToken(UserAccount user) {
-        return createToken(user.getId(), user.getEmail(), user.getRole().name());
+        return createToken(user.getId(), user.getEmail(), user.getRole().name(), user.getSecurityVersion());
     }
 
-    private String createToken(Long userId, String email, String role) {
+    private String createToken(Long userId, String email, String role, long securityVersion) {
         Instant issuedAt = Instant.now();
         Instant expiresAt = issuedAt.plusSeconds(properties.expirationSeconds());
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
@@ -39,6 +39,7 @@ public class JwtTokenService {
                 .subject(userId.toString())
                 .claim("email", email)
                 .claim("role", role)
+                .claim("securityVersion", securityVersion)
                 .build();
         return jwtEncoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
     }

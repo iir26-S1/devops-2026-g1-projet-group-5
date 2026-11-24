@@ -36,6 +36,7 @@ export class LoginComponent {
 
   readonly submitting = signal(false);
   readonly authenticationError = signal<string | null>(null);
+  readonly sessionNotice = signal<string | null>(null);
   readonly form: LoginForm = new FormGroup({
     email: new FormControl('', {
       nonNullable: true,
@@ -48,6 +49,9 @@ export class LoginComponent {
   });
 
   constructor() {
+    if (this.route.snapshot.queryParamMap.get('reason') === 'session-invalidated') {
+      this.sessionNotice.set('Your access permissions changed. Sign in again to continue.');
+    }
     this.destroyRef.onDestroy(() => {
       this.destroyed = true;
     });
