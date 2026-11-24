@@ -16,6 +16,7 @@ from conftest import (
 from skillgap_evaluation import (
     AcceptancePolicy,
     DatasetValidationError,
+    EvaluationRegistryError,
     EvaluationRequest,
     FeatureContract,
     FeatureContractError,
@@ -171,12 +172,18 @@ def test_rejected_candidate_never_reaches_the_registry(fixture_contract) -> None
         run_evaluation(_request(fixture_contract, candidate_path=WEAK_MODEL), publisher)
 
 
-def test_registry_publication_without_us16_is_reported_as_blocked(fixture_contract) -> None:
-    publisher = MlflowRegistryPublisher(model_name="skillgap-candidate", semantic_version="v1.0.0")
+def test_registry_publication_reports_unknown_model_explicitly(fixture_contract) -> None:
+    """US-16 is available now; an unknown model must fail with an explicit registry error."""
+
+    publisher = MlflowRegistryPublisher(
+        model_name="skillgap-absent-model",
+        semantic_version="v1.0.0",
+        tracking_uri="sqlite:///nonexistent-local-store.db",
+    )
     outcome = run_evaluation(_request(fixture_contract), NullPublisher())
 
     assert outcome.decision.approved is True
-    with pytest.raises(PublisherError):
+    with pytest.raises(EvaluationRegistryError, match="Unable to resolve model"):
         publisher.publish(outcome.record, outcome.decision)
 
 
@@ -189,13 +196,24 @@ def test_null_publisher_records_without_writing_files(fixture_contract, tmp_path
     assert not any(tmp_path.iterdir())
 
 
-def test_registry_approval_requires_artifact_level_verification(fixture_contract) -> None:
-    """An externally supplied contract protects evaluation but cannot authorize publication."""
+def test_registry_approval_refused_for_local_file_candidate(fixture_contract) -> None:
+    """A local file cannot be proven to be the registry artifact, so approval is refused."""
 
     publisher = RecordingRegistryPublisher()
 
-    with pytest.raises(FeatureContractError, match="Registry approval refused"):
+    with pytest.raises(FeatureContractError, match="local candidate file was evaluated"):
         run_evaluation(_request(fixture_contract), publisher)
+
+    assert publisher.published == []
+
+
+def test_registry_approval_refused_without_any_contract() -> None:
+    """No artifact metadata and no contract: the order is unverifiable, so nothing publishes."""
+
+    publisher = RecordingRegistryPublisher()
+
+    with pytest.raises(FeatureContractError, match="does not expose feature metadata"):
+        run_evaluation(_request(None), publisher)
 
     assert publisher.published == []
 
@@ -241,13 +259,14 @@ def test_evaluation_is_reproducible_across_repeated_runs(fixture_contract) -> No
     assert first.decision.to_record() == second.decision.to_record()
 
 
-def test_recording_registry_publisher_refuses_explicit_only_contract(fixture_contract) -> None:
-    """The recorder implements the registry capability, so it inherits the same guard."""
+def test_recording_registry_refuses_local_file_without_artifact_metadata(fixture_contract) -> None:
+    """Local-file evaluation may still pass the gate, but never authorizes a registry tag."""
 
     publisher = RecordingRegistryPublisher()
 
-    with pytest.raises(FeatureContractError, match="Registry approval refused"):
+    with pytest.raises(FeatureContractError, match="local candidate file was evaluated"):
         run_evaluation(_request(fixture_contract), publisher)
+
     assert publisher.published == []
 
 

@@ -13,6 +13,7 @@ import json
 import sys
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -43,7 +44,28 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Evaluate a candidate model against a baseline before packaging (US-17).",
     )
-    parser.add_argument("--candidate", type=Path, required=True, help="Candidate model (joblib).")
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument(
+        "--candidate",
+        type=Path,
+        default=None,
+        help="Candidate model file (joblib). Use for evaluation without registry publication.",
+    )
+    source.add_argument(
+        "--registry-model",
+        dest="registry_model",
+        default=None,
+        help=(
+            "Registered model name. Evaluates the artifact of the resolved semantic version "
+            "and is the only mode allowed with --publish-registry."
+        ),
+    )
+    parser.add_argument(
+        "--registry-semantic-version",
+        dest="registry_semantic_version",
+        default=None,
+        help="Semantic version of the registered candidate (required with --registry-model).",
+    )
     parser.add_argument("--baseline", type=Path, required=True, help="Baseline model (joblib).")
     parser.add_argument(
         "--dataset",
@@ -121,11 +143,29 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         return EXIT_INVALID
 
+    if arguments.registry_model and not arguments.registry_semantic_version:
+        print(
+            "Invalid configuration: --registry-model requires --registry-semantic-version",
+            file=sys.stderr,
+        )
+        return EXIT_INVALID
+
+    if arguments.publish_registry and not arguments.registry_model:
+        print(
+            "Invalid configuration: --publish-registry evaluates the registry artifact; use "
+            "--registry-model and --registry-semantic-version instead of --candidate",
+            file=sys.stderr,
+        )
+        return EXIT_INVALID
+
     try:
         contracts = _load_contracts(arguments)
         outcome = run_evaluation(
             request=EvaluationRequest(
                 candidate_path=arguments.candidate,
+                registry_model_name=arguments.registry_model,
+                registry_semantic_version=arguments.registry_semantic_version,
+                mlflow_client=_registry_client(arguments) if arguments.registry_model else None,
                 baseline_path=arguments.baseline,
                 dataset_path=arguments.dataset,
                 training_path=arguments.training_data,
@@ -163,6 +203,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(json.dumps({"publishedTo": published_to}, sort_keys=True))
 
     return outcome.exit_code
+
+
+def _registry_client(arguments: argparse.Namespace) -> Any:
+    """Build the MLflow client used to resolve the registered candidate."""
+
+    from mlflow.tracking import MlflowClient
+
+    return MlflowClient(tracking_uri=arguments.tracking_uri)
 
 
 def _load_contracts(arguments: argparse.Namespace) -> tuple[FeatureContract | None, FeatureContract | None]:

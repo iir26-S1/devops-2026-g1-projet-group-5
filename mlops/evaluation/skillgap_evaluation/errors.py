@@ -27,3 +27,11 @@ class PublisherError(EvaluationError):
 
 class FeatureContractError(EvaluationError):
     """Raised when a model's expected feature layout cannot be verified."""
+
+
+class EvaluationRegistryError(EvaluationError):
+    """Raised when a registry publication cannot be completed or verified.
+
+    Distinct from ``PublisherError`` so a caller can tell a refused approval (gate or
+    feature-contract decision) apart from a failed MLflow interaction.
+    """

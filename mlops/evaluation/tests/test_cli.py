@@ -178,15 +178,34 @@ def test_cli_reports_invalid_threshold(tmp_path: Path, capsys) -> None:
     assert "Accuracy threshold" in captured.err
 
 
-def test_rejected_run_refuses_registry_publication(tmp_path: Path, capsys) -> None:
+def test_publish_registry_requires_registry_source(tmp_path: Path, capsys) -> None:
+    """A local file cannot authorize a registry tag: the CLI demands the registry source."""
+
     exit_code = main(
         _args(tmp_path / "r.json", candidate=WEAK_MODEL)
         + ["--publish-registry", "--model-name", "skillgap-candidate", "--semantic-version", "v0.0.1"]
     )
 
     captured = capsys.readouterr()
-    assert exit_code == EXIT_REJECTED
-    assert "registry publication refused" in captured.err
+    assert exit_code == EXIT_INVALID
+    assert "--publish-registry evaluates the registry artifact" in captured.err
+
+
+def test_registry_model_requires_semantic_version(tmp_path: Path, capsys) -> None:
+    exit_code = main(
+        [
+            "--registry-model",
+            "skillgap-candidate",
+            "--baseline",
+            str(BASELINE_MODEL),
+            "--report",
+            str(tmp_path / "r.json"),
+        ]
+    )
+
+    captured = capsys.readouterr()
+    assert exit_code == EXIT_INVALID
+    assert "--registry-semantic-version" in captured.err
 
 
 def test_cli_evidence_file_contains_gate_reasons(tmp_path: Path) -> None:

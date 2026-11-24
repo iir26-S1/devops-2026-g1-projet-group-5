@@ -1,5 +1,11 @@
 """Automated candidate evaluation and baseline gatekeeping (US-17)."""
 
+from .candidate_source import (
+    CANDIDATE_SOURCE_LOCAL,
+    CANDIDATE_SOURCE_REGISTRY,
+    ResolvedCandidate,
+    load_registry_candidate,
+)
 from .dataset import (
     EvaluationDataset,
     assert_split_is_disjoint,
@@ -9,6 +15,7 @@ from .dataset import (
 from .errors import (
     DatasetValidationError,
     EvaluationError,
+    EvaluationRegistryError,
     FeatureContractError,
     GateRejectedError,
     MetricsValidationError,
@@ -35,6 +42,13 @@ from .gate import (
     GateDecision,
     evaluate_gate,
 )
+from .identity import (
+    ModelIdentity,
+    assert_same_model,
+    build_probe,
+    fingerprint_model,
+    fingerprint_predictions,
+)
 from .metrics import EvaluationMetrics, compute_metrics, validate_metrics
 from .models import LoadedModel, load_joblib_model, wrap_model
 from .policy import (
@@ -43,6 +57,7 @@ from .policy import (
     DEFAULT_ACCURACY_THRESHOLD,
     EVALUATION_RECORD_KIND,
     MINIMUM_BASELINE_IMPROVEMENT,
+    WITHDRAWN_STATUS,
     AcceptancePolicy,
 )
 from .publisher import (
@@ -52,12 +67,15 @@ from .publisher import (
     NullPublisher,
     RecordingRegistryPublisher,
     RegistryPublisher,
+    resolve_registry_version,
+    verify_approval_tag,
 )
 from .runner import EvaluationOutcome, EvaluationRequest, run_evaluation
 
 __all__ = [
     "APPROVAL_STATUS_TAG",
     "APPROVED_STATUS",
+    "WITHDRAWN_STATUS",
     "CONTRACT_ORIGIN_ARTIFACT",
     "CONTRACT_ORIGIN_EXPLICIT",
     "DECISION_APPROVED",
@@ -70,6 +88,8 @@ __all__ = [
     "REASON_BASELINE_NOT_BEATEN",
     "REASON_THRESHOLD_BELOW",
     "AcceptancePolicy",
+    "CANDIDATE_SOURCE_LOCAL",
+    "CANDIDATE_SOURCE_REGISTRY",
     "CandidateEvaluation",
     "DatasetValidationError",
     "EvaluationDataset",
@@ -77,6 +97,7 @@ __all__ = [
     "EvaluationMetrics",
     "EvaluationOutcome",
     "EvaluationPublisher",
+        "EvaluationRegistryError",
     "EvaluationRequest",
     "FeatureContract",
     "FeatureContractError",
@@ -87,21 +108,30 @@ __all__ = [
     "LoadedModel",
     "MetricsValidationError",
     "MlflowRegistryPublisher",
+        "ModelIdentity",
     "ModelLoadError",
     "NullPublisher",
     "PublisherError",
     "RecordingRegistryPublisher",
+    "ResolvedCandidate",
     "RegistryPublisher",
     "ResolvedFeatureContract",
     "assert_contract_matches_dataset",
+        "assert_same_model",
     "assert_split_is_disjoint",
+        "build_probe",
     "compute_dataset_digest",
     "compute_metrics",
     "evaluate_gate",
+        "fingerprint_model",
+        "fingerprint_predictions",
     "load_evaluation_dataset",
     "load_joblib_model",
+    "load_registry_candidate",
     "resolve_contract",
+        "resolve_registry_version",
     "run_evaluation",
     "validate_metrics",
+        "verify_approval_tag",
     "wrap_model",
 ]

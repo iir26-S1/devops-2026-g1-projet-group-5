@@ -4,27 +4,24 @@ This directory evaluates a candidate model against a reference baseline on a hel
 split and decides whether it may move to the packaging stage. It is the quality gate
 between training (US-08) and deployment.
 
-## Status: not a production deployment protection yet
+## Status
 
 | Capability | Status |
 |---|---|
 | Evaluation logic, gate rule, exit codes, leakage and feature-order checks | **Operational** |
 | JSON evidence of every decision | **Operational** |
-| CI job that fails on a rejected candidate | **Operational** (tested with synthetic fixtures) |
-| **Tagging the real candidate version `candidate-approved` in MLflow** | **Blocked by US-16 (PR #65)** |
-| **Validating the real US-08 candidate against a real baseline** | **Blocked by US-08 / product baseline** |
+| CI job that fails on a rejected candidate | **Operational** (synthetic self-test) |
+| Tagging the exact candidate version `candidate-approved` in MLflow | **Operational** (US-16 merged) |
+| Reading the approval tag back to verify the write | **Operational** |
+| Validating the real US-08 candidate against a real baseline | **Pending US-08** |
 
-The CI job evaluates `fixtures/candidate_approved.joblib`, a **synthetic demonstration
-model**. A green CI run proves the gate mechanism works; it does **not** prove that any
-SkillGap model is safe to deploy. Treat it as a technical self-test, not as a release
-control.
+Scope: **US-17 only**. US-16 owns registration and semantic versions; US-17 writes the
+approval decision onto an existing version. Nothing here registers, promotes, deploys or
+archives a model.
 
-Scope: **US-17 only**. Registry persistence belongs to US-16 (PR #65) and is wired but
-dormant until that PR merges. Nothing here registers, promotes or deploys a model.
-
-> The committed fixtures are **synthetic**. Their accuracy numbers exercise the gate
-> mechanism; they are **not** SkillGap recommendation-model performance. The real
-> candidate comes from the US-08 pipeline on a separate branch.
+> The CI gate and every committed fixture are **synthetic**. They exercise the acceptance
+> mechanism and its MLflow wiring; their accuracy numbers are **not** SkillGap
+> recommendation-model performance. A green run does not certify the business model.
 
 ```text
 mlops/evaluation/
@@ -34,7 +31,7 @@ mlops/evaluation/
 │   ├── models.py                  joblib candidate/baseline loading
 │   ├── gate.py                    Acceptance decision and rejection reasons
 │   ├── policy.py                  Threshold (0.82) and approval status constants
-│   ├── publisher.py               Evidence publisher + deferred US-16 adapter
+│   ├── publisher.py               Evidence publisher + MLflow approval adapter
 │   ├── runner.py                  Orchestration of one evaluation
 │   └── errors.py                  Explicit error hierarchy
 ├── run_candidate_evaluation.py    CLI with CI exit codes
@@ -203,51 +200,120 @@ missing model/dataset, invalid metrics, corrupt artifact, leakage detection, pub
 refusal on rejection, CI failure exit code, reproducibility across runs, and preservation
 of the production model (rejections never reach the registry).
 
-## 7. US-16 integration (deferred)
+## 7. US-16 integration (implemented)
 
-US-16 (PR #65) owns the MLflow Model Registry. This branch does **not** import
-`skillgap_mlops`; activation happens after that PR merges.
+US-16 owns the MLflow Model Registry: registration, semantic versions and lookup.
+US-17 only *writes an approval decision* onto a version that already exists. No registry
+logic is duplicated.
 
-The seam is already implemented: `MlflowRegistryPublisher` imports `skillgap_mlops`
-lazily and, on approval only, resolves the version through
-`ModelArtifactRegistry.find_by_semantic_version` (no duplicated registry logic) before
-writing these tags:
+### Two evaluation modes
+
+| Mode | When | What is scored | Registry approval |
+|---|---|---|---|
+| **Registry** (`--registry-model` + `--registry-semantic-version`) | before packaging | the artifact loaded from that exact version | **allowed** |
+| **Local file** (`--candidate`) | offline review, ad-hoc checks | the local joblib file | **refused** |
+
+In registry mode the version is resolved once and the loaded estimator is scored directly,
+so the tagged version is the evaluated version by construction rather than by inference.
+A local file cannot authorize a registry approval: its content is not provably the stored
+artifact.
+
+`MlflowRegistryPublisher` then performs, on approval only:
+
+1. resolve the registry version from the requested semantic version through
+   `ModelArtifactRegistry.find_by_semantic_version`;
+2. verify the loaded artifact matches the evaluated candidate (behavioural fingerprint);
+3. write the proof tags, then `candidate-approved` **last**;
+4. read the status back; on mismatch, withdraw it and report if withdrawal fails.
+
+Tags written on the targeted version:
 
 | Tag | Value |
 |---|---|
 | `skillgap.candidate_status` | `candidate-approved` |
+| `skillgap.evaluation.model_name` | registered model name |
+| `skillgap.evaluation.semantic_version` | reviewed semantic version |
 | `skillgap.evaluation.dataset_sha256` | digest used for the decision |
 | `skillgap.evaluation.candidate_accuracy` | approved candidate accuracy |
 | `skillgap.evaluation.baseline_accuracy` | baseline accuracy on the same split |
+| `skillgap.evaluation.feature_contract` | `<schemaId>@<schemaVersion>` verified |
+| `skillgap.evaluation.feature_contract_origin` | `model-metadata` or `explicit-contract` |
+| `skillgap.evaluation.model_fingerprint` | SHA-256 of the identity probe predictions |
 
-Until US-16 merges, `--publish-registry` fails with an explicit
-`PublisherError` stating the dependency is missing. Rejections never call the registry, so
-production versions and aliases cannot be modified by a failed candidate.
+### Model identity: the evaluated model must BE the registered model
 
-### Registry approval requires artifact-level verification
+The evaluation scores a local joblib file; the tag lands on a registry version. Those are
+different objects, so an approval could otherwise certify a version that contains a
+different model.
 
-An externally supplied contract protects **evaluation**: it guarantees the dataset columns
-match what the operator declares. It does **not** prove the serialized model agrees with
-that declaration. Registry approval therefore requires the stronger guarantee:
+The strongest guarantee comes from the evaluation mode itself: in registry mode the model
+is loaded from the resolved version and scored, so the approval applies to the artifact it
+measured.
 
-| Contract origin | Evaluation allowed | Registry approval |
+A behavioural fingerprint is kept as a secondary check. It hashes predictions on a fixed
+probe (the first 128 rows of the evaluation split) for the scored model and for the
+artifact loaded from the registry. This detects divergence, but it is **not** cryptographic
+identity: two different models that agree on the probe would agree here too, which is why
+it is never the sole basis for an approval. Byte-level comparison is unusable because
+MLflow re-serializes scikit-learn models.
+
+
+### Production safety invariants
+
+| Invariant | How it is enforced |
+|---|---|
+| A rejected candidate is never tagged | `publish()` raises `PublisherError` before any registry call |
+| The tagged version is the evaluated model | registry mode scores the artifact it will tag |
+| A local file cannot authorize a tag | `_require_verifiable_contract` refuses non-registry sources |
+| Production versions are never replaced, deleted or archived | only `set_model_version_tag` is used; no alias/stage/delete API appears |
+| The tag targets the right version | resolved once from the semantic version, never "latest" |
+| A write failure fails explicitly | registry errors raise `EvaluationRegistryError` |
+| A crash cannot leave a bare approval | proof tags written first, `candidate-approved` last |
+| A lost approval write is withdrawn | status read back; on mismatch the status is overwritten and re-checked |
+| A failed withdrawal is never silent | the error states the version may still read approved |
+
+MLflow offers no multi-tag transaction. These guarantees are ordered writes plus
+verification, not atomicity; the code never claims otherwise.
+
+### Feature contract and registry approval
+
+Verification means the dataset columns were checked against a declared order. The order may
+come from the artifact (`feature_names_in_`) or from a **versioned external contract**.
+Either way the provenance is stored in the approval tags, so an approval backed by an
+external contract stays traceable to that exact schema and version.
+
+| Contract origin | Evaluation | Registry approval |
 |---|---|---|
 | `model-metadata` (`feature_names_in_` on the artifact) | yes | **yes** |
-| `explicit-contract` (CLI or request) | yes | **refused** |
-| none available | **no** (aborts) | no |
+| `explicit-contract` (CLI `--feature-contract` or request) | yes | **yes** (origin tagged) |
+| none available | **no** (aborts before scoring) | no |
 
-This is recorded as `featureContractArtifactVerified` in the evidence JSON. The rationale:
-a published `candidate-approved` tag must be traceable to the artifact's own feature
-metadata, otherwise a mislabelled contract could authorize an unusable model.
+An approval whose order could not be verified at all is impossible: `resolve_contract`
+raises before any metric exists.
 
-### Blocked until US-16 merges
+### Local registry for tests and demos
 
-- tagging the candidate version as `candidate-approved` inside MLflow;
-- end-to-end validation that the registry tag is readable by downstream US-08 serving;
-- a CI job that publishes to a real tracking server.
+Integration tests run against an isolated SQLite store created in `tmp_path`. To reproduce
+the flow manually, register a model first (US-16), then evaluate that registry version:
 
-The evaluation logic, gate, exit codes, leakage checks and JSON evidence are complete and
-tested on this branch.
+```bash
+export SKILLGAP_MLFLOW_TRACKING_URI="sqlite:///$(pwd)/mlops/evaluation/reports/local.db"
+
+# Registry mode: scores the stored artifact and may publish the approval
+python run_candidate_evaluation.py \
+  --registry-model <registered-name> --registry-semantic-version v1.0.0 \
+  --baseline <baseline.joblib> --dataset <held-out.csv> \
+  --feature-contract <contract.json> \
+  --publish-registry --tracking-uri "$SKILLGAP_MLFLOW_TRACKING_URI"
+
+# Local-file mode: evaluation only, never publishes
+python run_candidate_evaluation.py \
+  --candidate <candidate.joblib> --baseline <baseline.joblib> --dataset <held-out.csv> \
+  --feature-contract <contract.json>
+```
+
+`--publish-registry` requires registry mode plus `--model-name` and `--semantic-version`;
+the version must already be registered by US-16.
 
 ## 8. CI integration
 

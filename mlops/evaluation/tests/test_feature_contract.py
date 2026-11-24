@@ -304,10 +304,12 @@ def test_candidate_and_baseline_are_both_checked(fixture_contract) -> None:
     assert frame_model_with_metadata.resolve(None).origin == "model-metadata"
 
 
-def test_registry_approval_refused_for_explicit_only_contract(fixture_contract) -> None:
+def test_registry_approval_refused_for_local_file_with_external_contract(fixture_contract) -> None:
+    """An external contract verifies columns, not provenance: local files cannot be approved."""
+
     publisher = RecordingRegistryPublisher()
 
-    with pytest.raises(FeatureContractError, match="Registry approval refused"):
+    with pytest.raises(FeatureContractError, match="local candidate file was evaluated"):
         run_evaluation(
             EvaluationRequest(
                 candidate_path=APPROVED_MODEL,
@@ -318,6 +320,7 @@ def test_registry_approval_refused_for_explicit_only_contract(fixture_contract) 
             ),
             publisher,
         )
+
     assert publisher.published == []
 
 
