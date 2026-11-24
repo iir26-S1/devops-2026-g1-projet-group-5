@@ -1,0 +1,30 @@
+{
+  "schemaId": "skillgap.synthetic.evaluation.features",
+  "schemaVersion": 1,
+  "features": [
+    {
+      "name": "current_level",
+      "dtype": "integer"
+    },
+    {
+      "name": "target_level",
+      "dtype": "integer"
+    },
+    {
+      "name": "deficit",
+      "dtype": "integer"
+    },
+    {
+      "name": "exercise_minutes",
+      "dtype": "integer"
+    },
+    {
+      "name": "prior_completions",
+      "dtype": "integer"
+    }
+  ],
+  "target": {
+    "name": "label",
+    "dtype": "integer"
+  }
+}
