@@ -12,6 +12,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -39,6 +40,13 @@ public class UserAccount {
     @Column(name = "role", nullable = false, length = 20)
     private UserRole role;
 
+    @Version
+    @Column(name = "version", nullable = false, columnDefinition = "bigint default 0")
+    private Long version = 0L;
+
+    @Column(name = "security_version", nullable = false, columnDefinition = "bigint default 0")
+    private long securityVersion;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "target_job_id")
     private Job targetJob;
@@ -52,6 +60,11 @@ public class UserAccount {
 
     public void selectTargetJob(Job targetJob) {
         this.targetJob = targetJob;
+    }
+
+    public void changeRole(UserRole role) {
+        this.role = role;
+        this.securityVersion++;
     }
 
     public Long getTargetJobId() {
