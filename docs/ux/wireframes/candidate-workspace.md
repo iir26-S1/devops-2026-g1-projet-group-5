@@ -380,12 +380,14 @@ If the FastAPI ML recommendation engine encounters timeout or service degradatio
   - "Explore Other Roles" -> `/jobs`.
 
 ### 6.2 Content Hierarchy & Zoning
-1. **Wayfinding Zone:** Breadcrumbs (`Roles > DevOps Engineer > Diagnostic Results`).
+1. **Wayfinding Zone:** Breadcrumbs (`Professions > DevOps Engineer > Diagnostic Results`) and primary `Download report` trigger.
 2. **Readiness Summary Banner:**
-   - Role Title & Target Benchmark (e.g., `DevOps Engineer (L4)`).
-   - High-level readiness categorization (e.g., `Readiness Status: Action Required - 3 Critical Gaps, 2 Moderate Gaps, 2 Role Ready`).
-   - Session metadata: Completion timestamp, 18 questions answered, session identifier.
-3. **Primary Diagnostic Matrix Zone:** Granular competency breakdown ordered strictly by gap severity:
+   - Role Title & Target Benchmark (e.g., `DevOps Engineer diagnostic`).
+   - High-level readiness categorization (e.g., `3 OF 8 COMPETENCIES AT TARGET — 2 critical gaps · 3 moderate gaps · 3 benchmarks met`) paired with "How to read this report" formula guidance (`Delta = observed level - target level`).
+   - Session metadata: Completion timestamp, question count, session identifier.
+3. **Recommendation Provenance Banner (when US-08 provenance is attached):**
+   - Renders `ProvenanceIndicatorComponent` (`ML_MODEL` / `RULE_ENGINE`, `modelStatus`, `modelVersion`, `confidenceScore`) and a concise explanation of how gaps feed the prerequisite-ordered learning path.
+4. **Primary Diagnostic Matrix Zone:** Granular competency breakdown ordered strictly by gap severity:
    - **Critical Gaps** ($\ge 2$ levels below target): First in reading order.
    - **Moderate Gaps** ($= 1$ level below target): Second in reading order.
    - **Role Ready** (meets or exceeds target): Third in reading order.
@@ -396,9 +398,9 @@ If the FastAPI ML recommendation engine encounters timeout or service degradatio
      - Explicit signed numerical delta values (`[-2]`, `[-1]`, `[ 0]`).
      - Gap severity classification tag (`[!] CRITICAL GAP`, `[-] MODERATE GAP`, `[o] ROLE READY`).
      - Objective diagnostic rationale explaining why the score was assigned.
-4. **Action Zone:**
-   - Primary: `[ View Personalized Learning Path -> ]` (prominent).
-   - Secondary: `[ Retake Assessment ]` and `[ Back to Roles ]`.
+5. **Action Zone:**
+   - Primary: `[ Review learning path -> ]` (`/learning-path`).
+   - Secondary: `[ Retake Assessment ]` and `[ Back to Professions ]`.
 
 ### 6.3 Desktop Wireframe Layout (1440px)
 

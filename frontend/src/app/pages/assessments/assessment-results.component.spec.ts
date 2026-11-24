@@ -1,0 +1,143 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { BehaviorSubject, of, throwError } from 'rxjs';
+import { AssessmentResultsApiService } from '../../shared/data-access/assessment-results-api.service';
+import { AssessmentResultResponse } from '../../shared/domain/assessment-results.models';
+import { AssessmentResultsComponent } from './assessment-results.component';
+
+describe('AssessmentResultsComponent', () => {
+  let fixture: ComponentFixture<AssessmentResultsComponent>;
+  let component: AssessmentResultsComponent;
+  let apiSpy: jasmine.SpyObj<AssessmentResultsApiService>;
+  let paramMapSubject: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
+
+  const mockResult: AssessmentResultResponse = {
+    assessmentId: 1104,
+    targetJobId: 4,
+    targetJobTitle: 'Cloud Platform Engineer',
+    completedAt: '2026-11-04T14:32:00Z',
+    questionCount: 18,
+    overallScorePercent: 68,
+    overallReadinessIndex: 0.62,
+    atTargetCount: 1,
+    criticalGapsCount: 1,
+    moderateGapsCount: 1,
+    metBenchmarksCount: 1,
+    provenance: {
+      recommendationId: 'R-593',
+      recommendationSource: 'ML_MODEL',
+      modelStatus: 'ONLINE',
+      modelVersion: 'recommender-onnx-1.1.0',
+      confidenceScore: 0.86,
+      summary: 'Recommendation R-593 ranks gaps by role criticality, delta magnitude, and validated prerequisite order.',
+    },
+    skillScores: [
+      {
+        skillId: 3,
+        skillName: 'CI/CD reliability',
+        currentLevel: 4,
+        targetLevel: 4,
+        gap: 0,
+        severity: 'BENCHMARK_MET',
+        rationale: 'Promotion, rollback, and verification met the role baseline.',
+      },
+      {
+        skillId: 2,
+        skillName: 'Infrastructure as code',
+        currentLevel: 3,
+        targetLevel: 4,
+        gap: -1,
+        severity: 'MODERATE_GAP',
+        rationale: 'Module composition is sound; remote-state recovery remains inconsistent.',
+      },
+      {
+        skillId: 1,
+        skillName: 'Container orchestration',
+        currentLevel: 2,
+        targetLevel: 4,
+        gap: -2,
+        severity: 'CRITICAL_GAP',
+        rationale: 'Eviction lifecycles and probe-failure diagnosis need reinforcement.',
+      },
+    ],
+  };
+
+  beforeEach(async () => {
+    paramMapSubject = new BehaviorSubject(convertToParamMap({ id: '1104' }));
+    apiSpy = jasmine.createSpyObj<AssessmentResultsApiService>('AssessmentResultsApiService', ['getResults']);
+    apiSpy.getResults.and.returnValue(of(mockResult));
+
+    await TestBed.configureTestingModule({
+      imports: [AssessmentResultsComponent],
+      providers: [
+        provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            paramMap: paramMapSubject.asObservable(),
+            snapshot: { paramMap: convertToParamMap({ id: '1104' }) },
+          },
+        },
+        { provide: AssessmentResultsApiService, useValue: apiSpy },
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(AssessmentResultsComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  it('renders diagnostic header, readiness summary, provenance, and severity-sorted rows', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('Cloud Platform Engineer diagnostic');
+    expect(el.textContent).toContain('1 OF 3 COMPETENCIES AT TARGET');
+    expect(el.textContent).toContain('1 critical gaps');
+    expect(el.textContent).toContain('ML Recommendation Engine');
+    expect(el.textContent).toContain('Confidence: 86%');
+    expect(el.textContent).toContain('Recommendation R-593');
+
+    const headings = Array.from(el.querySelectorAll('app-competency-result-row h3')).map((h) =>
+      h.textContent?.trim()
+    );
+    expect(headings).toEqual([
+      'Container orchestration',
+      'Infrastructure as code',
+      'CI/CD reliability',
+    ]);
+  });
+
+  it('shows not-found state on HTTP 404', () => {
+    apiSpy.getResults.and.returnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+    paramMapSubject.next(convertToParamMap({ id: '9999' }));
+    fixture.detectChanges();
+
+    expect(component.state().status).toBe('not-found');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Diagnostic Report Not Found');
+  });
+
+  it('rejects non-positive assessment identifiers without calling API', () => {
+    apiSpy.getResults.calls.reset();
+    paramMapSubject.next(convertToParamMap({ id: 'invalid' }));
+    fixture.detectChanges();
+
+    expect(apiSpy.getResults).not.toHaveBeenCalled();
+    expect(component.state().status).toBe('not-found');
+  });
+
+  it('renders fail-fast error state and supports retry on server errors', () => {
+    apiSpy.getResults.and.returnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+    paramMapSubject.next(convertToParamMap({ id: '1104' }));
+    fixture.detectChanges();
+
+    expect(component.state().status).toBe('error');
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('Diagnostic Report Unavailable');
+
+    apiSpy.getResults.and.returnValue(of(mockResult));
+    component.retry();
+    fixture.detectChanges();
+    expect(component.state().status).toBe('ready');
+  });
+});
+
