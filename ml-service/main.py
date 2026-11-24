@@ -9,7 +9,18 @@ import numpy as np
 import onnxruntime as ort
 import redis.asyncio as aioredis
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
+
+from recommendation_features import (
+    BLOOM_MAP,
+    DIFFICULTY_MAP,
+    MAX_LEVEL,
+    MIN_LEVEL,
+    FeatureConstructionError,
+    SkillLevel,
+    build_feature_vector,
+)
+from model_provenance import ModelProvenance, build_provenance
 
 REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
 BASE_DIR = Path(__file__).resolve().parent
@@ -35,14 +46,6 @@ SKILL_ID_TO_NAME: dict[int, str] = {
 
 SKILL_NAME_TO_ID: dict[str, int] = {v.lower(): k for k, v in SKILL_ID_TO_NAME.items()}
 
-DIFFICULTY_MAP = {"BEGINNER": 1.0, "INTERMEDIATE": 2.0, "ADVANCED": 3.0}
-BLOOM_MAP = {
-    "L1_REMEMBER": 1.0,
-    "L2_UNDERSTAND": 2.0,
-    "L3_APPLY": 3.0,
-    "L4_ANALYZE": 4.0,
-    "L5_EVALUATE": 5.0,
-}
 
 redis_client: aioredis.Redis | None = None
 onnx_session: ort.InferenceSession | None = None
@@ -125,15 +128,64 @@ class GapPredictionResponse(BaseModel):
     priorityGaps: list[PriorityGapItem]
 
 
+class SkillLevelInput(BaseModel):
+    """A priority competency with the learner's measured and target levels (1-5)."""
+
+    skillId: int = Field(..., gt=0)
+    currentLevel: int = Field(..., ge=MIN_LEVEL, le=MAX_LEVEL)
+    targetLevel: int = Field(..., ge=MIN_LEVEL, le=MAX_LEVEL)
+
+
 class LearningPathRequest(BaseModel):
-    learnerId: int
-    prioritySkillIds: list[int]
-    maxRecommendations: int = 5
+    learnerId: int = Field(..., gt=0)
+    prioritySkills: list[SkillLevelInput] = Field(
+        ...,
+        description=(
+            "Priority competencies with measured and target levels. Required: a "
+            "recommendation cannot be produced without knowing the learner's profile."
+        ),
+    )
+    learnerSkills: list[int] = Field(
+        ...,
+        description=(
+            "Skill ids the learner already holds. Required and explicit: an empty list "
+            "means the learner holds none, which is different from not knowing. Omitting "
+            "it is rejected because prerequisite_met would otherwise be fabricated."
+        ),
+    )
+    maxRecommendations: int = Field(default=5, ge=1, le=50)
+
+    @model_validator(mode="after")
+    def validate_skills(self) -> "LearningPathRequest":
+        seen: set[int] = set()
+        duplicates: list[int] = []
+        for entry in self.prioritySkills:
+            if entry.skillId in seen:
+                duplicates.append(entry.skillId)
+            seen.add(entry.skillId)
+            if entry.currentLevel > entry.targetLevel:
+                raise ValueError(
+                    f"Skill {entry.skillId}: currentLevel {entry.currentLevel} cannot exceed "
+                    f"targetLevel {entry.targetLevel}"
+                )
+        if duplicates:
+            raise ValueError(f"Duplicate priority skills: {sorted(set(duplicates))}")
+
+        unknown = sorted(sid for sid in seen if sid not in SKILL_ID_TO_NAME)
+        if unknown:
+            raise ValueError(f"Unknown skill ids: {unknown}")
+
+        unknown_learner = sorted(sid for sid in self.learnerSkills if sid not in SKILL_ID_TO_NAME)
+        if unknown_learner:
+            raise ValueError(f"Unknown learner skill ids: {unknown_learner}")
+
+        return self
 
 
 class CourseRecommendation(BaseModel):
     courseId: str
     title: str
+    provider: str
     targetSkillId: int
     estimatedHours: int
     difficulty: str
@@ -142,6 +194,9 @@ class CourseRecommendation(BaseModel):
 
 class LearningPathResponse(BaseModel):
     learnerId: int
+    recommendationSource: str
+    modelStatus: str
+    modelVersion: str
     recommendations: list[CourseRecommendation]
 
 
@@ -152,7 +207,8 @@ async def check_health() -> HealthStatus:
             await redis_client.ping()
         except Exception:
             pass
-    return HealthStatus(status="healthy", modelVersion="v1.0.0")
+    provenance = build_provenance(session_active=onnx_session is not None, artifact_path=MODEL_ONNX_PATH)
+    return HealthStatus(status="healthy", modelVersion=provenance.model_version)
 
 
 @app.post("/api/v1/predict-gaps", response_model=GapPredictionResponse)
@@ -203,71 +259,150 @@ async def predict_skill_gaps(request: GapPredictionRequest) -> GapPredictionResp
     if redis_client is not None:
         try:
             await redis_client.setex(cache_key, 3600, response.model_dump_json())
-        except Exception:
-            pass
+        except Exception as error:
+            raise HTTPException(
+                status_code=503,
+                detail=f"Recommendation computed but could not be cached: {error}",
+            ) from error
 
     return response
 
 
+def _provenance_record() -> dict[str, str]:
+    """Live provenance for this response, derived from the active session and artifact."""
+
+    provenance: ModelProvenance = build_provenance(
+        session_active=onnx_session is not None,
+        artifact_path=MODEL_ONNX_PATH,
+    )
+    return provenance.to_record()
+
+
+def _empty_path(learner_id: int) -> LearningPathResponse:
+    """Return an empty path that still carries honest provenance."""
+
+    return LearningPathResponse(
+        learnerId=learner_id,
+        recommendations=[],
+        **_provenance_record(),
+    )
+
+
+async def _read_cached_path(cache_key: str) -> LearningPathResponse | None:
+    """Read a cached recommendations payload, reporting corruption instead of ignoring it."""
+
+    if redis_client is None:
+        return None
+    try:
+        cached_json = await redis_client.get(cache_key)
+    except Exception as error:
+        raise HTTPException(
+            status_code=503,
+            detail=f"Recommendation cache is unavailable: {error}",
+        ) from error
+
+    if cached_json is None:
+        return None
+    try:
+        return LearningPathResponse(**json.loads(cached_json))
+    except (ValueError, TypeError) as error:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Cached recommendation payload is corrupt for key {cache_key}: {error}",
+        ) from error
+
+
 @app.post("/api/v1/recommend-learning-path", response_model=LearningPathResponse)
 async def recommend_learning_path(request: LearningPathRequest) -> LearningPathResponse:
-    if not request.prioritySkillIds:
-        return LearningPathResponse(learnerId=request.learnerId, recommendations=[])
+    if not request.prioritySkills:
+        return _empty_path(request.learnerId)
 
-    sorted_skills = ",".join(str(s) for s in sorted(request.prioritySkillIds))
-    cache_key = f"recs:{request.learnerId}:{sorted_skills}:{request.maxRecommendations}"
+    # Cache identity must cover the whole profile. `prioritySkills` alone is not enough:
+    # `learnerSkills` changes `prerequisite_met`, so two learners with identical priority
+    # levels but different prior skills must not share an entry.
+    skills_signature = ",".join(
+        f"{s.skillId}:{s.currentLevel}:{s.targetLevel}"
+        for s in sorted(request.prioritySkills, key=lambda s: s.skillId)
+    )
+    learner_signature = ",".join(str(sid) for sid in sorted(set(request.learnerSkills)))
+    cache_key = (
+        f"recs:{request.learnerId}:{skills_signature}:"
+        f"learner[{learner_signature}]:{request.maxRecommendations}:v3"
+    )
 
     if redis_client is not None:
-        try:
-            cached_json = await redis_client.get(cache_key)
-            if cached_json is not None:
-                return LearningPathResponse(**json.loads(cached_json))
-        except Exception:
-            pass
+        cached = await _read_cached_path(cache_key)
+        if cached is not None:
+            return cached
 
-    target_skill_names = {SKILL_ID_TO_NAME.get(sid, "").lower(): sid for sid in request.prioritySkillIds}
+    learner_skill_names = {
+        SKILL_ID_TO_NAME[sid] for sid in request.learnerSkills if sid in SKILL_ID_TO_NAME
+    }
+
     candidate_courses: list[tuple[dict[str, Any], int, list[float]]] = []
 
     for course in cached_catalog:
-        course_skills = [s.strip().lower() for s in course.get("target_skills", "").split(";") if s.strip()]
-        matched_sid: int | None = None
-        for s in course_skills:
-            if s in target_skill_names:
-                matched_sid = target_skill_names[s]
-                break
+        course_skills = {
+            name.strip().lower()
+            for name in str(course.get("target_skills", "")).split(";")
+            if name.strip()
+        }
 
-        if matched_sid is None:
+        matched = next(
+            (
+                s for s in request.prioritySkills
+                if SKILL_ID_TO_NAME[s.skillId].lower() in course_skills
+            ),
+            None,
+        )
+        if matched is None:
             continue
 
-        cur = 2.0
-        tgt = 4.0
-        deficit = 2.0
-        diff = DIFFICULTY_MAP.get(course.get("difficulty", "INTERMEDIATE"), 2.0)
-        bloom = BLOOM_MAP.get(course.get("bloom_level", "L2_UNDERSTAND"), 2.0)
-        prereq = 1.0 if course.get("prerequisite_level") != "ADVANCED" else 0.0
+        try:
+            feature = build_feature_vector(
+                SkillLevel(
+                    skill_id=matched.skillId,
+                    current_level=matched.currentLevel,
+                    target_level=matched.targetLevel,
+                ),
+                course,
+                learner_skill_names,
+            )
+        except FeatureConstructionError as error:
+            raise HTTPException(status_code=422, detail=str(error)) from error
 
-        gap = abs(cur - diff)
-        ratio = bloom / max(1.0, deficit)
-        feat = [cur, tgt, deficit, diff, bloom, prereq, gap, ratio]
-
-        candidate_courses.append((course, matched_sid, feat))
+        candidate_courses.append((course, matched.skillId, feature))
 
     if not candidate_courses:
-        return LearningPathResponse(learnerId=request.learnerId, recommendations=[])
+        return _empty_path(request.learnerId)
 
-    if onnx_session is not None:
-        feats_matrix = np.array([c[2] for c in candidate_courses], dtype=np.float32)
-        outputs = onnx_session.run(None, {onnx_input_name: feats_matrix})
-        probs_list = outputs[1]
-        scores = [float(p.get(1, 0.5)) for p in probs_list]
-    else:
-        scores = [0.85 - (abs(c[2][3] - 2.0) * 0.2) for c in candidate_courses]
+    if onnx_session is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Recommendation model is unavailable; recommendations cannot be produced.",
+        )
+
+    feats_matrix = np.array([c[2] for c in candidate_courses], dtype=np.float32)
+    outputs = onnx_session.run(None, {onnx_input_name: feats_matrix})
+    probs_list = outputs[1]
+    scores = [float(p.get(1, 0.0)) for p in probs_list]
 
     scored_courses: list[CourseRecommendation] = []
     for idx, (course, sid, _) in enumerate(candidate_courses):
+        provider = str(course.get("provider") or "").strip()
+        if not provider:
+            raise HTTPException(
+                status_code=500,
+                detail=(
+                    f"Course {course.get('id')} has no provider in the catalog; "
+                    "a recommendation cannot be returned without its provider."
+                ),
+            )
+
         scored_courses.append(CourseRecommendation(
             courseId=str(course.get("id")),
             title=course.get("title", ""),
+            provider=provider,
             targetSkillId=sid,
             estimatedHours=int(course.get("estimated_hours", 10)),
             difficulty=course.get("difficulty", "INTERMEDIATE"),
@@ -280,6 +415,7 @@ async def recommend_learning_path(request: LearningPathRequest) -> LearningPathR
     response = LearningPathResponse(
         learnerId=request.learnerId,
         recommendations=recommendations,
+        **_provenance_record(),
     )
 
     if redis_client is not None:

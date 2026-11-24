@@ -1,0 +1,306 @@
+package io.skillgap.backend.recommendation;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import io.skillgap.backend.account.domain.UserAccount;
+import io.skillgap.backend.account.domain.UserRole;
+import io.skillgap.backend.account.repository.UserAccountRepository;
+import io.skillgap.backend.authentication.security.JwtTokenService;
+import io.skillgap.backend.framework.domain.Job;
+import io.skillgap.backend.framework.domain.Skill;
+import io.skillgap.backend.framework.repository.JobRepository;
+import io.skillgap.backend.framework.repository.RequirementRepository;
+import io.skillgap.backend.framework.repository.SkillRepository;
+import io.skillgap.backend.recommendation.client.MlInferenceClient;
+import io.skillgap.backend.recommendation.client.MlServiceUnavailableException;
+import io.skillgap.backend.recommendation.client.dto.MlCourseRecommendation;
+import io.skillgap.backend.recommendation.client.dto.MlLearningPathRequest;
+import io.skillgap.backend.recommendation.client.dto.MlLearningPathResponse;
+import io.skillgap.backend.recommendation.domain.AssessedSkillLevel;
+import io.skillgap.backend.recommendation.domain.SkillLevelProvider;
+import java.util.List;
+import org.hamcrest.Matchers;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+class LearningPathControllerIntegrationTest {
+
+    private static final String ENDPOINT = "/api/v1/learners/me/learning-path";
+    private static final String BODY = "{\"maxRecommendations\":3}";
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private UserAccountRepository userAccountRepository;
+
+    @Autowired
+    private RequirementRepository requirementRepository;
+
+    @Autowired
+    private JobRepository jobRepository;
+
+    @Autowired
+    private SkillRepository skillRepository;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private JwtTokenService jwtTokenService;
+
+    @MockBean
+    private MlInferenceClient mlInferenceClient;
+
+    @MockBean
+    private SkillLevelProvider skillLevelProvider;
+
+    private UserAccount learner;
+    private UserAccount otherLearner;
+    private UserAccount admin;
+    private Job job;
+    private Skill skill;
+
+    @BeforeEach
+    void setUp() {
+        userAccountRepository.deleteAll();
+
+        learner = userAccountRepository.save(new UserAccount(
+                "learner@skillgap.io", passwordEncoder.encode("secret-pass-1"), "Learner One", UserRole.LEARNER));
+        otherLearner = userAccountRepository.save(new UserAccount(
+                "other@skillgap.io", passwordEncoder.encode("secret-pass-2"), "Learner Two", UserRole.LEARNER));
+        admin = userAccountRepository.save(new UserAccount(
+                "admin@skillgap.io", passwordEncoder.encode("secret-pass-3"), "Admin One", UserRole.ADMIN));
+
+        job = jobRepository.findByTitleIgnoreCase("DevOps Engineer").orElseThrow();
+        learner.selectTargetJob(job);
+        learner = userAccountRepository.save(learner);
+
+        skill = skillRepository.findAll().stream()
+                .filter(candidate -> requirementRepository
+                        .findByJobIdAndSkillId(job.getId(), candidate.getId()).isPresent())
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException(
+                        "Framework seed has no requirement for DevOps Engineer"));
+    }
+
+    private int requiredTargetLevel() {
+        return requirementRepository.findByJobIdAndSkillId(job.getId(), skill.getId())
+                .orElseThrow()
+                .getTargetLevel();
+    }
+
+    private MlLearningPathResponse okResponse(long learnerId) {
+        return new MlLearningPathResponse(
+                Math.toIntExact(learnerId), "ML_MODEL", "ONLINE", "sha256:d0aed7c64e68",
+                List.of(new MlCourseRecommendation(
+                        "2", "DevOps Fundamentals", "Advancing Women in Tech", 1, 10, "BEGINNER", 0.6471)));
+    }
+
+    private void givenAssessmentAt(int currentLevel) {
+        when(skillLevelProvider.assessedLevels(learner.getId()))
+                .thenReturn(List.of(new AssessedSkillLevel(skill.getId(), currentLevel, requiredTargetLevel())));
+    }
+
+    @Test
+    void learnerWithAssessmentReceivesRecommendationsAndProvenance() throws Exception {
+        givenAssessmentAt(2);
+        when(skillLevelProvider.acquiredSkillIds(learner.getId())).thenReturn(List.of(4L, 14L));
+        when(mlInferenceClient.recommendLearningPath(any())).thenReturn(okResponse(learner.getId()));
+        String token = jwtTokenService.createToken(learner);
+
+        mockMvc.perform(post(ENDPOINT)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(BODY))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.learnerId").value(learner.getId()))
+                .andExpect(jsonPath("$.recommendationSource").value("ML_MODEL"))
+                .andExpect(jsonPath("$.modelStatus").value("ONLINE"))
+                .andExpect(jsonPath("$.modelVersion").value("sha256:d0aed7c64e68"))
+                .andExpect(jsonPath("$.recommendations[0].provider").value("Advancing Women in Tech"))
+                .andExpect(jsonPath("$.recommendations[0].estimatedHours").value(10));
+    }
+
+    @Test
+    void absentAssessmentReturns409InsteadOfInventingLevels() throws Exception {
+        when(skillLevelProvider.assessedLevels(learner.getId())).thenReturn(List.of());
+        String token = jwtTokenService.createToken(learner);
+
+        mockMvc.perform(post(ENDPOINT)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(BODY))
+                .andExpect(status().isConflict())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.detail").value(Matchers.containsString("No assessed skill levels")));
+
+        verify(mlInferenceClient, never()).recommendLearningPath(any());
+    }
+
+    @Test
+    void learnerAlreadyAtEveryTargetLevelGets409NotFakeRecommendations() throws Exception {
+        givenAssessmentAt(requiredTargetLevel());
+        String token = jwtTokenService.createToken(learner);
+
+        mockMvc.perform(post(ENDPOINT)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(BODY))
+                .andExpect(status().isConflict())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.detail").value(Matchers.containsString("already reaches the target level")));
+
+        verify(mlInferenceClient, never()).recommendLearningPath(any());
+    }
+
+    @Test
+    void targetLevelSentToTheModelIsTheJobRequirement() throws Exception {
+        int required = requiredTargetLevel();
+        // The provider claims target 5; the job requirement must win.
+        when(skillLevelProvider.assessedLevels(learner.getId()))
+                .thenReturn(List.of(new AssessedSkillLevel(skill.getId(), 1, 5)));
+        when(mlInferenceClient.recommendLearningPath(any())).thenReturn(okResponse(learner.getId()));
+        String token = jwtTokenService.createToken(learner);
+
+        mockMvc.perform(post(ENDPOINT)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(BODY))
+                .andExpect(status().isOk());
+
+        ArgumentCaptor<MlLearningPathRequest> captor = ArgumentCaptor.forClass(MlLearningPathRequest.class);
+        verify(mlInferenceClient).recommendLearningPath(captor.capture());
+
+        assertThat(captor.getValue().prioritySkills().getFirst().currentLevel()).isEqualTo(1);
+        assertThat(captor.getValue().prioritySkills().getFirst().targetLevel()).isEqualTo(required);
+    }
+
+    @Test
+    void clientCannotSupplyLevelsInThePayload() throws Exception {
+        String token = jwtTokenService.createToken(learner);
+
+        mockMvc.perform(post(ENDPOINT)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "maxRecommendations": 3,
+                                  "prioritySkills": [{"skillId": 1, "currentLevel": 5, "targetLevel": 5}],
+                                  "acquiredSkillIds": [1, 2, 3]
+                                }
+                                """))
+                .andExpect(status().isConflict());
+
+        verify(mlInferenceClient, never()).recommendLearningPath(any());
+    }
+
+    @Test
+    void learnerIdentityAlwaysComesFromTheToken() throws Exception {
+        when(skillLevelProvider.assessedLevels(otherLearner.getId())).thenReturn(List.of());
+        String token = jwtTokenService.createToken(otherLearner);
+
+        mockMvc.perform(post(ENDPOINT)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(BODY))
+                .andExpect(status().isConflict());
+
+        verify(skillLevelProvider, never()).assessedLevels(learner.getId());
+    }
+
+    @Test
+    void unauthenticatedRequestReturns401() throws Exception {
+        mockMvc.perform(post(ENDPOINT)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(BODY))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(mlInferenceClient);
+        verifyNoInteractions(skillLevelProvider);
+    }
+
+    @Test
+    void adminHasNoTargetJobAndGetsConflict() throws Exception {
+        String token = jwtTokenService.createToken(admin);
+
+        mockMvc.perform(post(ENDPOINT)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(BODY))
+                .andExpect(status().isConflict());
+
+        verifyNoInteractions(mlInferenceClient);
+        verifyNoInteractions(skillLevelProvider);
+    }
+
+    @Test
+    void mlUnavailabilityReturns503ProblemDetail() throws Exception {
+        givenAssessmentAt(2);
+        when(mlInferenceClient.recommendLearningPath(any()))
+                .thenThrow(new MlServiceUnavailableException("unreachable"));
+        String token = jwtTokenService.createToken(learner);
+
+        mockMvc.perform(post(ENDPOINT)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(BODY))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(503));
+    }
+
+    @Test
+    void missingMaxRecommendationsIsRejected() throws Exception {
+        String token = jwtTokenService.createToken(learner);
+
+        mockMvc.perform(post(ENDPOINT)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(mlInferenceClient);
+    }
+
+    @Test
+    void outOfRangeMaxRecommendationsIsRejected() throws Exception {
+        String token = jwtTokenService.createToken(learner);
+
+        mockMvc.perform(post(ENDPOINT)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"maxRecommendations\":0}"))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(post(ENDPOINT)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"maxRecommendations\":21}"))
+                .andExpect(status().isBadRequest());
+    }
+}
