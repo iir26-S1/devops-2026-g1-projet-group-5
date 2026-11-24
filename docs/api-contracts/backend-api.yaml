@@ -651,6 +651,38 @@ paths:
         '404':
           $ref: '#/components/responses/ErrorResponse'
 
+  /assessments/{id}/results:
+    get:
+      summary: Get diagnostic skill gap report for a completed assessment
+      description: >-
+        Returns the evaluated L1-L5 mastery levels, signed deltas against the
+        target profession baseline, readiness counts, diagnostic rationales, and
+        optional US-08 recommendation provenance for the authenticated learner.
+      operationId: getAssessmentResults
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+      responses:
+        '200':
+          description: Diagnostic assessment report
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssessmentResultResponse'
+        '401':
+          $ref: '#/components/responses/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/ErrorResponse'
+
   /resources:
     get:
       summary: List active learning resources
@@ -1420,29 +1452,133 @@ components:
 
     AssessmentResultResponse:
       type: object
+      required:
+        - assessmentId
+        - targetJobId
+        - targetJobTitle
+        - completedAt
+        - questionCount
+        - overallScorePercent
+        - overallReadinessIndex
+        - atTargetCount
+        - criticalGapsCount
+        - moderateGapsCount
+        - metBenchmarksCount
+        - skillScores
       properties:
         assessmentId:
           type: integer
+          format: int64
+        targetJobId:
+          type: integer
+          format: int64
+        targetJobTitle:
+          type: string
+        completedAt:
+          type: string
+          format: date-time
+        questionCount:
+          type: integer
+          minimum: 1
         overallScorePercent:
           type: number
+          minimum: 0
+          maximum: 100
+        overallReadinessIndex:
+          type: number
+          minimum: 0
+          maximum: 1
+        atTargetCount:
+          type: integer
+          minimum: 0
+        criticalGapsCount:
+          type: integer
+          minimum: 0
+        moderateGapsCount:
+          type: integer
+          minimum: 0
+        metBenchmarksCount:
+          type: integer
+          minimum: 0
+        provenance:
+          $ref: '#/components/schemas/DiagnosticProvenance'
         skillScores:
           type: array
           items:
             $ref: '#/components/schemas/SkillScore'
 
+    DiagnosticGapSeverity:
+      type: string
+      enum: [CRITICAL_GAP, MODERATE_GAP, BENCHMARK_MET]
+
+    RecommendationSource:
+      type: string
+      enum: [ML_MODEL, RULE_ENGINE]
+      description: Engine that produced the recommendation ordering.
+
+    ModelStatus:
+      type: string
+      enum: [ONLINE, DEGRADED, FALLBACK]
+      description: Operational telemetry of the engine that served the request.
+
+    DiagnosticProvenance:
+      type: object
+      required:
+        - recommendationSource
+        - modelStatus
+      properties:
+        recommendationId:
+          type: string
+          nullable: true
+        recommendationSource:
+          $ref: '#/components/schemas/RecommendationSource'
+        modelStatus:
+          $ref: '#/components/schemas/ModelStatus'
+        modelVersion:
+          type: string
+          nullable: true
+        confidenceScore:
+          type: number
+          minimum: 0
+          maximum: 1
+          nullable: true
+        summary:
+          type: string
+          nullable: true
+
     SkillScore:
       type: object
+      required:
+        - skillId
+        - skillName
+        - currentLevel
+        - targetLevel
+        - gap
+        - severity
+        - rationale
       properties:
         skillId:
           type: integer
+          format: int64
         skillName:
           type: string
         currentLevel:
           type: integer
+          minimum: 1
+          maximum: 5
         targetLevel:
           type: integer
+          minimum: 1
+          maximum: 5
         gap:
           type: integer
+          minimum: -4
+          maximum: 4
+          description: Signed delta computed as currentLevel - targetLevel.
+        severity:
+          $ref: '#/components/schemas/DiagnosticGapSeverity'
+        rationale:
+          type: string
 
     ProblemDetail:
       type: object

@@ -73,6 +73,14 @@ export const routes: Routes = [
       import('./pages/jobs/job-detail.component').then((m) => m.JobDetailComponent),
   },
   {
+    path: 'assessments/:id/results',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./pages/assessments/assessment-results.component').then(
+        (m) => m.AssessmentResultsComponent
+      ),
+  },
+  {
     path: 'ui-showcase',
     loadComponent: () =>
       import('./pages/ui-showcase/ui-showcase.component').then((m) => m.UiShowcaseComponent),

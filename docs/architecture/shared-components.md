@@ -16,13 +16,14 @@ frontend/src/app/
 │   │   └── confirm-dialog/  # Centralized PrimeNG ConfirmDialog shell host
 │   │
 │   └── domain/              # Tier 2: SkillGap Domain-Specific Components
-│       ├── skill-level/     # Discrete L1-L5 capability badge & indicators
-│       ├── competency-stepper/ # 5-level linear capability micro-stepper
-│       ├── skill-gap-badge/ # Triple metric gap comparison (delta levels & status)
-│       ├── assessment-progress/ # Assessment telemetry bar (budget, index, topic)
-│       ├── assessment-save-status/ # Autosave state machine indicator
-│       ├── learning-milestone/ # DAG prerequisite milestone node
-│       └── provenance-indicator/ # Recommendation provenance & derivation badge
+│   │   ├── skill-level/     # Discrete L1-L5 capability badge & indicators
+│   │   ├── competency-stepper/ # 5-level linear capability micro-stepper
+│   │   ├── skill-gap/       # Triple metric gap comparison (delta levels & status)
+│   │   ├── competency-result-row/ # Diagnostic evidence row composing level, stepper, gap & rationale
+│   │   ├── assessment-progress/ # Assessment telemetry bar (budget, index, topic)
+│   │   ├── assessment-save-status/ # Autosave state machine indicator
+│   │   ├── learning-milestone/ # DAG prerequisite milestone node
+│   │   └── provenance-indicator/ # Recommendation provenance & derivation badge
 │
 └── pages/                   # Tier 3: Feature & Workflow Page Views
     ├── home/                # Landing hero & role benchmark catalog
@@ -394,27 +395,44 @@ export type GapSeverity = 'critical' | 'moderate' | 'ready' | 'unassessed';
 - **Inputs:**
   - `source` (`'ML_MODEL' | 'RULE_ENGINE' | null`, default `null`): Engine responsible for recommendation ordering. Nullable to prevent blocking pending OpenAPI schema patch.
   - `modelStatus` (`string | null`, default `null`): Operational telemetry of the ML inference service (`'ONLINE' | 'DEGRADED' | 'FALLBACK'`).
+  - `modelVersion` (`string | null`, default `null`): Traceable identifier of the model artifact when `ML_MODEL` produced the ranking.
+  - `confidenceScore` (`number | null`, default `null`): Ranking confidence in `[0, 1]`, rendered as a rounded percentage.
   - `compact` (`boolean`, default `false`): When `true`, suppresses the desktop-only supplementary DAG description (`(Validated prerequisite DAG ordering)`), preserving compact layout in dense lists.
 - **OpenAPI Contract Ownership & Separation Rationale:**
-  - `ml-service-api.yaml`: Directly produces the ML inference telemetry, generating `recommendationSource` (`'ML_MODEL' | 'RULE_ENGINE'`) and `modelStatus` (`'ONLINE' | 'DEGRADED' | 'FALLBACK'`).
-  - `backend-api.yaml`: Orchestrates and proxies the curriculum response via `LearningPathResponse`, exposing these properties to the Angular client so learners can verify transparency.
-  - While backend OpenAPI contracts are pending update, `source` is nullable (`null` maps safely to neutral `"Curriculum Roadmap"` fallback).
+  - `ml-service-api.yaml`: Directly produces the ML inference telemetry, generating `recommendationSource` (`'ML_MODEL' | 'RULE_ENGINE'`), `modelStatus` (`'ONLINE' | 'DEGRADED' | 'FALLBACK'`), `modelVersion`, and `confidenceScore`.
+  - `backend-api.yaml`: Orchestrates and proxies the diagnostic & curriculum responses (`AssessmentResultResponse.provenance`, `LearningPathResponse`), exposing these properties to the Angular client so learners can verify transparency.
+  - While backend OpenAPI contracts are pending implementation, `source` is nullable (`null` maps safely to neutral `"Curriculum Roadmap"` fallback).
 - **Visual Mapping:**
   - `ML_MODEL`: Informative blue badge (`variant="info"`), label `"ML Recommendation Engine"`, glyph `"[i]"`.
   - `RULE_ENGINE`: Neutral badge (`variant="neutral"`), label `"Deterministic Rule Engine"`, glyph `""` (strictly neutral styling, zero warning amber).
   - `null`: Neutral fallback chip (`"Curriculum Roadmap"`).
   - `modelStatus`: Secondary neutral chip (`"Status: <modelStatus>"`).
+  - `modelVersion`: Secondary neutral chip (`"Model: <modelVersion>"`).
+  - `confidenceScore`: Secondary neutral chip (`"Confidence: <N>%"`).
 - **Usage Example:**
 ```html
 <app-provenance-indicator
-  source="RULE_ENGINE"
-  modelStatus="DEGRADED">
+  source="ML_MODEL"
+  modelStatus="ONLINE"
+  modelVersion="recommender-onnx-1.1.0"
+  [confidenceScore]="0.86">
 </app-provenance-indicator>
 ```
 
 ---
 
-### 4.4 LearningMilestoneComponent
+### 4.4 CompetencyResultRowComponent
+- **Import:** `import { CompetencyResultRowComponent } from '../shared/domain/competency-result-row/competency-result-row.component';`
+- **Inputs:**
+  - `skillName` (`string`, required): Competency title.
+  - `observedLevel` (`ObservedLevel`, required): Evaluated L1-L5 mastery tier (`1 | 2 | 3 | 4 | 5 | null`).
+  - `targetLevel` (`TargetLevel`, required): Expected benchmark tier (`1 | 2 | 3 | 4 | 5`).
+  - `rationale` (`string | null`, optional): Diagnostic evidence summary explaining the assigned tier.
+- **Composition:** Composes `SkillLevelIndicatorComponent` (`observed` and `target`), `CompetencyStepperComponent`, and `SkillGapIndicatorComponent` inside a flat ledger row with 1px hairline separation.
+
+---
+
+### 4.5 LearningMilestoneComponent
 - **Import:** `import { LearningMilestoneComponent } from '../shared/domain/learning-milestone/learning-milestone.component';`
 - **Inputs:**
   - `milestone` (`LearningMilestoneData`, required): Milestone data item containing `competencyId`, `competencyName`, `targetLevel`, optional `observedLevel`, optional `prerequisiteFor`, and `resources`.

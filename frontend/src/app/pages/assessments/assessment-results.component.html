@@ -1,0 +1,200 @@
+<section class="max-w-ledger mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 text-surface-900">
+  @let current = state();
+
+  <nav class="mb-6" aria-label="Breadcrumb">
+    <ol class="flex items-center gap-2 p-0 m-0 list-none text-xs font-mono text-surface-500">
+      <li>
+        <a routerLink="/jobs" class="no-underline text-surface-600 hover:text-primary transition-colors">
+          Professions
+        </a>
+      </li>
+      <li aria-hidden="true">/</li>
+      @if (current.status === 'ready') {
+        <li>
+          <a
+            [routerLink]="['/jobs', current.result.targetJobId]"
+            class="no-underline text-surface-600 hover:text-primary transition-colors truncate max-w-[12rem] sm:max-w-xs inline-block align-bottom">
+            {{ current.result.targetJobTitle }}
+          </a>
+        </li>
+        <li aria-hidden="true">/</li>
+      }
+      <li class="text-surface-900 font-semibold">Diagnostic Results</li>
+    </ol>
+  </nav>
+
+  @if (current.status === 'loading') {
+    <div
+      class="border border-surface-200 bg-surface-0 rounded-sm p-8 text-center"
+      role="status"
+      aria-label="Loading diagnostic results">
+      <div class="inline-flex items-center gap-3 text-surface-600 font-sans text-sm">
+        <i class="pi pi-spin pi-spinner text-primary text-base" aria-hidden="true"></i>
+        <span>Loading competency diagnostic report...</span>
+      </div>
+    </div>
+  } @else if (current.status === 'not-found') {
+    <app-empty-state
+      title="Diagnostic Report Not Found"
+      [description]="current.message"
+      icon="pi pi-exclamation-circle">
+      <div action class="flex items-center gap-2 flex-wrap justify-center">
+        <a routerLink="/dashboard" class="no-underline">
+          <p-button
+            label="Go to dashboard"
+            icon="pi pi-arrow-left"
+            severity="secondary"
+            size="small"
+            styleClass="rounded-sm font-sans">
+          </p-button>
+        </a>
+      </div>
+    </app-empty-state>
+  } @else if (current.status === 'error') {
+    <app-error-state
+      title="Diagnostic Report Unavailable"
+      [message]="current.message"
+      [statusCode]="current.statusCode"
+      actionLabel="Try again"
+      (retry)="retry()">
+    </app-error-state>
+  } @else if (current.status === 'ready') {
+    @let result = current.result;
+
+    <div class="flex flex-col gap-6">
+      <!-- Title & Report Export Row -->
+      <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="flex flex-col gap-1.5 min-w-0">
+          <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-surface-900 font-sans m-0">
+            {{ result.targetJobTitle }} diagnostic
+          </h1>
+          <p class="text-[11px] font-mono font-medium uppercase tracking-wide text-surface-500 m-0">
+            ASSESSMENT #{{ result.assessmentId }} · COMPLETED {{ formattedCompletedAt() }} · {{ result.questionCount }} QUESTIONS
+          </p>
+        </div>
+
+        <div class="shrink-0 self-start sm:self-center">
+          <p-button
+            label="Download report"
+            icon="pi pi-download"
+            severity="secondary"
+            size="small"
+            [outlined]="true"
+            (onClick)="downloadReport()"
+            styleClass="rounded-sm font-sans whitespace-nowrap">
+          </p-button>
+        </div>
+      </header>
+
+      <!-- Readiness Summary Band -->
+      <section
+        aria-label="Role readiness summary"
+        class="border-y border-surface-200 py-6 grid gap-6 md:gap-12 md:grid-cols-[minmax(0,22rem)_1fr]">
+        <div class="flex flex-col gap-1.5">
+          <span class="text-[11px] font-mono font-medium uppercase tracking-wide text-surface-500">
+            ROLE READINESS
+          </span>
+          <p class="text-lg font-semibold tracking-tight text-surface-900 font-sans m-0">
+            {{ result.atTargetCount }} OF {{ result.skillScores.length }} COMPETENCIES AT TARGET
+          </p>
+          <p class="text-[13px] text-surface-600 font-sans m-0">
+            {{ result.criticalGapsCount }} critical gaps · {{ result.moderateGapsCount }} moderate gaps · {{ result.metBenchmarksCount }} benchmarks met
+          </p>
+        </div>
+
+        <div class="flex flex-col gap-1.5">
+          <span class="text-[11px] font-mono font-medium uppercase tracking-wide text-surface-500">
+            HOW TO READ THIS REPORT
+          </span>
+          <p class="text-[13px] text-surface-600 font-sans leading-relaxed m-0 max-w-3xl">
+            Observed levels reflect scenario evidence, not self-rating. Delta = observed level - target level; negative values identify verified learning gaps.
+          </p>
+        </div>
+      </section>
+
+      <!-- Recommendation Provenance Banner (US-08 integration) -->
+      @if (result.provenance; as provenance) {
+        <section
+          aria-label="Recommendation provenance"
+          class="border border-primary bg-surface-0 rounded-sm px-4 py-3.5 flex flex-col gap-2">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <app-provenance-indicator
+              [source]="provenance.recommendationSource"
+              [modelStatus]="provenance.modelStatus"
+              [modelVersion]="provenance.modelVersion ?? null"
+              [confidenceScore]="provenance.confidenceScore ?? null">
+            </app-provenance-indicator>
+            @if (provenance.recommendationId) {
+              <span class="text-[11px] font-mono font-medium text-surface-500">
+                Recommendation {{ provenance.recommendationId }}
+              </span>
+            }
+          </div>
+          <p class="text-[13px] text-surface-600 font-sans leading-relaxed m-0">
+            {{ provenanceSummary(provenance) }}
+          </p>
+        </section>
+      }
+
+      <!-- Competency Evidence Ledger -->
+      <section aria-labelledby="competency-evidence-heading" class="flex flex-col gap-4">
+        <div class="flex items-baseline justify-between gap-2 flex-wrap">
+          <h2 id="competency-evidence-heading" class="text-lg font-semibold tracking-tight text-surface-900 font-sans m-0">
+            Competency evidence
+          </h2>
+          <span class="text-xs font-mono text-surface-500">
+            Ordered by gap severity (L1 Novice to L5 Expert)
+          </span>
+        </div>
+
+        @if (sortedScores().length === 0) {
+          <app-empty-state
+            title="No Competency Scores Recorded"
+            description="This assessment session contains no scored competency rows yet."
+            icon="pi pi-chart-bar">
+          </app-empty-state>
+        } @else {
+          <div class="border-y border-surface-200 divide-y divide-surface-200 bg-surface-0 px-4 sm:px-6 rounded-sm">
+            @for (skill of sortedScores(); track skill.skillId) {
+              <app-competency-result-row
+                [skillName]="skill.skillName"
+                [observedLevel]="skill.currentLevel"
+                [targetLevel]="skill.targetLevel"
+                [rationale]="skill.rationale">
+              </app-competency-result-row>
+            }
+          </div>
+        }
+      </section>
+
+      <!-- Action Footer -->
+      <footer class="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <span class="text-[11px] font-mono font-medium uppercase tracking-wide text-surface-500">
+          LEARNING PATH GENERATED FROM THIS REPORT · READINESS {{ readinessPercent() }}%
+        </span>
+
+        <div class="flex items-center gap-3 flex-wrap">
+          <a [routerLink]="['/jobs', result.targetJobId]" class="no-underline">
+            <p-button
+              label="View role baseline"
+              severity="secondary"
+              size="small"
+              [outlined]="true"
+              styleClass="rounded-sm font-sans whitespace-nowrap">
+            </p-button>
+          </a>
+          <a routerLink="/learning-path" class="no-underline">
+            <p-button
+              label="Review learning path"
+              icon="pi pi-arrow-right"
+              iconPos="right"
+              severity="primary"
+              size="small"
+              styleClass="rounded-sm font-sans whitespace-nowrap">
+            </p-button>
+          </a>
+        </div>
+      </footer>
+    </div>
+  }
+</section>
