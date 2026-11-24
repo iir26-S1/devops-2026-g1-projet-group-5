@@ -5,11 +5,11 @@ from typing import Any
 
 import joblib
 import numpy as np
+from skl2onnx import convert_sklearn
+from skl2onnx.common.data_types import FloatTensorType
 from sklearn.ensemble import GradientBoostingClassifier
 from sklearn.metrics import accuracy_score, f1_score, precision_score, recall_score, roc_auc_score
 from sklearn.model_selection import train_test_split
-from skl2onnx import convert_sklearn
-from skl2onnx.common.data_types import FloatTensorType
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 DATA_PATH = BASE_DIR / "datasets" / "training_data.csv"
@@ -72,7 +72,12 @@ def load_dataset() -> tuple[np.ndarray, np.ndarray, list[dict[str, Any]]]:
     return np.array(features, dtype=np.float32), np.array(labels, dtype=np.int32), metadata
 
 
-def calculate_precision_at_k(y_true: np.ndarray, y_scores: np.ndarray, metadata: list[dict[str, Any]], k: int = 3) -> float:
+def calculate_precision_at_k(
+    y_true: np.ndarray,
+    y_scores: np.ndarray,
+    metadata: list[dict[str, Any]],
+    k: int = 3,
+) -> float:
     from collections import defaultdict
 
     learner_groups: defaultdict[int, list[tuple[float, int]]] = defaultdict(list)
@@ -81,7 +86,7 @@ def calculate_precision_at_k(y_true: np.ndarray, y_scores: np.ndarray, metadata:
         learner_groups[lid].append((float(y_scores[idx]), int(y_true[idx])))
 
     precisions: list[float] = []
-    for lid, items in learner_groups.items():
+    for _lid, items in learner_groups.items():
         if len(items) < k:
             continue
         items.sort(key=lambda x: x[0], reverse=True)
