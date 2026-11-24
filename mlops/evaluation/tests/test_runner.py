@@ -157,6 +157,44 @@ def test_same_artifact_for_candidate_and_baseline_is_rejected(fixture_contract) 
         )
 
 
+def test_same_basename_in_different_directories_is_allowed(
+    fixture_contract, tmp_path: Path
+) -> None:
+    import shutil
+
+    dir_a = tmp_path / "candidate_dir"
+    dir_b = tmp_path / "baseline_dir"
+    dir_a.mkdir()
+    dir_b.mkdir()
+    candidate = dir_a / "model.joblib"
+    baseline = dir_b / "model.joblib"
+    shutil.copy2(APPROVED_MODEL, candidate)
+    shutil.copy2(BASELINE_MODEL, baseline)
+
+    outcome = run_evaluation(
+        _request(fixture_contract, candidate_path=candidate, baseline_path=baseline),
+        NullPublisher(),
+    )
+    assert outcome.decision.approved is True
+
+
+def test_publisher_rejects_mismatched_registry_provenance(fixture_contract) -> None:
+    outcome = run_evaluation(_request(fixture_contract), NullPublisher())
+    record = dict(outcome.record)
+    record["candidate"] = {
+        **record["candidate"],
+        "provenance": {
+            "source": "mlflow-registry",
+            "modelName": "other-model",
+            "semanticVersion": "v1.0.0",
+            "registryVersion": "1",
+        },
+    }
+    publisher = MlflowRegistryPublisher(model_name="skillgap-candidate", semantic_version="v1.0.0")
+    with pytest.raises(EvaluationRegistryError, match="does not match target"):
+        publisher.publish(record, outcome.decision)
+
+
 def test_training_split_option_blocks_leaky_dataset(fixture_contract) -> None:
     with pytest.raises(DatasetValidationError, match="Data leakage"):
         run_evaluation(
@@ -218,8 +256,8 @@ def test_registry_approval_refused_without_any_contract() -> None:
     assert publisher.published == []
 
 
-def test_registry_approval_allowed_when_artifacts_declare_their_features(tmp_path: Path) -> None:
-    """A model fitted on a named DataFrame carries feature_names_in_ and may be approved."""
+def test_artifact_metadata_evaluates_locally_and_refuses_registry_publisher(tmp_path: Path) -> None:
+    """A DataFrame-fitted local file evaluates with model-metadata, but cannot tag a registry."""
 
     import joblib
     import pandas as pd
@@ -238,15 +276,20 @@ def test_registry_approval_allowed_when_artifacts_declare_their_features(tmp_pat
     joblib.dump(strong, candidate)
     joblib.dump(weak, baseline)
 
-    publisher = RecordingRegistryPublisher()
     outcome = run_evaluation(
         EvaluationRequest(candidate_path=candidate, baseline_path=baseline, dataset_path=EVALUATION_CSV),
-        publisher,
+        NullPublisher(),
     )
-
     assert outcome.feature_contract_artifact_verified is True
     assert outcome.candidate_contract.origin == "model-metadata"
-    assert len(publisher.published) == 1
+
+    publisher = RecordingRegistryPublisher()
+    with pytest.raises(FeatureContractError, match="local candidate file was evaluated"):
+        run_evaluation(
+            EvaluationRequest(candidate_path=candidate, baseline_path=baseline, dataset_path=EVALUATION_CSV),
+            publisher,
+        )
+    assert publisher.published == []
 
 
 def test_evaluation_is_reproducible_across_repeated_runs(fixture_contract) -> None:

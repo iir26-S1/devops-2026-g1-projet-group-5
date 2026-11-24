@@ -101,3 +101,23 @@ def test_modified_dataset_changes_the_digest(tmp_path: Path) -> None:
     frame.to_csv(modified, index=False)
 
     assert compute_dataset_digest(modified) != original
+
+
+def test_nan_feature_values_are_rejected(tmp_path: Path) -> None:
+    frame = pd.read_csv(EVALUATION_CSV)
+    frame.loc[0, "deficit"] = float("nan")
+    target = tmp_path / "nan_feature.csv"
+    frame.to_csv(target, index=False)
+
+    with pytest.raises(DatasetValidationError, match="missing or non-finite"):
+        load_evaluation_dataset(target)
+
+
+def test_non_zero_one_binary_labels_are_rejected(tmp_path: Path) -> None:
+    frame = pd.read_csv(EVALUATION_CSV)
+    frame["label"] = frame["label"].replace({0: 2, 1: 5})
+    target = tmp_path / "shifted_labels.csv"
+    frame.to_csv(target, index=False)
+
+    with pytest.raises(DatasetValidationError, match="must be binary"):
+        load_evaluation_dataset(target)

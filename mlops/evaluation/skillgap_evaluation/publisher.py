@@ -31,6 +31,7 @@ from typing import Any, Protocol
 
 import numpy as np
 
+from .candidate_source import CANDIDATE_SOURCE_REGISTRY, load_registered_artifact
 from .errors import EvaluationRegistryError, PublisherError
 from .gate import GateDecision
 from .identity import (
@@ -38,6 +39,7 @@ from .identity import (
     assert_same_model,
     fingerprint_model,
 )
+from .models import _declared_feature_names
 from .policy import (
     APPROVAL_BASELINE_ACCURACY_TAG,
     APPROVAL_CANDIDATE_ACCURACY_TAG,
@@ -50,7 +52,7 @@ from .policy import (
     APPROVAL_STATUS_TAG,
     APPROVED_STATUS,
     EVALUATION_RECORD_KIND,
-        WITHDRAWN_STATUS,
+    WITHDRAWN_STATUS,
 )
 
 REGISTRY_RESOLUTION_FAILED = "unresolved"
@@ -148,8 +150,24 @@ class MlflowRegistryPublisher(RegistryPublisher):
                 "production versions and aliases must remain untouched"
             )
 
+        provenance = record.get("candidate", {}).get("provenance", {})
+        if provenance.get("source") == CANDIDATE_SOURCE_REGISTRY:
+            evaluated_name = provenance.get("modelName")
+            evaluated_version = provenance.get("semanticVersion")
+            if evaluated_name != self._model_name or evaluated_version != self._semantic_version:
+                raise EvaluationRegistryError(
+                    f"Evaluation record provenance '{evaluated_name}' {evaluated_version} "
+                    f"does not match target '{self._model_name}' {self._semantic_version}"
+                )
+
         client = self._mlflow_client()
         registry_version = resolve_registry_version(client, self._model_name, self._semantic_version)
+
+        if provenance.get("source") != CANDIDATE_SOURCE_REGISTRY:
+            raise EvaluationRegistryError(
+                "Registry approval requires evaluating the registered artifact directly; "
+                "refusing to publish a local-file evaluation"
+            )
 
         # Identity gate: the artifact about to be tagged must be the evaluated model.
         # Runs before any tag write, so a mismatch leaves the version untouched.
@@ -222,25 +240,27 @@ def _verify_registered_identity(
     """
 
     probe, evaluated = _recorded_identity(record)
+    _, registered_model = load_registered_artifact(client, model_name, semantic_version)
 
-    try:
-        from skillgap_mlops import ModelArtifactRegistry
-        from skillgap_mlops.errors import SkillGapMlopsError
-    except ImportError as error:
-        raise EvaluationRegistryError(
-            "Identity verification requires the US-16 package (skillgap_mlops)"
-        ) from error
+    probe_input: Any = probe
+    declared = _declared_feature_names(registered_model)
+    if declared is not None:
+        import pandas as pd
 
-    try:
-        registered_model = ModelArtifactRegistry(client).load(model_name, semantic_version)
-    except SkillGapMlopsError as error:
-        raise EvaluationRegistryError(
-            f"Unable to load registered model '{model_name}' {semantic_version} "
-            f"for identity verification: {error}"
-        ) from error
+        contract_features = tuple(
+            feature["name"]
+            for feature in record.get("candidate", {}).get("featureContract", {}).get("features", [])
+        )
+        columns = contract_features or declared
+        if declared != columns:
+            raise EvaluationRegistryError(
+                f"Registered model '{model_name}' {semantic_version} feature names "
+                f"{list(declared)} do not match evaluated contract {list(columns)}"
+            )
+        probe_input = pd.DataFrame(probe, columns=list(columns))
 
     registered = fingerprint_model(
-        registered_model, probe, origin=f"{model_name}/{semantic_version}"
+        registered_model, probe_input, origin=f"{model_name}/{semantic_version}"
     )
     assert_same_model(evaluated, registered, model_name, semantic_version)
     return evaluated
@@ -265,6 +285,8 @@ def _recorded_identity(record: Mapping[str, Any]) -> tuple[np.ndarray, ModelIden
         probe_rows=int(recorded["probeRows"]),
     )
     return probe, identity
+
+
 def resolve_registry_version(client: Any, model_name: str, semantic_version: str) -> str:
     """Resolve the MLflow registry version that carries ``semantic_version``.
 

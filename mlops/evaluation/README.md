@@ -26,7 +26,10 @@ archives a model.
 ```text
 mlops/evaluation/
 ├── skillgap_evaluation/           Reusable evaluation library
+│   ├── candidate_source.py        MLflow registry candidate resolution and loading
 │   ├── dataset.py                 Held-out split loading, digest, leakage detection
+│   ├── feature_contract.py        Versioned feature schema validation
+│   ├── identity.py                Behavioural prediction probe fingerprinting
 │   ├── metrics.py                 accuracy, F1, precision, recall with validation
 │   ├── models.py                  joblib candidate/baseline loading
 │   ├── gate.py                    Acceptance decision and rejection reasons
@@ -40,10 +43,11 @@ mlops/evaluation/
 │   ├── synthetic_training_split.csv
 │   ├── synthetic_evaluation_split.csv
 │   ├── synthetic_leaky_evaluation.csv
+│   ├── synthetic_feature_contract.json
 │   ├── candidate_approved.joblib
 │   ├── candidate_below_threshold.joblib
 │   └── baseline.joblib
-├── tests/                         62 deterministic tests
+├── tests/                         Deterministic unit, contract, CLI, and MLflow tests
 └── requirements.txt
 ```
 
@@ -242,13 +246,13 @@ Tags written on the targeted version:
 
 ### Model identity: the evaluated model must BE the registered model
 
-The evaluation scores a local joblib file; the tag lands on a registry version. Those are
-different objects, so an approval could otherwise certify a version that contains a
-different model.
+In local-file mode the evaluation scores a local joblib file, while a registry tag lands on
+a registered MLflow model version. Those are different objects, so a local evaluation can
+never authorize a registry approval.
 
-The strongest guarantee comes from the evaluation mode itself: in registry mode the model
-is loaded from the resolved version and scored, so the approval applies to the artifact it
-measured.
+The strongest guarantee comes from registry mode itself: `--registry-model` and
+`--registry-semantic-version` load and score the artifact from the resolved version, so
+the approval applies directly to the artifact it measured.
 
 A behavioural fingerprint is kept as a secondary check. It hashes predictions on a fixed
 probe (the first 128 rows of the evaluation split) for the scored model and for the
@@ -312,8 +316,10 @@ python run_candidate_evaluation.py \
   --feature-contract <contract.json>
 ```
 
-`--publish-registry` requires registry mode plus `--model-name` and `--semantic-version`;
-the version must already be registered by US-16.
+`--publish-registry` requires registry mode (`--registry-model` and
+`--registry-semantic-version`); the version must already be registered by US-16. If
+`--model-name` or `--semantic-version` are also provided, they must match the registry
+flags.
 
 ## 8. CI integration
 

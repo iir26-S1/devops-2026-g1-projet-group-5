@@ -244,7 +244,6 @@ def test_unknown_semantic_version_fails_explicitly(tmp_path: Path, registry) -> 
 
 def test_write_failure_on_a_proof_tag_is_reported(tmp_path: Path, registry, monkeypatch) -> None:
     _register(registry, _strong_model(71), tmp_path / "artifacts", "v1.0.0")
-    outcome_holder: dict[str, object] = {}
 
     original = registry.set_model_version_tag
     calls: list[str] = []
@@ -267,11 +266,10 @@ def test_write_failure_on_a_proof_tag_is_reported(tmp_path: Path, registry, monk
     version = registry.search_model_versions(f"name='{MODEL_NAME}'")[0]
     tags = registry.get_model_version(MODEL_NAME, version.version).tags
     assert APPROVAL_STATUS_TAG not in tags
-    del outcome_holder
 
 
 def test_status_is_written_last_after_every_proof_tag(tmp_path: Path, registry, monkeypatch) -> None:
-    """Ordering guarantee: `candidate-approved` is the final tag written."""
+    """Ordering guarantee: `candidate-approved` is the final tag written after all 8 proof tags."""
 
     _register(registry, _strong_model(81), tmp_path / "artifacts", "v1.0.0")
 
@@ -290,7 +288,7 @@ def test_status_is_written_last_after_every_proof_tag(tmp_path: Path, registry, 
 
     assert order[-1] == APPROVAL_STATUS_TAG
     assert APPROVAL_STATUS_TAG not in order[:-1]
-    assert len(order) >= 8
+    assert len(order) == 9
 
 
 def test_failed_readback_withdraws_the_approval_status(tmp_path: Path, registry, monkeypatch) -> None:
@@ -339,7 +337,6 @@ def test_withdrawal_failure_is_reported_as_critical(tmp_path: Path, registry, mo
 
 
 def test_local_file_mode_still_evaluates_without_publication(tmp_path: Path) -> None:
-    frame = pd.read_csv(TRAINING_CSV)
     candidate = _strong_model(111)
     candidate_path = tmp_path / "candidate.joblib"
     joblib.dump(candidate, candidate_path)
@@ -356,7 +353,6 @@ def test_local_file_mode_still_evaluates_without_publication(tmp_path: Path) -> 
     assert outcome.decision.approved is True
     assert outcome.record["candidate"]["provenance"]["source"] == "local-file"
     assert (tmp_path / "evidence.json").is_file()
-    del frame
 
 
 def test_every_write_failure_point_leaves_the_version_not_approved(
@@ -410,40 +406,39 @@ def test_every_write_failure_point_leaves_the_version_not_approved(
         assert status != APPROVED_STATUS, f"write #{failing_write} left the version approved"
 
 
-def test_approval_status_is_the_last_write(tmp_path: Path, registry) -> None:
-    """Ordering guarantee: `candidate-approved` is written after all eight proof tags."""
+def test_cli_registry_publish_respects_tracking_uri_without_global_state(
+    tmp_path: Path, registry
+) -> None:
+    from run_candidate_evaluation import EXIT_APPROVED, main
 
-    _register(registry, _strong_model(141), tmp_path / "artifacts", "v1.0.0")
-    contract = FeatureContract.from_file(FEATURE_CONTRACT)
+    handle = _register(registry, _strong_model(141), tmp_path / "artifacts", "v1.0.0")
+    # Point the global URI elsewhere so we verify --tracking-uri drives artifact loading.
+    mlflow.set_tracking_uri(_tracking_uri(tmp_path / "other_store"))
 
-    writes: list[str] = []
-    original = registry.set_model_version_tag
+    report = tmp_path / "cli_registry_report.json"
+    exit_code = main(
+        [
+            "--registry-model",
+            MODEL_NAME,
+            "--registry-semantic-version",
+            "v1.0.0",
+            "--baseline",
+            str(_baseline_path(tmp_path, 141)),
+            "--dataset",
+            str(EVALUATION_CSV),
+            "--feature-contract",
+            str(FEATURE_CONTRACT),
+            "--report",
+            str(report),
+            "--publish-registry",
+            "--tracking-uri",
+            registry.tracking_uri,
+        ]
+    )
 
-    def spy(name, version, key, value):
-        writes.append(key)
-        return original(name, version, key, value)
-
-    registry.set_model_version_tag = spy
-    try:
-        run_evaluation(
-            EvaluationRequest(
-                registry_model_name=MODEL_NAME,
-                registry_semantic_version="v1.0.0",
-                mlflow_client=registry,
-                baseline_path=_baseline_path(tmp_path, 141),
-                baseline_contract=contract,
-                dataset_path=EVALUATION_CSV,
-            ),
-            MlflowRegistryPublisher(
-                model_name=MODEL_NAME, semantic_version="v1.0.0", client=registry
-            ),
-        )
-    finally:
-        registry.set_model_version_tag = original
-
-    assert writes[-1] == APPROVAL_STATUS_TAG
-    assert APPROVAL_STATUS_TAG not in writes[:-1]
-    assert len(writes) == 9
+    assert exit_code == EXIT_APPROVED
+    version = registry.get_model_version(MODEL_NAME, handle.registered.registry_version)
+    assert version.tags[APPROVAL_STATUS_TAG] == APPROVED_STATUS
 
 
 # --- evidence -------------------------------------------------------------------------

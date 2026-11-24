@@ -94,12 +94,14 @@ def test_contract_accepts_bare_feature_names() -> None:
         ({"schemaId": "x", "features": ["a"]}, "missing required fields"),
         ({"schemaId": "x", "schemaVersion": 1}, "missing required fields"),
         ({"schemaId": "", "schemaVersion": 1, "features": ["a"]}, "schemaId"),
+        ({"schemaId": 123, "schemaVersion": 1, "features": ["a"]}, "schemaId"),
         ({"schemaId": "x", "schemaVersion": 0, "features": ["a"]}, "schemaVersion must be >= 1"),
         ({"schemaId": "x", "schemaVersion": "one", "features": ["a"]}, "positive integer"),
         ({"schemaId": "x", "schemaVersion": True, "features": ["a"]}, "boolean"),
         ({"schemaId": "x", "schemaVersion": 1, "features": []}, "at least one feature"),
         ({"schemaId": "x", "schemaVersion": 1, "features": ["a", "a"]}, "Duplicate feature"),
         ({"schemaId": "x", "schemaVersion": 1, "features": [{"dtype": "integer"}]}, "missing 'name'"),
+        ({"schemaId": "x", "schemaVersion": 1, "features": [{"name": None}]}, "non-empty string"),
         (
             {"schemaId": "x", "schemaVersion": 1, "features": [{"name": "a", "dtype": "float32"}]},
             "unsupported dtype",
@@ -255,6 +257,28 @@ def test_numeric_contract_accepts_integer_column() -> None:
     assert_contract_matches_dataset(resolved, dataset.feature_columns, dataset.dtypes)
 
 
+def test_target_column_mismatch_is_rejected() -> None:
+    contract = FeatureContract.from_mapping(
+        {
+            "schemaId": "x",
+            "schemaVersion": 1,
+            "features": list(FEATURE_ORDER),
+            "target": {"name": "wrong_target", "dtype": "integer"},
+        }
+    )
+    resolved = wrap_model(_numpy_model(), "m").resolve(contract)
+    dataset = load_evaluation_dataset(EVALUATION_CSV)
+
+    with pytest.raises(FeatureContractError, match="Target column mismatch"):
+        assert_contract_matches_dataset(
+            resolved,
+            dataset.feature_columns,
+            dataset.dtypes,
+            target_column=dataset.target_column,
+            target_dtype=dataset.target_dtype,
+        )
+
+
 # --- end-to-end enforcement ---------------------------------------------------------
 
 
@@ -324,7 +348,11 @@ def test_registry_approval_refused_for_local_file_with_external_contract(fixture
     assert publisher.published == []
 
 
-def test_registry_approval_allowed_with_artifact_metadata(tmp_path: Path) -> None:
+def test_artifact_metadata_evaluates_without_external_contract_but_refuses_registry(
+    tmp_path: Path,
+) -> None:
+    from skillgap_evaluation import NullPublisher
+
     frame = pd.read_csv(EVALUATION_CSV)
     strong = RandomForestClassifier(n_estimators=60, random_state=9, n_jobs=1)
     strong.fit(frame[list(FEATURE_ORDER)], frame["label"])
@@ -336,18 +364,27 @@ def test_registry_approval_allowed_with_artifact_metadata(tmp_path: Path) -> Non
     joblib.dump(strong, candidate)
     joblib.dump(weak, baseline)
 
-    publisher = RecordingRegistryPublisher()
     outcome = run_evaluation(
         EvaluationRequest(
             candidate_path=candidate,
             baseline_path=baseline,
             dataset_path=EVALUATION_CSV,
         ),
-        publisher,
+        NullPublisher(),
     )
-
     assert outcome.feature_contract_artifact_verified is True
-    assert len(publisher.published) == 1
+
+    publisher = RecordingRegistryPublisher()
+    with pytest.raises(FeatureContractError, match="local candidate file was evaluated"):
+        run_evaluation(
+            EvaluationRequest(
+                candidate_path=candidate,
+                baseline_path=baseline,
+                dataset_path=EVALUATION_CSV,
+            ),
+            publisher,
+        )
+    assert publisher.published == []
 
 
 def test_unverifiable_candidate_is_rejected_even_if_accurate() -> None:

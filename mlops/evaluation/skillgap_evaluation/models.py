@@ -37,6 +37,7 @@ class LoadedModel:
     origin: str
     kind: str
     declared_feature_names: tuple[str, ...] | None = None
+    resolved_path: Path | None = None
 
     def resolve(self, explicit_contract: FeatureContract | None = None) -> ResolvedFeatureContract:
         return resolve_contract(explicit_contract, self.declared_feature_names, self.origin)
@@ -47,11 +48,19 @@ class LoadedModel:
         contract: ResolvedFeatureContract,
         dataset_feature_names: Sequence[str] | None = None,
         dataset_dtypes: Mapping[str, str] | None = None,
+        target_column: str | None = None,
+        target_dtype: str | None = None,
     ) -> np.ndarray:
         if dataset_feature_names is not None:
-            assert_contract_matches_dataset(contract, dataset_feature_names, dataset_dtypes)
+            assert_contract_matches_dataset(
+                contract,
+                dataset_feature_names,
+                dataset_dtypes,
+                target_column=target_column,
+                target_dtype=target_dtype,
+            )
 
-        model_input = self._model_input(features, contract, dataset_feature_names)
+        model_input = self._model_input(features, contract)
         try:
             predictions = self.model.predict(model_input)
         except Exception as error:
@@ -65,15 +74,23 @@ class LoadedModel:
         contract: ResolvedFeatureContract,
         dataset_feature_names: Sequence[str] | None = None,
         dataset_dtypes: Mapping[str, str] | None = None,
+        target_column: str | None = None,
+        target_dtype: str | None = None,
     ) -> EvaluationMetrics:
-        predictions = self.predict(features, contract, dataset_feature_names, dataset_dtypes)
+        predictions = self.predict(
+            features,
+            contract,
+            dataset_feature_names,
+            dataset_dtypes,
+            target_column=target_column,
+            target_dtype=target_dtype,
+        )
         return compute_metrics(labels, predictions)
 
     def _model_input(
         self,
         features: np.ndarray,
         contract: ResolvedFeatureContract,
-        dataset_feature_names: Sequence[str] | None,
     ) -> Any:
         """Feed named columns when the artifact was fitted on a DataFrame.
 
@@ -82,7 +99,7 @@ class LoadedModel:
         aligned with the order the model actually saw.
         """
 
-        if self.declared_feature_names is None or dataset_feature_names is None:
+        if self.declared_feature_names is None:
             return features
 
         import pandas as pd
@@ -114,6 +131,7 @@ def load_joblib_model(path: str | Path) -> LoadedModel:
         origin=model_path.name,
         kind="joblib",
         declared_feature_names=_declared_feature_names(model),
+        resolved_path=model_path.resolve(),
     )
 
 

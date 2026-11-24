@@ -208,6 +208,48 @@ def test_registry_model_requires_semantic_version(tmp_path: Path, capsys) -> Non
     assert "--registry-semantic-version" in captured.err
 
 
+def test_cli_rejects_mismatched_model_name_in_registry_mode(tmp_path: Path, capsys) -> None:
+    exit_code = main(
+        [
+            "--registry-model",
+            "skillgap-candidate",
+            "--registry-semantic-version",
+            "v1.0.0",
+            "--model-name",
+            "different-model",
+            "--baseline",
+            str(BASELINE_MODEL),
+            "--report",
+            str(tmp_path / "r.json"),
+        ]
+    )
+
+    captured = capsys.readouterr()
+    assert exit_code == EXIT_INVALID
+    assert "--model-name must match --registry-model" in captured.err
+
+
+def test_cli_rejects_mismatched_semantic_version_in_registry_mode(tmp_path: Path, capsys) -> None:
+    exit_code = main(
+        [
+            "--registry-model",
+            "skillgap-candidate",
+            "--registry-semantic-version",
+            "v1.0.0",
+            "--semantic-version",
+            "v2.0.0",
+            "--baseline",
+            str(BASELINE_MODEL),
+            "--report",
+            str(tmp_path / "r.json"),
+        ]
+    )
+
+    captured = capsys.readouterr()
+    assert exit_code == EXIT_INVALID
+    assert "--semantic-version must match --registry-semantic-version" in captured.err
+
+
 def test_cli_evidence_file_contains_gate_reasons(tmp_path: Path) -> None:
     report = tmp_path / "rejected.json"
     main(_args(report, candidate=WEAK_MODEL))

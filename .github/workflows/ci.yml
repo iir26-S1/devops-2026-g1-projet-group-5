@@ -72,17 +72,7 @@ jobs:
           python -m ruff check --select E,F,W,I,UP,B,SIM,ARG,RET,PIE,C4 --line-length 110 .
       - name: Run evaluation tests
         working-directory: mlops/evaluation
-        run: python -m pytest
-      - name: Verify real MLflow registry integration
-        working-directory: mlops/evaluation
-        run: |
-          echo "Integration tests use an isolated local SQLite store (no shared server)."
-          python -m pytest tests/test_mlflow_integration.py -v
-      - name: Verify registry-resolved evaluation gate
-        working-directory: mlops/evaluation
-        run: |
-          echo "Registry mode scores the artifact of the resolved semantic version."
-          python -m pytest tests/test_mlflow_integration.py -k "registry or targeted_version" -v
+        run: python -m pytest -v
       - name: Enforce candidate acceptance gate (synthetic self-test)
         working-directory: mlops/evaluation
         run: |

@@ -1,14 +1,14 @@
 """Held-out evaluation dataset loading and integrity checks (US-17).
 
-The digest helper is deliberately small and local. US-16 ships a fuller
-``skillgap_mlops.dataset_fingerprint`` module; once that PR is merged this helper is
-replaced by it so both stories publish the same ``dataset.sha256`` value.
+The streaming SHA-256 digest helper matches ``skillgap_mlops.dataset_fingerprint`` byte for
+byte without importing ``skillgap_mlops.__init__`` (which eagerly imports ``mlflow``), so
+local offline evaluations remain runnable without MLflow installed.
 """
 
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -32,6 +32,7 @@ class EvaluationDataset:
     features: np.ndarray
     labels: np.ndarray
     dtypes: Mapping[str, str]
+    target_dtype: str = "integer"
 
     def to_record(self) -> dict[str, object]:
         return {
@@ -90,11 +91,31 @@ def load_evaluation_dataset(
             f"Evaluation features must be numeric; unsupported columns: {', '.join(non_numeric)}"
         )
 
-    labels = frame[target_column]
-    distinct = np.unique(labels.to_numpy())
-    if distinct.size != 2:
+    features = frame.loc[:, feature_columns].to_numpy(dtype=np.float64)
+    if not np.all(np.isfinite(features)):
         raise DatasetValidationError(
-            f"Evaluation target '{target_column}' must be binary, found classes: "
+            f"Evaluation dataset {dataset_path} contains missing or non-finite feature values"
+        )
+
+    labels_series = frame[target_column]
+    if not pd.api.types.is_numeric_dtype(labels_series) or pd.api.types.is_bool_dtype(labels_series):
+        raise DatasetValidationError(
+            f"Evaluation target '{target_column}' must be numeric binary (0/1)"
+        )
+    if labels_series.isna().any():
+        raise DatasetValidationError(
+            f"Evaluation target '{target_column}' contains missing values"
+        )
+
+    label_values = labels_series.to_numpy(dtype=np.float64)
+    if not np.all(np.isfinite(label_values)):
+        raise DatasetValidationError(
+            f"Evaluation target '{target_column}' contains non-finite values"
+        )
+    distinct = np.unique(label_values)
+    if set(distinct.tolist()) != {0.0, 1.0}:
+        raise DatasetValidationError(
+            f"Evaluation target '{target_column}' must be binary (0/1), found classes: "
             f"{', '.join(str(value) for value in distinct)}"
         )
 
@@ -104,11 +125,12 @@ def load_evaluation_dataset(
         row_count=int(frame.shape[0]),
         target_column=target_column,
         feature_columns=feature_columns,
-        features=frame.loc[:, feature_columns].to_numpy(dtype=np.float64),
-        labels=labels.to_numpy(dtype=np.int64),
-            dtypes={
-                column: classify_numeric_dtype(frame[column].dtype) for column in feature_columns
-            },
+        features=features,
+        labels=label_values.astype(np.int64),
+        dtypes={
+            column: classify_numeric_dtype(frame[column].dtype) for column in feature_columns
+        },
+        target_dtype=classify_numeric_dtype(labels_series.dtype),
     )
 
 
@@ -134,14 +156,23 @@ def assert_split_is_disjoint(
             f"Training dataset {training_dataset} lacks the evaluation columns: {', '.join(missing)}"
         )
 
-    evaluation_rows = _row_signatures(
-        evaluation.features, evaluation.labels, evaluation.feature_columns
-    )
-    training_rows = _row_signatures(
-        training_frame.loc[:, list(evaluation.feature_columns)].to_numpy(dtype=np.float64),
-        training_frame[target_column].to_numpy(dtype=np.int64),
-        evaluation.feature_columns,
-    )
+    try:
+        training_features = training_frame.loc[:, list(evaluation.feature_columns)].to_numpy(
+            dtype=np.float64
+        )
+        training_labels = training_frame[target_column].to_numpy(dtype=np.float64)
+    except (TypeError, ValueError) as error:
+        raise DatasetValidationError(
+            f"Training dataset {training_dataset} contains non-numeric values: {error}"
+        ) from error
+
+    if not np.all(np.isfinite(training_features)) or not np.all(np.isfinite(training_labels)):
+        raise DatasetValidationError(
+            f"Training dataset {training_dataset} contains missing or non-finite values"
+        )
+
+    evaluation_rows = _row_signatures(evaluation.features, evaluation.labels.astype(np.float64))
+    training_rows = _row_signatures(training_features, training_labels)
 
     overlap = evaluation_rows & training_rows
     if overlap:
@@ -161,12 +192,8 @@ def _read_frame(path: Path) -> pd.DataFrame:
     return frame
 
 
-def _row_signatures(
-    features: np.ndarray,
-    labels: np.ndarray,
-    feature_columns: Iterable[str],
-) -> set[tuple[float, ...]]:
-    width = len(tuple(feature_columns))
+def _row_signatures(features: np.ndarray, labels: np.ndarray) -> set[tuple[float, ...]]:
+    width = features.shape[1]
     signatures: set[tuple[float, ...]] = set()
     for index in range(features.shape[0]):
         row = tuple(float(value) for value in features[index, :width])

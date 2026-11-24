@@ -136,16 +136,36 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: Sequence[str] | None = None) -> int:
     arguments = build_parser().parse_args(argv)
 
-    if arguments.publish_registry and not (arguments.model_name and arguments.semantic_version):
+    if arguments.registry_model and not arguments.registry_semantic_version:
         print(
-            "Invalid configuration: --publish-registry requires --model-name and --semantic-version",
+            "Invalid configuration: --registry-model requires --registry-semantic-version",
             file=sys.stderr,
         )
         return EXIT_INVALID
 
-    if arguments.registry_model and not arguments.registry_semantic_version:
+    if arguments.registry_model:
+        if arguments.model_name and arguments.model_name != arguments.registry_model:
+            print(
+                "Invalid configuration: --model-name must match --registry-model",
+                file=sys.stderr,
+            )
+            return EXIT_INVALID
+        if (
+            arguments.semantic_version
+            and arguments.semantic_version != arguments.registry_semantic_version
+        ):
+            print(
+                "Invalid configuration: --semantic-version must match --registry-semantic-version",
+                file=sys.stderr,
+            )
+            return EXIT_INVALID
+
+    resolved_model_name = arguments.model_name or arguments.registry_model
+    resolved_semantic_version = arguments.semantic_version or arguments.registry_semantic_version
+
+    if arguments.publish_registry and not (resolved_model_name and resolved_semantic_version):
         print(
-            "Invalid configuration: --registry-model requires --registry-semantic-version",
+            "Invalid configuration: --publish-registry requires --model-name and --semantic-version",
             file=sys.stderr,
         )
         return EXIT_INVALID
@@ -173,8 +193,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                     accuracy_threshold=arguments.threshold,
                     minimum_baseline_improvement=arguments.min_improvement,
                 ),
-                model_name=arguments.model_name,
-                semantic_version=arguments.semantic_version,
+                model_name=resolved_model_name,
+                semantic_version=resolved_semantic_version,
                 candidate_contract=contracts[0],
                 baseline_contract=contracts[1],
             ),
@@ -193,8 +213,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     if arguments.publish_registry:
         try:
             published_to = MlflowRegistryPublisher(
-                model_name=arguments.model_name or "",
-                semantic_version=arguments.semantic_version or "",
+                model_name=resolved_model_name or "",
+                semantic_version=resolved_semantic_version or "",
                 tracking_uri=arguments.tracking_uri,
             ).publish(outcome.record, outcome.decision)
         except PublisherError as error:
@@ -243,9 +263,9 @@ def _summary(outcome, report_path: Path) -> dict[str, object]:
         "baselineImprovement": outcome.decision.baseline_improvement,
         "datasetSha256": outcome.dataset.sha256,
         "datasetRows": outcome.dataset.row_count,
-                "featureContractVerified": outcome.feature_contract_verified,
-                "candidateContractOrigin": outcome.candidate_contract.origin,
-                "baselineContractOrigin": outcome.baseline_contract.origin,
+        "featureContractVerified": outcome.feature_contract_verified,
+        "candidateContractOrigin": outcome.candidate_contract.origin,
+        "baselineContractOrigin": outcome.baseline_contract.origin,
         "report": str(report_path),
         "publisher": "json",
     }

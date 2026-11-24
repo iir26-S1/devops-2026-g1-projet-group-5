@@ -34,7 +34,7 @@ from .errors import (
 )
 from .feature_contract import FeatureContract, ResolvedFeatureContract
 from .gate import CandidateEvaluation, GateDecision, evaluate_gate
-from .identity import build_probe, fingerprint_model
+from .identity import build_probe, fingerprint_predictions
 from .metrics import EvaluationMetrics
 from .models import LoadedModel, load_joblib_model
 from .policy import AcceptancePolicy
@@ -124,7 +124,11 @@ def run_evaluation(request: EvaluationRequest, publisher: EvaluationPublisher) -
         candidate = load_joblib_model(request.candidate_path)
         resolved = ResolvedCandidate(model=candidate, source=CANDIDATE_SOURCE_LOCAL)
 
-    if candidate.origin == baseline.origin:
+    if (
+        candidate.resolved_path is not None
+        and baseline.resolved_path is not None
+        and candidate.resolved_path == baseline.resolved_path
+    ):
         raise ModelLoadError("Candidate and baseline artifacts resolve to the same file")
 
     baseline_contract = baseline.resolve(request.baseline_contract)
@@ -136,6 +140,8 @@ def run_evaluation(request: EvaluationRequest, publisher: EvaluationPublisher) -
         baseline_contract,
         dataset.feature_columns,
         dataset.dtypes,
+        target_column=dataset.target_column,
+        target_dtype=dataset.target_dtype,
     )
     candidate_metrics = candidate.evaluate(
         dataset.features,
@@ -143,6 +149,8 @@ def run_evaluation(request: EvaluationRequest, publisher: EvaluationPublisher) -
         candidate_contract,
         dataset.feature_columns,
         dataset.dtypes,
+        target_column=dataset.target_column,
+        target_dtype=dataset.target_dtype,
     )
 
     decision = evaluate_gate(
@@ -162,11 +170,11 @@ def run_evaluation(request: EvaluationRequest, publisher: EvaluationPublisher) -
         baseline_contract=baseline_contract,
         candidate_metrics=candidate_metrics,
         baseline_metrics=baseline_metrics,
-            resolved=resolved,
+        resolved=resolved,
     )
 
     if isinstance(publisher, RegistryPublisher) and decision.approved:
-            _require_verifiable_contract(candidate_contract, resolved)
+        _require_verifiable_contract(resolved)
 
     published_to = publisher.publish(record, decision)
 
@@ -182,21 +190,15 @@ def run_evaluation(request: EvaluationRequest, publisher: EvaluationPublisher) -
     )
 
 
-def _require_verifiable_contract(
-    contract: ResolvedFeatureContract,
-    resolved: ResolvedCandidate,
-) -> None:
-    """Registry approval requires a verifiable feature order.
+def _require_verifiable_contract(resolved: ResolvedCandidate) -> None:
+    """Registry approval requires evaluating the registered artifact directly.
 
-    A registry-resolved candidate carries provenance: it *is* the artifact being tagged, so
-    the contract only has to be known. A local file can still be approved when the artifact
-    declares its own order; a behavioural fingerprint alone is not cryptographic identity
-    and cannot authorize a registry approval.
+    A registry-resolved candidate carries provenance: it *is* the artifact being tagged.
+    A local file cannot authorize a registry approval because its content is not provably
+    the stored registry artifact.
     """
 
     if resolved.from_registry:
-        return
-    if contract.artifact_verified:
         return
     raise FeatureContractError(
         "Registry approval refused: a local candidate file was evaluated, so the registry "
@@ -233,9 +235,10 @@ def _build_record(
         },
         "evaluatedFeatureOrder": list(dataset.feature_columns),
         "featureContractVerified": candidate_contract.verified and baseline_contract.verified,
-                "featureContractArtifactVerified": (
-                    candidate_contract.artifact_verified and baseline_contract.artifact_verified
-                ),        "policy": {
+        "featureContractArtifactVerified": (
+            candidate_contract.artifact_verified and baseline_contract.artifact_verified
+        ),
+        "policy": {
             "accuracyThreshold": request.policy.accuracy_threshold,
             "minimumBaselineImprovement": request.policy.minimum_baseline_improvement,
         },
@@ -248,7 +251,8 @@ def _build_record(
 
     # Identity evidence: lets the publisher prove the registry artifact is this model.
     probe = build_probe(dataset.features)
-    identity = fingerprint_model(candidate.model, probe, origin=candidate.origin)
+    probe_predictions = candidate.predict(probe, candidate_contract)
+    identity = fingerprint_predictions(probe_predictions)
     record["candidate"]["identity"] = identity.to_record()
     record["candidate"]["identityProbe"] = probe.tolist()
 

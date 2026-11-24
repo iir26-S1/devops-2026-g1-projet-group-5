@@ -13,11 +13,12 @@ registry publisher refuses it unless the artifact itself declares the feature co
 from __future__ import annotations
 
 from collections.abc import Iterable
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any
 
 from .errors import EvaluationRegistryError  # noqa: F401  (re-exported for callers)
-from .models import FEATURE_NAMES_ATTRIBUTE, LoadedModel
+from .models import LoadedModel, _declared_feature_names
 
 CANDIDATE_SOURCE_LOCAL = "local-file"
 CANDIDATE_SOURCE_REGISTRY = "mlflow-registry"
@@ -48,6 +49,52 @@ class ResolvedCandidate:
         return record
 
 
+@contextmanager
+def _scoped_tracking_uri(client: Any):
+    """Align MLflow's global tracking URI with ``client`` for ``models:/`` loading."""
+
+    client_uri = getattr(client, "tracking_uri", None)
+    if not isinstance(client_uri, str) or not client_uri.strip():
+        yield
+        return
+
+    import mlflow
+
+    previous_uri = mlflow.get_tracking_uri()
+    mlflow.set_tracking_uri(client_uri)
+    try:
+        yield
+    finally:
+        mlflow.set_tracking_uri(previous_uri)
+
+
+def load_registered_artifact(
+    client: Any,
+    model_name: str,
+    semantic_version: str,
+) -> tuple[Any, Any]:
+    """Resolve and load an estimator from the US-16 registry using ``client``."""
+
+    try:
+        from skillgap_mlops import ModelArtifactRegistry
+        from skillgap_mlops.errors import SkillGapMlopsError
+    except ImportError as error:
+        raise EvaluationRegistryError(
+            "Registry evaluation requires the US-16 package (skillgap_mlops)"
+        ) from error
+
+    registry = ModelArtifactRegistry(client)
+    try:
+        artifact = registry.find_by_semantic_version(model_name, semantic_version)
+        with _scoped_tracking_uri(client):
+            estimator = registry.load(model_name, semantic_version)
+    except SkillGapMlopsError as error:
+        raise EvaluationRegistryError(
+            f"Unable to load model '{model_name}' {semantic_version} from the registry: {error}"
+        ) from error
+    return artifact, estimator
+
+
 def load_registry_candidate(
     client: Any,
     model_name: str,
@@ -67,29 +114,12 @@ def load_registry_candidate(
             "A semantic version is required for registry evaluation"
         )
 
-    try:
-        from skillgap_mlops import ModelArtifactRegistry
-        from skillgap_mlops.errors import SkillGapMlopsError
-    except ImportError as error:
-        raise EvaluationRegistryError(
-            "Registry evaluation requires the US-16 package (skillgap_mlops)"
-        ) from error
-
-    registry = ModelArtifactRegistry(client)
-    try:
-        artifact = registry.find_by_semantic_version(model_name, semantic_version)
-        estimator = registry.load(model_name, semantic_version)
-    except SkillGapMlopsError as error:
-        raise EvaluationRegistryError(
-            f"Unable to load model '{model_name}' {semantic_version} from the registry: {error}"
-        ) from error
-
-    declared = getattr(estimator, FEATURE_NAMES_ATTRIBUTE, None)
+    artifact, estimator = load_registered_artifact(client, model_name, semantic_version)
     loaded = LoadedModel(
         model=estimator,
         origin=f"{model_name}/{artifact.registry_version}",
         kind=CANDIDATE_SOURCE_REGISTRY,
-        declared_feature_names=tuple(str(name) for name in declared) if declared is not None else None,
+        declared_feature_names=_declared_feature_names(estimator),
     )
 
     if baseline_feature_names is not None and loaded.declared_feature_names is not None:

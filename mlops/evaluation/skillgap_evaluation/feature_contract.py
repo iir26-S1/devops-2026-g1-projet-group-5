@@ -117,6 +117,10 @@ class FeatureContract:
                 f"Feature contract is missing required fields: {', '.join(missing)}"
             )
 
+        raw_schema_id = payload["schemaId"]
+        if not isinstance(raw_schema_id, str) or not raw_schema_id.strip():
+            raise FeatureContractError("schemaId must be a non-empty string")
+
         raw_features = payload["features"]
         if not isinstance(raw_features, Sequence) or isinstance(raw_features, str):
             raise FeatureContractError("'features' must be a list of feature descriptors")
@@ -124,7 +128,7 @@ class FeatureContract:
         features = tuple(_parse_feature(entry, index) for index, entry in enumerate(raw_features))
         target = payload.get("target")
         return cls(
-            schema_id=str(payload["schemaId"]).strip(),
+            schema_id=raw_schema_id.strip(),
             schema_version=_parse_version(payload["schemaVersion"]),
             features=features,
             target=_parse_feature(target, -1) if target is not None else None,
@@ -230,6 +234,8 @@ def assert_contract_matches_dataset(
     resolved: ResolvedFeatureContract,
     dataset_feature_names: Sequence[str],
     dataset_dtypes: Mapping[str, str] | None = None,
+    target_column: str | None = None,
+    target_dtype: str | None = None,
 ) -> None:
     """Require the dataset to expose exactly the contracted features, in order."""
 
@@ -256,6 +262,25 @@ def assert_contract_matches_dataset(
 
     if dataset_dtypes:
         _assert_dtypes(resolved, dataset_dtypes)
+
+    contract_target = resolved.contract.target
+    if contract_target is not None:
+        if target_column is not None and contract_target.name != target_column:
+            raise FeatureContractError(
+                f"Target column mismatch for {resolved.contract.schema_id} "
+                f"v{resolved.contract.schema_version}: contract expects '{contract_target.name}', "
+                f"dataset uses '{target_column}'"
+            )
+        if (
+            target_dtype is not None
+            and contract_target.dtype is not None
+            and not _dtype_compatible(contract_target.dtype, target_dtype)
+        ):
+            raise FeatureContractError(
+                f"Target dtype mismatch for {resolved.contract.schema_id} "
+                f"v{resolved.contract.schema_version}: expected {contract_target.dtype}, "
+                f"found {target_dtype}"
+            )
 
 
 def _assert_dtypes(
@@ -301,19 +326,24 @@ def classify_numeric_dtype(series_dtype: Any) -> str:
 
 def _parse_feature(entry: Any, index: int) -> FeatureSpec:
     if isinstance(entry, str):
-        return FeatureSpec(name=entry)
+        return FeatureSpec(name=entry.strip())
     if not isinstance(entry, Mapping):
         raise FeatureContractError(
             f"Feature entry #{index} must be a string or an object, received {type(entry).__name__}"
         )
     if "name" not in entry:
         raise FeatureContractError(f"Feature entry #{index} is missing 'name'")
+    raw_name = entry["name"]
+    if not isinstance(raw_name, str) or not raw_name.strip():
+        raise FeatureContractError(
+            f"Feature entry #{index} 'name' must be a non-empty string, received {raw_name!r}"
+        )
     dtype = entry.get("dtype")
     if dtype is not None and not isinstance(dtype, str):
         raise FeatureContractError(
-            f"Feature '{entry['name']}' dtype must be a string, received {type(dtype).__name__}"
+            f"Feature '{raw_name}' dtype must be a string, received {type(dtype).__name__}"
         )
-    return FeatureSpec(name=str(entry["name"]).strip(), dtype=dtype.lower() if dtype else None)
+    return FeatureSpec(name=raw_name.strip(), dtype=dtype.lower() if dtype else None)
 
 
 def _parse_version(value: Any) -> int:
