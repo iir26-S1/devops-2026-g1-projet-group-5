@@ -1,0 +1,157 @@
+package io.skillgap.backend.assessment.service;
+
+import io.skillgap.backend.assessment.domain.AssessmentDiagnosticReport;
+import io.skillgap.backend.assessment.domain.DiagnosticGapSeverity;
+import io.skillgap.backend.assessment.domain.MasteryLevel;
+import io.skillgap.backend.assessment.domain.ScoredCompetency;
+import io.skillgap.backend.assessment.repository.AssessmentDiagnosticReportRepository;
+import io.skillgap.backend.common.config.AssessmentScoringProperties;
+import io.skillgap.backend.common.error.DuplicateResourceException;
+import jakarta.persistence.EntityNotFoundException;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.Comparator;
+import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class AssessmentScoringService {
+
+    private static final int MAX_RATIONALE_LENGTH = 2000;
+
+    private final AssessmentDiagnosticReportRepository reportRepository;
+    private final AssessmentScoringProperties scoringProperties;
+
+    @Transactional
+    public AssessmentDiagnosticReport evaluate(AssessmentEvaluationCommand command) {
+        var existingReport = reportRepository.findByAssessmentIdAndLearnerId(
+                command.assessmentId(),
+                command.learnerId()
+        );
+        if (existingReport.isPresent()) {
+            return existingReport.get();
+        }
+        if (reportRepository.existsByAssessmentId(command.assessmentId())) {
+            throw new DuplicateResourceException("Assessment diagnostic report already exists");
+        }
+
+        List<ScoredCompetency> scoredCompetencies = command.competencies().stream()
+                .map(this::scoreCompetency)
+                .sorted(scoredCompetencyOrder())
+                .toList();
+        int questionCount = command.competencies().stream()
+                .mapToInt(competency -> competency.questions().size())
+                .sum();
+
+        AssessmentDiagnosticReport report = AssessmentDiagnosticReport.create(
+                command.assessmentId(),
+                command.learnerId(),
+                command.targetJobId(),
+                command.targetJobTitle(),
+                command.completedAt(),
+                questionCount,
+                calculateOverallScore(command),
+                calculateReadiness(scoredCompetencies),
+                scoredCompetencies
+        );
+        return reportRepository.save(report);
+    }
+
+    public AssessmentDiagnosticReport getReport(Long assessmentId, Long learnerId) {
+        return reportRepository.findByAssessmentIdAndLearnerId(assessmentId, learnerId)
+                .orElseThrow(() -> new EntityNotFoundException("Assessment diagnostic report not found"));
+    }
+
+    private ScoredCompetency scoreCompetency(CompetencyEvidence evidence) {
+        int currentLevel = determineCurrentLevel(evidence.questions());
+        int gap = currentLevel - evidence.targetLevel();
+        DiagnosticGapSeverity severity = DiagnosticGapSeverity.fromDelta(gap);
+        return new ScoredCompetency(
+                evidence.skillId(),
+                evidence.skillName(),
+                currentLevel,
+                evidence.targetLevel(),
+                gap,
+                severity,
+                buildRationale(currentLevel, evidence.questions())
+        );
+    }
+
+    private int determineCurrentLevel(List<QuestionEvidence> questions) {
+        for (int level = MasteryLevel.L5.value(); level >= MasteryLevel.L1.value(); level--) {
+            int candidateLevel = level;
+            boolean hasLevelEvidence = questions.stream()
+                    .anyMatch(question -> question.difficulty() == candidateLevel);
+            if (!hasLevelEvidence) {
+                continue;
+            }
+            List<QuestionEvidence> cumulativeEvidence = questions.stream()
+                    .filter(question -> question.difficulty() <= candidateLevel)
+                    .toList();
+            long correctCount = cumulativeEvidence.stream().filter(QuestionEvidence::correct).count();
+            double accuracy = (double) correctCount / cumulativeEvidence.size();
+            if (accuracy >= scoringProperties.masteryThreshold()) {
+                return candidateLevel;
+            }
+        }
+        return MasteryLevel.L1.value();
+    }
+
+    private String buildRationale(int currentLevel, List<QuestionEvidence> questions) {
+        long correctCount = questions.stream().filter(QuestionEvidence::correct).count();
+        MasteryLevel level = MasteryLevel.fromValue(currentLevel);
+        String summary = "Assigned %s (%s) from %d of %d correct scenario responses."
+                .formatted(level.name(), level.label(), correctCount, questions.size());
+        String evidence = questions.stream()
+                .filter(question -> !question.correct())
+                .sorted(Comparator.comparingInt(QuestionEvidence::difficulty).reversed())
+                .map(QuestionEvidence::diagnosticEvidence)
+                .findFirst()
+                .map(detail -> " Priority evidence: " + detail.trim())
+                .orElse(" All evaluated scenario responses were correct.");
+        String rationale = summary + evidence;
+        return rationale.length() <= MAX_RATIONALE_LENGTH
+                ? rationale
+                : rationale.substring(0, MAX_RATIONALE_LENGTH - 1).trim() + "…";
+    }
+
+    private BigDecimal calculateOverallScore(AssessmentEvaluationCommand command) {
+        long questionCount = command.competencies().stream()
+                .flatMap(competency -> competency.questions().stream())
+                .count();
+        long correctCount = command.competencies().stream()
+                .flatMap(competency -> competency.questions().stream())
+                .filter(QuestionEvidence::correct)
+                .count();
+        return BigDecimal.valueOf(correctCount)
+                .multiply(BigDecimal.valueOf(100))
+                .divide(BigDecimal.valueOf(questionCount), 2, RoundingMode.HALF_UP);
+    }
+
+    private BigDecimal calculateReadiness(List<ScoredCompetency> competencies) {
+        int demonstratedLevels = competencies.stream()
+                .mapToInt(score -> Math.min(score.currentLevel(), score.targetLevel()))
+                .sum();
+        int requiredLevels = competencies.stream().mapToInt(ScoredCompetency::targetLevel).sum();
+        return BigDecimal.valueOf(demonstratedLevels)
+                .divide(BigDecimal.valueOf(requiredLevels), 4, RoundingMode.HALF_UP);
+    }
+
+    private Comparator<ScoredCompetency> scoredCompetencyOrder() {
+        return Comparator.comparingInt((ScoredCompetency score) -> severityOrder(score.severity()))
+                .thenComparingInt(ScoredCompetency::gap)
+                .thenComparing(ScoredCompetency::skillName, String.CASE_INSENSITIVE_ORDER);
+    }
+
+    private int severityOrder(DiagnosticGapSeverity severity) {
+        return switch (severity) {
+            case CRITICAL_GAP -> 0;
+            case MODERATE_GAP -> 1;
+            case BENCHMARK_MET -> 2;
+        };
+    }
+}
