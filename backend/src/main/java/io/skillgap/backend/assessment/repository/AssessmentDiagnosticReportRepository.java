@@ -8,7 +8,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface AssessmentDiagnosticReportRepository
         extends JpaRepository<AssessmentDiagnosticReport, Long> {
 
-    boolean existsByAssessmentId(Long assessmentId);
+    @EntityGraph(attributePaths = "skillScores")
+    Optional<AssessmentDiagnosticReport> findByAssessmentId(Long assessmentId);
 
     @EntityGraph(attributePaths = "skillScores")
     Optional<AssessmentDiagnosticReport> findByAssessmentIdAndLearnerId(

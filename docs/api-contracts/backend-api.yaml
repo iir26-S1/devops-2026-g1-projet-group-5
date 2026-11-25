@@ -1577,6 +1577,9 @@ components:
           type: integer
           minimum: 1
           maximum: 5
+          description: >-
+            Highest evidenced level for which both answers at that level and cumulative
+            answers at or below that level meet the configured mastery threshold.
         targetLevel:
           type: integer
           minimum: 1

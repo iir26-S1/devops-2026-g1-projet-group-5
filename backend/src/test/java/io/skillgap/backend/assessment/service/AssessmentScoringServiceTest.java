@@ -8,9 +8,12 @@ import static org.mockito.Mockito.when;
 
 import io.skillgap.backend.assessment.domain.AssessmentDiagnosticReport;
 import io.skillgap.backend.assessment.domain.DiagnosticGapSeverity;
+import io.skillgap.backend.assessment.domain.ScoredCompetency;
 import io.skillgap.backend.assessment.repository.AssessmentDiagnosticReportRepository;
 import io.skillgap.backend.common.config.AssessmentScoringProperties;
+import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -18,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 
 @ExtendWith(MockitoExtension.class)
 class AssessmentScoringServiceTest {
@@ -25,19 +29,23 @@ class AssessmentScoringServiceTest {
     @Mock
     private AssessmentDiagnosticReportRepository reportRepository;
 
+    @Mock
+    private AssessmentDiagnosticReportWriter reportWriter;
+
     private AssessmentScoringService scoringService;
 
     @BeforeEach
     void setUp() {
         scoringService = new AssessmentScoringService(
                 reportRepository,
+                reportWriter,
                 new AssessmentScoringProperties(0.70)
         );
     }
 
     @Test
     void evaluate_withDifficultyEvidence_shouldPersistSeverityOrderedReport() {
-        when(reportRepository.save(any(AssessmentDiagnosticReport.class)))
+        when(reportWriter.save(any(AssessmentDiagnosticReport.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
         AssessmentEvaluationCommand command = command(List.of(
                 competency(1L, "Container orchestration", 4,
@@ -69,31 +77,13 @@ class AssessmentScoringServiceTest {
         assertThat(report.getSkillScores().getFirst().getRationale())
                 .contains("Assigned L2 (Advanced Beginner)")
                 .contains("Pod eviction and rollout diagnosis");
-        verify(reportRepository).save(any(AssessmentDiagnosticReport.class));
+        verify(reportWriter).save(any(AssessmentDiagnosticReport.class));
     }
 
     @Test
     void evaluate_whenReportAlreadyExistsForLearner_shouldReturnPersistedReport() {
-        AssessmentDiagnosticReport existing = AssessmentDiagnosticReport.create(
-                1104L,
-                42L,
-                4L,
-                "Cloud Platform Engineer",
-                Instant.parse("2026-11-25T12:00:00Z"),
-                1,
-                java.math.BigDecimal.valueOf(100),
-                java.math.BigDecimal.ONE,
-                List.of(new io.skillgap.backend.assessment.domain.ScoredCompetency(
-                        2L,
-                        "CI/CD reliability",
-                        3,
-                        3,
-                        0,
-                        DiagnosticGapSeverity.BENCHMARK_MET,
-                        "Assigned L3 from correct scenario evidence."
-                ))
-        );
-        when(reportRepository.findByAssessmentIdAndLearnerId(1104L, 42L))
+        AssessmentDiagnosticReport existing = existingReport();
+        when(reportRepository.findByAssessmentId(1104L))
                 .thenReturn(Optional.of(existing));
 
         AssessmentDiagnosticReport result = scoringService.evaluate(command(List.of(
@@ -102,6 +92,56 @@ class AssessmentScoringServiceTest {
         )));
 
         assertThat(result).isSameAs(existing);
+    }
+
+    @Test
+    void evaluate_whenCandidateLevelEvidenceIsIncorrect_shouldNotAwardThatLevel() {
+        when(reportWriter.save(any(AssessmentDiagnosticReport.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        List<QuestionEvidence> questions = new ArrayList<>();
+        for (int index = 0; index < 7; index++) {
+            questions.add(question(1, true, "Foundational scenario was correct."));
+        }
+        for (int index = 0; index < 3; index++) {
+            questions.add(question(5, false, "Expert scenario was incorrect."));
+        }
+
+        AssessmentDiagnosticReport report = scoringService.evaluate(command(List.of(
+                new CompetencyEvidence(1L, "Container orchestration", 5, questions)
+        )));
+
+        assertThat(report.getSkillScores().getFirst().getCurrentLevel()).isEqualTo(1);
+        assertThat(report.getSkillScores().getFirst().getSeverity())
+                .isEqualTo(DiagnosticGapSeverity.CRITICAL_GAP);
+    }
+
+    @Test
+    void evaluate_whenConcurrentInsertWins_shouldReturnPersistedReport() {
+        AssessmentDiagnosticReport persisted = existingReport();
+        when(reportRepository.findByAssessmentId(1104L))
+                .thenReturn(Optional.empty(), Optional.of(persisted));
+        when(reportWriter.save(any(AssessmentDiagnosticReport.class)))
+                .thenThrow(new DataIntegrityViolationException("duplicate assessment"));
+
+        AssessmentDiagnosticReport result = scoringService.evaluate(command(List.of(
+                competency(2L, "CI/CD reliability", 3,
+                        question(3, true, "Pipeline promotion was handled correctly."))
+        )));
+
+        assertThat(result).isSameAs(persisted);
+    }
+
+    @Test
+    void evaluate_whenInsertFailsWithoutPersistedReport_shouldPropagateFailure() {
+        DataIntegrityViolationException failure =
+                new DataIntegrityViolationException("unrelated constraint violation");
+        when(reportWriter.save(any(AssessmentDiagnosticReport.class))).thenThrow(failure);
+
+        assertThatThrownBy(() -> scoringService.evaluate(command(List.of(
+                competency(2L, "CI/CD reliability", 3,
+                        question(3, true, "Pipeline promotion was handled correctly."))
+        ))))
+                .isSameAs(failure);
     }
 
     @Test
@@ -122,6 +162,28 @@ class AssessmentScoringServiceTest {
                 "Cloud Platform Engineer",
                 Instant.parse("2026-11-25T12:00:00Z"),
                 competencies
+        );
+    }
+
+    private AssessmentDiagnosticReport existingReport() {
+        return AssessmentDiagnosticReport.create(
+                1104L,
+                42L,
+                4L,
+                "Cloud Platform Engineer",
+                Instant.parse("2026-11-25T12:00:00Z"),
+                1,
+                BigDecimal.valueOf(100),
+                BigDecimal.ONE,
+                List.of(new ScoredCompetency(
+                        2L,
+                        "CI/CD reliability",
+                        3,
+                        3,
+                        0,
+                        DiagnosticGapSeverity.BENCHMARK_MET,
+                        "Assigned L3 from correct scenario evidence."
+                ))
         );
     }
 

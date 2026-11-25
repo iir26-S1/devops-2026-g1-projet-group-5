@@ -13,6 +13,7 @@ import java.math.RoundingMode;
 import java.util.Comparator;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,19 +25,13 @@ public class AssessmentScoringService {
     private static final int MAX_RATIONALE_LENGTH = 2000;
 
     private final AssessmentDiagnosticReportRepository reportRepository;
+    private final AssessmentDiagnosticReportWriter reportWriter;
     private final AssessmentScoringProperties scoringProperties;
 
-    @Transactional
     public AssessmentDiagnosticReport evaluate(AssessmentEvaluationCommand command) {
-        var existingReport = reportRepository.findByAssessmentIdAndLearnerId(
-                command.assessmentId(),
-                command.learnerId()
-        );
+        var existingReport = reportRepository.findByAssessmentId(command.assessmentId());
         if (existingReport.isPresent()) {
-            return existingReport.get();
-        }
-        if (reportRepository.existsByAssessmentId(command.assessmentId())) {
-            throw new DuplicateResourceException("Assessment diagnostic report already exists");
+            return requireSameLearner(existingReport.get(), command.learnerId());
         }
 
         List<ScoredCompetency> scoredCompetencies = command.competencies().stream()
@@ -58,7 +53,13 @@ public class AssessmentScoringService {
                 calculateReadiness(scoredCompetencies),
                 scoredCompetencies
         );
-        return reportRepository.save(report);
+        try {
+            return reportWriter.save(report);
+        } catch (DataIntegrityViolationException exception) {
+            return reportRepository.findByAssessmentId(command.assessmentId())
+                    .map(existing -> requireSameLearner(existing, command.learnerId()))
+                    .orElseThrow(() -> exception);
+        }
     }
 
     public AssessmentDiagnosticReport getReport(Long assessmentId, Long learnerId) {
@@ -84,21 +85,35 @@ public class AssessmentScoringService {
     private int determineCurrentLevel(List<QuestionEvidence> questions) {
         for (int level = MasteryLevel.L5.value(); level >= MasteryLevel.L1.value(); level--) {
             int candidateLevel = level;
-            boolean hasLevelEvidence = questions.stream()
-                    .anyMatch(question -> question.difficulty() == candidateLevel);
-            if (!hasLevelEvidence) {
+            List<QuestionEvidence> levelEvidence = questions.stream()
+                    .filter(question -> question.difficulty() == candidateLevel)
+                    .toList();
+            if (levelEvidence.isEmpty()) {
                 continue;
             }
             List<QuestionEvidence> cumulativeEvidence = questions.stream()
                     .filter(question -> question.difficulty() <= candidateLevel)
                     .toList();
-            long correctCount = cumulativeEvidence.stream().filter(QuestionEvidence::correct).count();
-            double accuracy = (double) correctCount / cumulativeEvidence.size();
-            if (accuracy >= scoringProperties.masteryThreshold()) {
+            if (meetsMasteryThreshold(levelEvidence) && meetsMasteryThreshold(cumulativeEvidence)) {
                 return candidateLevel;
             }
         }
         return MasteryLevel.L1.value();
+    }
+
+    private boolean meetsMasteryThreshold(List<QuestionEvidence> evidence) {
+        long correctCount = evidence.stream().filter(QuestionEvidence::correct).count();
+        return (double) correctCount / evidence.size() >= scoringProperties.masteryThreshold();
+    }
+
+    private AssessmentDiagnosticReport requireSameLearner(
+            AssessmentDiagnosticReport report,
+            Long learnerId
+    ) {
+        if (!report.getLearnerId().equals(learnerId)) {
+            throw new DuplicateResourceException("Assessment diagnostic report already exists");
+        }
+        return report;
     }
 
     private String buildRationale(int currentLevel, List<QuestionEvidence> questions) {
