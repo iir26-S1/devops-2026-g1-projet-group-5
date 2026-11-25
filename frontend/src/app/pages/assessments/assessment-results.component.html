@@ -25,12 +25,27 @@
 
   @if (current.status === 'loading') {
     <div
-      class="border border-surface-200 bg-surface-0 rounded-sm p-8 text-center"
+      class="border-y border-surface-200 bg-surface-0 px-4 sm:px-6 py-6 flex flex-col gap-5"
       role="status"
-      aria-label="Loading diagnostic results">
-      <div class="inline-flex items-center gap-3 text-surface-600 font-sans text-sm">
-        <i class="pi pi-spin pi-spinner text-primary text-base" aria-hidden="true"></i>
-        <span>Loading competency diagnostic report...</span>
+      aria-live="polite">
+      <span class="sr-only">Loading competency diagnostic report...</span>
+      <div class="flex flex-col gap-2" aria-hidden="true">
+        <p-skeleton width="18rem" height="2rem" borderRadius="3px"></p-skeleton>
+        <p-skeleton width="12rem" height="0.75rem" borderRadius="2px"></p-skeleton>
+      </div>
+      <div class="grid gap-4 sm:grid-cols-3" aria-hidden="true">
+        <p-skeleton height="3.5rem" borderRadius="3px"></p-skeleton>
+        <p-skeleton height="3.5rem" borderRadius="3px"></p-skeleton>
+        <p-skeleton height="3.5rem" borderRadius="3px"></p-skeleton>
+      </div>
+      <div class="flex flex-col gap-4" aria-hidden="true">
+        @for (row of [1, 2, 3]; track row) {
+          <div class="border-t border-surface-200 pt-4 flex flex-col gap-3">
+            <p-skeleton width="min(24rem, 80%)" height="1.25rem" borderRadius="2px"></p-skeleton>
+            <p-skeleton width="14rem" height="0.75rem" borderRadius="2px"></p-skeleton>
+            <p-skeleton width="100%" height="0.75rem" borderRadius="2px"></p-skeleton>
+          </div>
+        }
       </div>
     </div>
   } @else if (current.status === 'not-found') {
@@ -62,7 +77,6 @@
     @let result = current.result;
 
     <div class="flex flex-col gap-6">
-      <!-- Title & Report Export Row -->
       <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div class="flex flex-col gap-1.5 min-w-0">
           <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-surface-900 font-sans m-0">
@@ -86,7 +100,6 @@
         </div>
       </header>
 
-      <!-- Readiness Summary Band -->
       <section
         aria-label="Role readiness summary"
         class="border-y border-surface-200 py-6 grid gap-6 md:gap-12 md:grid-cols-[minmax(0,22rem)_1fr]">
@@ -95,10 +108,10 @@
             ROLE READINESS
           </span>
           <p class="text-lg font-semibold tracking-tight text-surface-900 font-sans m-0">
-            {{ result.atTargetCount }} OF {{ result.skillScores.length }} COMPETENCIES AT TARGET
+            {{ result.metBenchmarksCount }} OF {{ result.skillScores.length }} COMPETENCIES MEET OR EXCEED TARGET
           </p>
           <p class="text-[13px] text-surface-600 font-sans m-0">
-            {{ result.criticalGapsCount }} critical gaps · {{ result.moderateGapsCount }} moderate gaps · {{ result.metBenchmarksCount }} benchmarks met
+            {{ result.atTargetCount }} exactly at target · {{ result.criticalGapsCount }} critical gaps · {{ result.moderateGapsCount }} moderate gaps
           </p>
         </div>
 
@@ -112,7 +125,6 @@
         </div>
       </section>
 
-      <!-- Recommendation Provenance Banner (US-08 integration) -->
       @if (result.provenance; as provenance) {
         <section
           aria-label="Recommendation provenance"
@@ -136,7 +148,6 @@
         </section>
       }
 
-      <!-- Competency Evidence Ledger -->
       <section aria-labelledby="competency-evidence-heading" class="flex flex-col gap-4">
         <div class="flex items-baseline justify-between gap-2 flex-wrap">
           <h2 id="competency-evidence-heading" class="text-lg font-semibold tracking-tight text-surface-900 font-sans m-0">
@@ -167,10 +178,13 @@
         }
       </section>
 
-      <!-- Action Footer -->
       <footer class="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <span class="text-[11px] font-mono font-medium uppercase tracking-wide text-surface-500">
-          LEARNING PATH GENERATED FROM THIS REPORT · READINESS {{ readinessPercent() }}%
+          @if (result.provenance) {
+            RECOMMENDATION METADATA ATTACHED · READINESS {{ readinessPercent() }}%
+          } @else {
+            DIAGNOSTIC REPORT READY · READINESS {{ readinessPercent() }}%
+          }
         </span>
 
         <div class="flex items-center gap-3 flex-wrap">

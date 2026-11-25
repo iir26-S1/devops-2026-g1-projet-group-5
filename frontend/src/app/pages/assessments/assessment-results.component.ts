@@ -3,7 +3,9 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signa
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Button } from 'primeng/button';
+import { Skeleton } from 'primeng/skeleton';
 import { AssessmentResultsApiService } from '../../shared/data-access/assessment-results-api.service';
+import { asProblemDetail } from '../../shared/data-access/problem-detail';
 import {
   AssessmentResultResponse,
   DiagnosticGapSeverity,
@@ -33,6 +35,7 @@ const SEVERITY_ORDER: Readonly<Record<DiagnosticGapSeverity, number>> = {
   imports: [
     RouterLink,
     Button,
+    Skeleton,
     EmptyStateComponent,
     ErrorStateComponent,
     ProvenanceIndicatorComponent,
@@ -114,23 +117,30 @@ export class AssessmentResultsComponent {
           this.state.set({ status: 'ready', result });
         },
         error: (error: unknown) => {
+          const problem = error instanceof HttpErrorResponse ? asProblemDetail(error.error) : null;
           if (error instanceof HttpErrorResponse && error.status === 404) {
             this.state.set({
               status: 'not-found',
-              message: 'The requested assessment diagnostic report could not be found.',
+              message:
+                problem?.detail ??
+                'The requested assessment diagnostic report could not be found.',
             });
           } else if (error instanceof HttpErrorResponse && error.status === 403) {
             this.state.set({
               status: 'error',
               statusCode: 403,
-              message: 'You are not authorized to inspect this assessment diagnostic report.',
+              message:
+                problem?.detail ??
+                'You are not authorized to inspect this assessment diagnostic report.',
             });
           } else {
             const statusCode = error instanceof HttpErrorResponse ? error.status : undefined;
             this.state.set({
               status: 'error',
               statusCode,
-              message: 'Diagnostic report could not be loaded. Verify your connection and try again.',
+              message:
+                problem?.detail ??
+                'Diagnostic report could not be loaded. Verify your connection and try again.',
             });
           }
         },

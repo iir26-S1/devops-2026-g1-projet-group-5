@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { BehaviorSubject, of, throwError } from 'rxjs';
+import { BehaviorSubject, NEVER, of, throwError } from 'rxjs';
 import { AssessmentResultsApiService } from '../../shared/data-access/assessment-results-api.service';
 import { AssessmentResultResponse } from '../../shared/domain/assessment-results.models';
 import { AssessmentResultsComponent } from './assessment-results.component';
@@ -91,7 +91,8 @@ describe('AssessmentResultsComponent', () => {
   it('renders diagnostic header, readiness summary, provenance, and severity-sorted rows', () => {
     const el = fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('Cloud Platform Engineer diagnostic');
-    expect(el.textContent).toContain('1 OF 3 COMPETENCIES AT TARGET');
+    expect(el.textContent).toContain('1 OF 3 COMPETENCIES MEET OR EXCEED TARGET');
+    expect(el.textContent).toContain('1 exactly at target');
     expect(el.textContent).toContain('1 critical gaps');
     expect(el.textContent).toContain('ML Recommendation Engine');
     expect(el.textContent).toContain('Confidence: 86%');
@@ -126,18 +127,56 @@ describe('AssessmentResultsComponent', () => {
   });
 
   it('renders fail-fast error state and supports retry on server errors', () => {
-    apiSpy.getResults.and.returnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+    apiSpy.getResults.and.returnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 503,
+            error: {
+              type: 'about:blank',
+              title: 'Service Unavailable',
+              status: 503,
+              detail: 'Diagnostic scoring is temporarily unavailable.',
+              instance: '/api/v1/assessments/1104/results',
+            },
+          })
+      )
+    );
     paramMapSubject.next(convertToParamMap({ id: '1104' }));
     fixture.detectChanges();
 
     expect(component.state().status).toBe('error');
     const el = fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('Diagnostic Report Unavailable');
+    expect(el.textContent).toContain('Diagnostic scoring is temporarily unavailable.');
 
     apiSpy.getResults.and.returnValue(of(mockResult));
     component.retry();
     fixture.detectChanges();
     expect(component.state().status).toBe('ready');
+  });
+
+  it('renders a ledger-shaped skeleton while results are loading', () => {
+    apiSpy.getResults.and.returnValue(NEVER);
+    paramMapSubject.next(convertToParamMap({ id: '1200' }));
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(component.state().status).toBe('loading');
+    expect(el.querySelectorAll('p-skeleton').length).toBeGreaterThan(3);
+    expect(el.textContent).toContain('Loading competency diagnostic report');
+  });
+
+  it('downloads the persisted diagnostic payload as JSON', () => {
+    const createObjectUrl = spyOn(URL, 'createObjectURL').and.returnValue('blob:diagnostic-report');
+    const revokeObjectUrl = spyOn(URL, 'revokeObjectURL');
+    const anchorClick = spyOn(HTMLAnchorElement.prototype, 'click');
+
+    component.downloadReport();
+
+    expect(createObjectUrl).toHaveBeenCalled();
+    expect(anchorClick).toHaveBeenCalled();
+    expect(revokeObjectUrl).toHaveBeenCalledWith('blob:diagnostic-report');
   });
 });
 
