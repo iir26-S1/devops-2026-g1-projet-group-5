@@ -1,0 +1,18 @@
+package io.skillgap.backend.assessment.repository;
+
+import io.skillgap.backend.assessment.domain.AssessmentDiagnosticReport;
+import java.util.Optional;
+import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface AssessmentDiagnosticReportRepository
+        extends JpaRepository<AssessmentDiagnosticReport, Long> {
+
+    boolean existsByAssessmentId(Long assessmentId);
+
+    @EntityGraph(attributePaths = "skillScores")
+    Optional<AssessmentDiagnosticReport> findByAssessmentIdAndLearnerId(
+            Long assessmentId,
+            Long learnerId
+    );
+}
