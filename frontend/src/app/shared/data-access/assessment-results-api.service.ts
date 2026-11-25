@@ -69,8 +69,10 @@ function validateSkillScore(score: SkillScore, skillIds: Set<number>): void {
     !Number.isInteger(score.skillId) ||
     score.skillId <= 0 ||
     skillIds.has(score.skillId) ||
+    !Number.isInteger(score.currentLevel) ||
     score.currentLevel < 1 ||
     score.currentLevel > 5 ||
+    !Number.isInteger(score.targetLevel) ||
     score.targetLevel < 1 ||
     score.targetLevel > 5 ||
     score.gap !== expectedGap ||

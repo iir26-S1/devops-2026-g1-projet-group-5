@@ -103,5 +103,42 @@ describe('AssessmentResultsApiService', () => {
       })
     );
   });
+
+  it('rejects fractional mastery levels', () => {
+    let failure: unknown;
+    api.getResults(1104).subscribe({ error: (error: unknown) => (failure = error) });
+
+    const req = http.expectOne(`${environment.apiUrl}/assessments/1104/results`);
+    req.flush({
+      assessmentId: 1104,
+      targetJobId: 4,
+      targetJobTitle: 'Cloud Platform Engineer',
+      completedAt: '2026-11-04T14:32:00Z',
+      questionCount: 2,
+      overallScorePercent: 50,
+      overallReadinessIndex: 0.5,
+      atTargetCount: 0,
+      criticalGapsCount: 1,
+      moderateGapsCount: 0,
+      metBenchmarksCount: 0,
+      skillScores: [
+        {
+          skillId: 1,
+          skillName: 'Container orchestration',
+          currentLevel: 2.5,
+          targetLevel: 4,
+          gap: -1.5,
+          severity: 'CRITICAL_GAP',
+          rationale: 'Eviction lifecycle evidence was incomplete.',
+        },
+      ],
+    });
+
+    expect(failure).toEqual(
+      jasmine.objectContaining({
+        message: 'Assessment result response violated the diagnostic contract.',
+      })
+    );
+  });
 });
 
