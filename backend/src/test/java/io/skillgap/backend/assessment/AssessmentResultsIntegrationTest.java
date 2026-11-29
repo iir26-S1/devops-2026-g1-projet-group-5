@@ -9,12 +9,16 @@ import io.skillgap.backend.account.domain.UserAccount;
 import io.skillgap.backend.account.domain.UserRole;
 import io.skillgap.backend.account.repository.AdministrativeAuditLogRepository;
 import io.skillgap.backend.account.repository.UserAccountRepository;
+import io.skillgap.backend.assessment.domain.ModelStatus;
+import io.skillgap.backend.assessment.domain.RecommendationProvenance;
+import io.skillgap.backend.assessment.domain.RecommendationSource;
 import io.skillgap.backend.assessment.repository.AssessmentDiagnosticReportRepository;
 import io.skillgap.backend.assessment.service.AssessmentEvaluationCommand;
 import io.skillgap.backend.assessment.service.AssessmentScoringService;
 import io.skillgap.backend.assessment.service.CompetencyEvidence;
 import io.skillgap.backend.assessment.service.QuestionEvidence;
 import io.skillgap.backend.authentication.security.JwtTokenService;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -98,6 +102,33 @@ class AssessmentResultsIntegrationTest {
                 .andExpect(jsonPath("$.skillScores[0].severity").value("CRITICAL_GAP"))
                 .andExpect(jsonPath("$.skillScores[1].skillName").value("CI/CD reliability"))
                 .andExpect(jsonPath("$.skillScores[1].severity").value("BENCHMARK_MET"));
+    }
+
+    @Test
+    void getResults_withAttachedRecommendationMetadata_shouldReturnProvenance() throws Exception {
+        scoringService.attachProvenance(
+                1104L,
+                learner.getId(),
+                RecommendationProvenance.create(
+                        "R-593",
+                        RecommendationSource.ML_MODEL,
+                        ModelStatus.ONLINE,
+                        "recommender-onnx-1.1.0",
+                        new BigDecimal("0.8600"),
+                        "Ranked by role criticality and prerequisite order."
+                )
+        );
+
+        mockMvc.perform(get("/api/v1/assessments/1104/results")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + jwtTokenService.createToken(learner)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.provenance.recommendationId").value("R-593"))
+                .andExpect(jsonPath("$.provenance.recommendationSource").value("ML_MODEL"))
+                .andExpect(jsonPath("$.provenance.modelStatus").value("ONLINE"))
+                .andExpect(jsonPath("$.provenance.modelVersion").value("recommender-onnx-1.1.0"))
+                .andExpect(jsonPath("$.provenance.confidenceScore").value(0.86))
+                .andExpect(jsonPath("$.provenance.summary")
+                        .value("Ranked by role criticality and prerequisite order."));
     }
 
     @Test

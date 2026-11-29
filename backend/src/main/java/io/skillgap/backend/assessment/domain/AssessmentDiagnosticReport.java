@@ -2,6 +2,7 @@ package io.skillgap.backend.assessment.domain;
 
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -63,6 +64,9 @@ public class AssessmentDiagnosticReport {
     @Column(name = "met_benchmarks_count", nullable = false)
     private int metBenchmarksCount;
 
+    @Embedded
+    private RecommendationProvenance provenance;
+
     @OneToMany(mappedBy = "report", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderColumn(name = "display_order")
     @Getter(AccessLevel.NONE)
@@ -102,6 +106,13 @@ public class AssessmentDiagnosticReport {
 
     public List<CompetencyDiagnosticResult> getSkillScores() {
         return List.copyOf(skillScores);
+    }
+
+    public void attachProvenance(RecommendationProvenance recommendationProvenance) {
+        if (recommendationProvenance == null) {
+            throw new IllegalArgumentException("Recommendation provenance is required");
+        }
+        provenance = recommendationProvenance;
     }
 
     private static int countSeverity(

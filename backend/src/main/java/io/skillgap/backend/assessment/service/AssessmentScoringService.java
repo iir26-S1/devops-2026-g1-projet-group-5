@@ -3,6 +3,7 @@ package io.skillgap.backend.assessment.service;
 import io.skillgap.backend.assessment.domain.AssessmentDiagnosticReport;
 import io.skillgap.backend.assessment.domain.DiagnosticGapSeverity;
 import io.skillgap.backend.assessment.domain.MasteryLevel;
+import io.skillgap.backend.assessment.domain.RecommendationProvenance;
 import io.skillgap.backend.assessment.domain.ScoredCompetency;
 import io.skillgap.backend.assessment.repository.AssessmentDiagnosticReportRepository;
 import io.skillgap.backend.common.config.AssessmentScoringProperties;
@@ -16,10 +17,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Service
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
 public class AssessmentScoringService {
 
     private static final int MAX_RATIONALE_LENGTH = 2000;
@@ -56,15 +57,34 @@ public class AssessmentScoringService {
         try {
             return reportWriter.save(report);
         } catch (DataIntegrityViolationException exception) {
+            if (TransactionSynchronizationManager.isActualTransactionActive()) {
+                throw exception;
+            }
             return reportRepository.findByAssessmentId(command.assessmentId())
                     .map(existing -> requireSameLearner(existing, command.learnerId()))
                     .orElseThrow(() -> exception);
         }
     }
 
+    @Transactional(readOnly = true)
     public AssessmentDiagnosticReport getReport(Long assessmentId, Long learnerId) {
         return reportRepository.findByAssessmentIdAndLearnerId(assessmentId, learnerId)
                 .orElseThrow(() -> new EntityNotFoundException("Assessment diagnostic report not found"));
+    }
+
+    @Transactional
+    public AssessmentDiagnosticReport attachProvenance(
+            Long assessmentId,
+            Long learnerId,
+            RecommendationProvenance provenance
+    ) {
+        AssessmentDiagnosticReport report = reportRepository.findByAssessmentIdAndLearnerId(
+                        assessmentId,
+                        learnerId
+                )
+                .orElseThrow(() -> new EntityNotFoundException("Assessment diagnostic report not found"));
+        report.attachProvenance(provenance);
+        return report;
     }
 
     private ScoredCompetency scoreCompetency(CompetencyEvidence evidence) {

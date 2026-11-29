@@ -4,7 +4,6 @@ import io.skillgap.backend.assessment.domain.AssessmentDiagnosticReport;
 import io.skillgap.backend.assessment.repository.AssessmentDiagnosticReportRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -13,7 +12,7 @@ public class AssessmentDiagnosticReportWriter {
 
     private final AssessmentDiagnosticReportRepository reportRepository;
 
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Transactional
     public AssessmentDiagnosticReport save(AssessmentDiagnosticReport report) {
         return reportRepository.saveAndFlush(report);
     }

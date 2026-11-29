@@ -1,6 +1,7 @@
 package io.skillgap.backend.assessment.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.skillgap.backend.assessment.domain.AssessmentDiagnosticReport;
 import io.skillgap.backend.assessment.repository.AssessmentDiagnosticReportRepository;
@@ -14,6 +15,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -24,6 +27,9 @@ class AssessmentScoringConcurrencyIntegrationTest {
 
     @Autowired
     private AssessmentDiagnosticReportRepository reportRepository;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
 
     @BeforeEach
     void setUp() {
@@ -66,6 +72,35 @@ class AssessmentScoringConcurrencyIntegrationTest {
         } finally {
             executor.shutdownNow();
         }
+    }
+
+    @Test
+    void evaluate_whenSubmissionTransactionRollsBack_shouldRollBackDiagnosticReport() {
+        AssessmentEvaluationCommand command = new AssessmentEvaluationCommand(
+                9105L,
+                42L,
+                4L,
+                "Cloud Platform Engineer",
+                Instant.parse("2026-11-25T12:00:00Z"),
+                List.of(new CompetencyEvidence(
+                        2L,
+                        "CI/CD reliability",
+                        3,
+                        List.of(new QuestionEvidence(
+                                3,
+                                true,
+                                "Pipeline promotion was handled correctly."
+                        ))
+                ))
+        );
+        TransactionTemplate transaction = new TransactionTemplate(transactionManager);
+
+        assertThatThrownBy(() -> transaction.executeWithoutResult(status -> {
+            scoringService.evaluate(command);
+            throw new IllegalStateException("submission failed");
+        })).isInstanceOf(IllegalStateException.class);
+
+        assertThat(reportRepository.findByAssessmentId(9105L)).isEmpty();
     }
 
     private AssessmentDiagnosticReport evaluateAfterSignal(

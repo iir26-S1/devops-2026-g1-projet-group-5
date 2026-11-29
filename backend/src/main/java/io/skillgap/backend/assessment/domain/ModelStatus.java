@@ -1,4 +1,4 @@
-package io.skillgap.backend.assessment.web.dto;
+package io.skillgap.backend.assessment.domain;
 
 public enum ModelStatus {
     ONLINE,
