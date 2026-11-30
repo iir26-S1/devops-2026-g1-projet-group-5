@@ -8,6 +8,8 @@ import { Observable, Subject, catchError, map, of, startWith, switchMap, tap } f
 import { AuthApiService } from '../../features/auth/data-access/auth-api.service';
 import { UserResponse } from '../../features/auth/data-access/auth.models';
 import { AuthSessionService } from '../../features/auth/data-access/auth-session.service';
+import { AssessmentSessionApiService } from '../../shared/data-access/assessment-session-api.service';
+import { ActiveAssessmentSessionResponse } from '../../shared/domain/assessment-session.models';
 import { FrameworkApiService } from '../../shared/data-access/framework-api.service';
 import { JobDetail } from '../../shared/domain/framework.models';
 import { EmptyStateComponent } from '../../shared/ui/empty-state/empty-state.component';
@@ -25,6 +27,12 @@ export type DashboardProfileState =
   | { status: 'ready'; user: UserResponse; targetJob: TargetProfessionState }
   | { status: 'error'; message: string };
 
+export type ActiveAssessmentState =
+  | { status: 'loading' }
+  | { status: 'none' }
+  | { status: 'active'; session: ActiveAssessmentSessionResponse }
+  | { status: 'error'; message: string };
+
 @Component({
   selector: 'app-dashboard',
   standalone: true,
@@ -35,8 +43,10 @@ export type DashboardProfileState =
 export class DashboardComponent {
   private readonly authApi = inject(AuthApiService);
   private readonly frameworkApi = inject(FrameworkApiService);
+  private readonly assessmentApi = inject(AssessmentSessionApiService);
   private readonly session = inject(AuthSessionService);
   private readonly refreshProfile = new Subject<void>();
+  private readonly refreshActiveAssessment = new Subject<void>();
 
   readonly profileState = toSignal(
     this.refreshProfile.pipe(
@@ -56,6 +66,29 @@ export class DashboardComponent {
       )
     ),
     { initialValue: { status: 'loading' } as DashboardProfileState }
+  );
+
+  readonly activeAssessmentState = toSignal(
+    this.refreshActiveAssessment.pipe(
+      startWith(undefined),
+      switchMap(() => {
+        if (this.session.role() !== 'LEARNER') {
+          return of<ActiveAssessmentState>({ status: 'none' });
+        }
+        return this.assessmentApi.getActiveSession().pipe(
+          map((session): ActiveAssessmentState =>
+            session ? { status: 'active', session } : { status: 'none' }
+          ),
+          catchError(() =>
+            of<ActiveAssessmentState>({
+              status: 'error',
+              message: 'Your saved assessment could not be checked.',
+            })
+          )
+        );
+      })
+    ),
+    { initialValue: { status: 'loading' } as ActiveAssessmentState }
   );
 
   private loadTargetJobState(user: UserResponse): Observable<DashboardProfileState> {
@@ -97,5 +130,9 @@ export class DashboardComponent {
 
   retry(): void {
     this.refreshProfile.next();
+  }
+
+  retryActiveAssessment(): void {
+    this.refreshActiveAssessment.next();
   }
 }

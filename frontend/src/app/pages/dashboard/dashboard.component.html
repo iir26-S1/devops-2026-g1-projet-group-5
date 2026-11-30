@@ -108,6 +108,50 @@
               }
 
               <div class="pt-4 border-t border-surface-200 flex flex-wrap items-center gap-3">
+                @if (user.role === 'LEARNER') {
+                  @let assessment = activeAssessmentState();
+                  @if (assessment.status === 'active') {
+                    <a
+                      [routerLink]="['/assessments/sessions', assessment.session.assessmentId]"
+                      class="no-underline">
+                      <p-button
+                        [label]="'Resume ' + assessment.session.targetJobTitle"
+                        icon="pi pi-play"
+                        severity="primary"
+                        size="small"
+                        styleClass="min-h-11 rounded-sm font-sans">
+                      </p-button>
+                    </a>
+                    <span class="font-mono text-xs text-surface-600">
+                      {{ assessment.session.answeredQuestionCount }}/{{ assessment.session.questionBudget }} answered
+                    </span>
+                  } @else if (assessment.status === 'none') {
+                    <a routerLink="/assessments/start" class="no-underline">
+                      <p-button
+                        label="Start assessment"
+                        icon="pi pi-arrow-right"
+                        iconPos="right"
+                        severity="primary"
+                        size="small"
+                        styleClass="min-h-11 rounded-sm font-sans">
+                      </p-button>
+                    </a>
+                  } @else if (assessment.status === 'loading') {
+                    <span class="text-sm text-surface-600" role="status">Checking saved assessment...</span>
+                  } @else {
+                    <div class="flex flex-wrap items-center gap-2 text-sm text-red-700" role="alert">
+                      <span>{{ assessment.message }}</span>
+                      <p-button
+                        label="Retry"
+                        severity="secondary"
+                        size="small"
+                        [outlined]="true"
+                        (onClick)="retryActiveAssessment()"
+                        styleClass="min-h-11 rounded-sm font-sans">
+                      </p-button>
+                    </div>
+                  }
+                }
                 <a [routerLink]="['/jobs', job.id]" class="no-underline">
                   <p-button
                     label="View competency expectations"
@@ -171,6 +215,34 @@
           }
         </section>
       </div>
+
+      @if (
+        target.status !== 'active' &&
+        user.role === 'LEARNER' &&
+        activeAssessmentState().status === 'active'
+      ) {
+        @let active = activeAssessmentState();
+        @if (active.status === 'active') {
+          <section class="border-y border-surface-200 py-5" aria-labelledby="resume-assessment-heading">
+            <h2 id="resume-assessment-heading" class="m-0 text-lg font-semibold text-surface-900">
+              Assessment in progress
+            </h2>
+            <p class="mb-4 mt-2 text-sm text-surface-600">
+              {{ active.session.targetJobTitle }} · {{ active.session.answeredQuestionCount }} of
+              {{ active.session.questionBudget }} questions answered. Your progress is saved.
+            </p>
+            <a [routerLink]="['/assessments/sessions', active.session.assessmentId]" class="no-underline">
+              <p-button
+                label="Resume assessment"
+                icon="pi pi-play"
+                severity="primary"
+                size="small"
+                styleClass="min-h-11 rounded-sm font-sans">
+              </p-button>
+            </a>
+          </section>
+        }
+      }
     } @else if (state.status === 'error') {
       <div class="py-8" role="alert">
         <app-error-state

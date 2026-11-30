@@ -1,87 +1,91 @@
-<header class="sticky top-0 z-50 bg-surface-0 border-b border-surface-200">
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-    <p-menubar
-      [model]="menuItems()"
-      breakpoint="1024px"
-      styleClass="border-none bg-transparent p-0 [&_.p-menubar-root-list]:flex-nowrap [&_.p-menubar-root-list]:items-center [&_.p-menubar-item-link]:text-xs [&_.p-menubar-item-link]:font-medium [&_.p-menubar-item-link]:px-2.5 [&_.p-menubar-item-link]:py-1.5 [&_.p-menubar-item-link]:whitespace-nowrap">
-      <ng-template pTemplate="start">
-        <a routerLink="/" class="flex items-center gap-2.5 no-underline mr-3 lg:mr-6 shrink-0">
-          <span class="w-8 h-8 rounded bg-primary text-white font-extrabold flex items-center justify-center text-sm">SG</span>
-          <span class="brand-text text-xl font-bold text-surface-900 tracking-tight font-sans">SkillGap</span>
-          <span class="hidden xs:inline-flex text-[11px] font-mono text-surface-500 border border-surface-200 px-1.5 py-0.5 rounded">v1.0</span>
-        </a>
-      </ng-template>
+@if (!focusMode()) {
+  <header class="sticky top-0 z-50 bg-surface-0 border-b border-surface-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <p-menubar
+        [model]="menuItems()"
+        breakpoint="1024px"
+        styleClass="border-none bg-transparent p-0 [&_.p-menubar-root-list]:flex-nowrap [&_.p-menubar-root-list]:items-center [&_.p-menubar-item-link]:text-xs [&_.p-menubar-item-link]:font-medium [&_.p-menubar-item-link]:px-2.5 [&_.p-menubar-item-link]:py-1.5 [&_.p-menubar-item-link]:whitespace-nowrap">
+        <ng-template pTemplate="start">
+          <a routerLink="/" class="flex items-center gap-2.5 no-underline mr-3 lg:mr-6 shrink-0">
+            <span class="w-8 h-8 rounded bg-primary text-white font-extrabold flex items-center justify-center text-sm">SG</span>
+            <span class="brand-text text-xl font-bold text-surface-900 tracking-tight font-sans">SkillGap</span>
+            <span class="hidden xs:inline-flex text-[11px] font-mono text-surface-500 border border-surface-200 px-1.5 py-0.5 rounded">v1.0</span>
+          </a>
+        </ng-template>
 
-      <ng-template pTemplate="end">
-        <div class="flex items-center gap-2">
-          @if (authSession.user(); as user) {
-            <a routerLink="/dashboard" class="hidden text-sm font-semibold text-surface-700 no-underline hover:text-primary sm:inline">
-              {{ user.fullName }}
-            </a>
-            <p-button
-              label="Sign out"
-              icon="pi pi-sign-out"
-              [text]="true"
-              severity="secondary"
-              size="small"
-              (onClick)="signOut()"
-              styleClass="hidden sm:inline-flex">
-            </p-button>
-            <p-button
-              icon="pi pi-sign-out"
-              [text]="true"
-              severity="secondary"
-              size="small"
-              ariaLabel="Sign out"
-              (onClick)="signOut()"
-              styleClass="sm:hidden">
-            </p-button>
-          } @else {
-            <p-button
-              label="Sign In"
-              icon="pi pi-user"
-              [text]="true"
-              severity="secondary"
-              size="small"
-              routerLink="/login"
-              styleClass="hidden sm:inline-flex">
-            </p-button>
-            <p-button
-              label="Create account"
-              icon="pi pi-arrow-right"
-              iconPos="right"
-              severity="primary"
-              size="small"
-              routerLink="/register"
-              styleClass="hidden sm:inline-flex">
-            </p-button>
-            <p-button
-              icon="pi pi-user"
-              severity="primary"
-              size="small"
-              routerLink="/login"
-              ariaLabel="Sign in"
-              styleClass="sm:hidden">
-            </p-button>
-          }
-        </div>
-      </ng-template>
-    </p-menubar>
-  </div>
-</header>
+        <ng-template pTemplate="end">
+          <div class="flex items-center gap-2">
+            @if (authSession.user(); as user) {
+              <a routerLink="/dashboard" class="hidden text-sm font-semibold text-surface-700 no-underline hover:text-primary sm:inline">
+                {{ user.fullName }}
+              </a>
+              <p-button
+                label="Sign out"
+                icon="pi pi-sign-out"
+                [text]="true"
+                severity="secondary"
+                size="small"
+                (onClick)="signOut()"
+                styleClass="hidden sm:inline-flex">
+              </p-button>
+              <p-button
+                icon="pi pi-sign-out"
+                [text]="true"
+                severity="secondary"
+                size="small"
+                ariaLabel="Sign out"
+                (onClick)="signOut()"
+                styleClass="sm:hidden">
+              </p-button>
+            } @else {
+              <p-button
+                label="Sign In"
+                icon="pi pi-user"
+                [text]="true"
+                severity="secondary"
+                size="small"
+                routerLink="/login"
+                styleClass="hidden sm:inline-flex">
+              </p-button>
+              <p-button
+                label="Create account"
+                icon="pi pi-arrow-right"
+                iconPos="right"
+                severity="primary"
+                size="small"
+                routerLink="/register"
+                styleClass="hidden sm:inline-flex">
+              </p-button>
+              <p-button
+                icon="pi pi-user"
+                severity="primary"
+                size="small"
+                routerLink="/login"
+                ariaLabel="Sign in"
+                styleClass="sm:hidden">
+              </p-button>
+            }
+          </div>
+        </ng-template>
+      </p-menubar>
+    </div>
+  </header>
+}
 
-<main class="min-h-[calc(100vh-140px)]">
+<main [class]="focusMode() ? 'min-h-screen' : 'min-h-[calc(100vh-140px)]'">
   <router-outlet></router-outlet>
 </main>
 
-<footer class="border-t border-surface-200 bg-surface-50 py-8 px-4 sm:px-6 lg:px-8">
-  <div class="max-w-7xl mx-auto flex flex-wrap justify-between items-center gap-4">
-    <div class="flex items-center gap-2">
-      <span class="w-6 h-6 rounded bg-primary text-white text-xs font-bold flex items-center justify-center">SG</span>
-      <span class="text-sm font-bold text-surface-900">SkillGap Platform</span>
+@if (!focusMode()) {
+  <footer class="border-t border-surface-200 bg-surface-50 py-8 px-4 sm:px-6 lg:px-8">
+    <div class="max-w-7xl mx-auto flex flex-wrap justify-between items-center gap-4">
+      <div class="flex items-center gap-2">
+        <span class="w-6 h-6 rounded bg-primary text-white text-xs font-bold flex items-center justify-center">SG</span>
+        <span class="text-sm font-bold text-surface-900">SkillGap Platform</span>
+      </div>
+      <p class="text-xs text-surface-500 m-0">2026 SkillGap Platform • DevOps 2026 Group 5. PrimeNG Aura & Tailwind CSS.</p>
     </div>
-    <p class="text-xs text-surface-500 m-0">2026 SkillGap Platform • DevOps 2026 Group 5. PrimeNG Aura & Tailwind CSS.</p>
-  </div>
-</footer>
+  </footer>
+}
 
 <app-confirm-dialog-host></app-confirm-dialog-host>
