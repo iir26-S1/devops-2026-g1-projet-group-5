@@ -15,9 +15,10 @@ import { Button } from 'primeng/button';
 import { InputText } from 'primeng/inputtext';
 import { Password } from 'primeng/password';
 import { firstValueFrom } from 'rxjs';
+import { asProblemDetail } from '../../../../shared/data-access/problem-detail';
 import { FormFieldComponent } from '../../../../shared/ui/form-field/form-field.component';
 import { AuthApiService } from '../../data-access/auth-api.service';
-import { ProblemDetail, RegisterRequest } from '../../data-access/auth.models';
+import { RegisterRequest } from '../../data-access/auth.models';
 import { trimmedEmailValidator } from '../../data-access/auth-form.validators';
 
 type RegistrationForm = FormGroup<{
@@ -175,23 +176,9 @@ export class RegisterComponent {
       return;
     }
 
-    const problem = this.asProblemDetail(error.error);
+    const problem = asProblemDetail(error.error);
     this.serverError.set(
       problem?.detail ?? 'Account creation failed. Check your details and try again.'
     );
-  }
-
-  private asProblemDetail(value: unknown): ProblemDetail | null {
-    if (
-      typeof value === 'object' &&
-      value !== null &&
-      'detail' in value &&
-      typeof value.detail === 'string' &&
-      'status' in value &&
-      typeof value.status === 'number'
-    ) {
-      return value as ProblemDetail;
-    }
-    return null;
   }
 }

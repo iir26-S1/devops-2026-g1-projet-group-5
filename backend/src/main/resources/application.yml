@@ -32,6 +32,9 @@ management:
 skillgap:
   cors:
     allowed-origin: ${SKILLGAP_CORS_ALLOWED_ORIGIN:http://localhost:4200}
+  assessment:
+    scoring:
+      mastery-threshold: ${SKILLGAP_ASSESSMENT_MASTERY_THRESHOLD:0.70}
   security:
     jwt:
       secret: ${SKILLGAP_JWT_SECRET}

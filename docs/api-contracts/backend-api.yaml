@@ -1484,22 +1484,30 @@ components:
           type: number
           minimum: 0
           maximum: 100
+          description: Percentage of correctly answered questions, rounded to two decimal places.
         overallReadinessIndex:
           type: number
           minimum: 0
           maximum: 1
+          description: >-
+            Sum of each competency's demonstrated level capped at its target level,
+            divided by the sum of all target levels and rounded to four decimal places.
         atTargetCount:
           type: integer
           minimum: 0
+          description: Number of competencies whose current level exactly equals the target level.
         criticalGapsCount:
           type: integer
           minimum: 0
+          description: Number of competencies with a signed delta less than or equal to -2.
         moderateGapsCount:
           type: integer
           minimum: 0
+          description: Number of competencies with a signed delta equal to -1.
         metBenchmarksCount:
           type: integer
           minimum: 0
+          description: Number of competencies whose signed delta is zero or positive.
         provenance:
           $ref: '#/components/schemas/DiagnosticProvenance'
         skillScores:
@@ -1510,6 +1518,9 @@ components:
     DiagnosticGapSeverity:
       type: string
       enum: [CRITICAL_GAP, MODERATE_GAP, BENCHMARK_MET]
+      description: >-
+        CRITICAL_GAP applies to deltas at or below -2, MODERATE_GAP to -1,
+        and BENCHMARK_MET to zero or positive deltas.
 
     RecommendationSource:
       type: string
@@ -1566,6 +1577,9 @@ components:
           type: integer
           minimum: 1
           maximum: 5
+          description: >-
+            Highest evidenced level for which both answers at that level and cumulative
+            answers at or below that level meet the configured mastery threshold.
         targetLevel:
           type: integer
           minimum: 1
@@ -1579,6 +1593,7 @@ components:
           $ref: '#/components/schemas/DiagnosticGapSeverity'
         rationale:
           type: string
+          description: Deterministic scoring explanation with the evaluated evidence that most needs attention.
 
     ProblemDetail:
       type: object
