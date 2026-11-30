@@ -602,6 +602,7 @@ paths:
   /assessments/start:
     post:
       summary: Start a new skill assessment for a target job
+      description: Requires an authenticated learner with a selected target profession and an available question bank.
       operationId: startAssessment
       security:
         - BearerAuth: []
@@ -620,6 +621,100 @@ paths:
                 $ref: '#/components/schemas/AssessmentSessionResponse'
         '400':
           $ref: '#/components/responses/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/ErrorResponse'
+        '409':
+          $ref: '#/components/responses/ErrorResponse'
+
+  /assessments/sessions/{id}:
+    get:
+      summary: Get an assessment session with its saved answers
+      operationId: getAssessmentSession
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+      responses:
+        '200':
+          description: Assessment session and saved answers; completed sessions may also be returned
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssessmentSessionResponse'
+        '401':
+          $ref: '#/components/responses/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/ErrorResponse'
+
+  /assessments/sessions/active:
+    get:
+      summary: Get the learner's most recently updated in-progress assessment
+      operationId: getActiveAssessmentSession
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Active assessment session summary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActiveAssessmentSessionResponse'
+        '204':
+          description: No in-progress assessment session exists
+        '401':
+          $ref: '#/components/responses/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/ErrorResponse'
+
+  /assessments/sessions/{id}/answers:
+    put:
+      summary: Autosave the selected options for one assessment question
+      operationId: saveAssessmentAnswer
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnswerSubmissionRequest'
+      responses:
+        '200':
+          description: Answer saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnswerSavedResponse'
+        '400':
+          $ref: '#/components/responses/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/ErrorResponse'
+        '409':
+          $ref: '#/components/responses/ErrorResponse'
 
   /assessments/{id}/submit:
     post:
@@ -633,6 +728,8 @@ paths:
           required: true
           schema:
             type: integer
+            format: int64
+            minimum: 1
       requestBody:
         required: true
         content:
@@ -648,7 +745,13 @@ paths:
                 $ref: '#/components/schemas/AssessmentResultResponse'
         '400':
           $ref: '#/components/responses/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/ErrorResponse'
         '404':
+          $ref: '#/components/responses/ErrorResponse'
+        '409':
           $ref: '#/components/responses/ErrorResponse'
 
   /assessments/{id}/results:
@@ -1394,38 +1497,81 @@ components:
       properties:
         jobId:
           type: integer
+          format: int64
+          minimum: 1
 
     AssessmentSessionResponse:
       type: object
+      required: [assessmentId, jobId, targetJobTitle, status, startedAt, questionBudget, questions]
       properties:
         assessmentId:
           type: integer
+          format: int64
         jobId:
           type: integer
+          format: int64
+        targetJobTitle:
+          type: string
+        status:
+          type: string
+          enum: [IN_PROGRESS, COMPLETED]
+        startedAt:
+          type: string
+          format: date-time
+        questionBudget:
+          type: integer
+          minimum: 1
+          maximum: 24
+          description: min(configured competency count * 2, 24).
         questions:
           type: array
           items:
             $ref: '#/components/schemas/QuestionItem'
 
+    ActiveAssessmentSessionResponse:
+      type: object
+      required: [assessmentId, jobId, targetJobTitle, startedAt, questionBudget, answeredQuestionCount]
+      properties:
+        assessmentId: { type: integer, format: int64, minimum: 1 }
+        jobId: { type: integer, format: int64, minimum: 1 }
+        targetJobTitle: { type: string }
+        startedAt: { type: string, format: date-time }
+        questionBudget: { type: integer, minimum: 1, maximum: 24 }
+        answeredQuestionCount: { type: integer, minimum: 0, maximum: 24 }
+
     QuestionItem:
       type: object
+      required: [id, skillId, skillName, difficulty, prompt, options, selectedOptionIds]
       properties:
         id:
           type: integer
+          format: int64
         skillId:
           type: integer
+          format: int64
+        skillName:
+          type: string
+        difficulty:
+          $ref: '#/components/schemas/QuestionDifficulty'
         prompt:
           type: string
         options:
           type: array
           items:
             $ref: '#/components/schemas/QuestionOption'
+        selectedOptionIds:
+          type: array
+          maxItems: 4
+          items: { type: integer, minimum: 0, maximum: 3 }
 
     QuestionOption:
       type: object
+      required: [id, text]
       properties:
         id:
           type: integer
+          minimum: 0
+          maximum: 3
         text:
           type: string
 
@@ -1436,19 +1582,41 @@ components:
       properties:
         answers:
           type: array
+          minItems: 1
           items:
-            $ref: '#/components/schemas/AnswerSubmission'
+            $ref: '#/components/schemas/AnswerSubmissionRequest'
 
-    AnswerSubmission:
+    AnswerSubmissionRequest:
       type: object
       required:
         - questionId
-        - selectedOptionId
+        - selectedOptionIds
       properties:
         questionId:
           type: integer
-        selectedOptionId:
+          format: int64
+          minimum: 1
+        selectedOptionIds:
+          type: array
+          uniqueItems: true
+          maxItems: 4
+          items: { type: integer, minimum: 0, maximum: 3 }
+
+    AnswerSavedResponse:
+      type: object
+      required: [questionId, selectedOptionIds, savedAt]
+      properties:
+        questionId:
           type: integer
+          format: int64
+          minimum: 1
+        selectedOptionIds:
+          type: array
+          maxItems: 4
+          items: { type: integer, minimum: 0, maximum: 3 }
+        savedAt:
+          type: string
+          format: date-time
 
     AssessmentResultResponse:
       type: object
