@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { BehaviorSubject, NEVER, of, throwError } from 'rxjs';
+import { BehaviorSubject, NEVER, Subject, of, throwError } from 'rxjs';
 import { AssessmentResultsApiService } from '../../shared/data-access/assessment-results-api.service';
 import { AssessmentResultResponse } from '../../shared/domain/assessment-results.models';
 import { AssessmentResultsComponent } from './assessment-results.component';
@@ -177,6 +177,28 @@ describe('AssessmentResultsComponent', () => {
     expect(createObjectUrl).toHaveBeenCalled();
     expect(anchorClick).toHaveBeenCalled();
     expect(revokeObjectUrl).toHaveBeenCalledWith('blob:diagnostic-report');
+  });
+
+  it('cancels an in-flight request when the route assessment id changes', () => {
+    const firstRequest = new Subject<AssessmentResultResponse>();
+    const secondRequest = new Subject<AssessmentResultResponse>();
+    apiSpy.getResults.and.returnValues(firstRequest.asObservable(), secondRequest.asObservable());
+
+    paramMapSubject.next(convertToParamMap({ id: '1201' }));
+    paramMapSubject.next(convertToParamMap({ id: '1202' }));
+
+    expect(firstRequest.observed).toBeFalse();
+
+    const newerResult: AssessmentResultResponse = {
+      ...mockResult,
+      assessmentId: 1202,
+      targetJobTitle: 'Staff Site Reliability Engineer',
+    };
+    secondRequest.next(newerResult);
+    secondRequest.complete();
+    fixture.detectChanges();
+
+    expect(component.state()).toEqual({ status: 'ready', result: newerResult });
   });
 });
 

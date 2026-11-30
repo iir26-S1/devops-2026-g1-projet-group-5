@@ -4,6 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Button } from 'primeng/button';
 import { Skeleton } from 'primeng/skeleton';
+import { Subscription } from 'rxjs';
 import { AssessmentResultsApiService } from '../../shared/data-access/assessment-results-api.service';
 import { asProblemDetail } from '../../shared/data-access/problem-detail';
 import {
@@ -48,6 +49,7 @@ export class AssessmentResultsComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly resultsApi = inject(AssessmentResultsApiService);
   private readonly destroyRef = inject(DestroyRef);
+  private activeLoad?: Subscription;
 
   readonly state = signal<AssessmentResultsState>({ status: 'loading' });
 
@@ -96,6 +98,9 @@ export class AssessmentResultsComponent {
   }
 
   loadResults(rawId: string | null): void {
+    this.activeLoad?.unsubscribe();
+    this.activeLoad = undefined;
+
     if (!rawId) {
       this.state.set({ status: 'not-found', message: 'Missing assessment identifier.' });
       return;
@@ -109,7 +114,7 @@ export class AssessmentResultsComponent {
 
     this.state.set({ status: 'loading' });
 
-    this.resultsApi
+    this.activeLoad = this.resultsApi
       .getResults(assessmentId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
