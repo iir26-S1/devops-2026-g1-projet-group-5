@@ -125,6 +125,9 @@ class AssessmentSessionIntegrationTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + fixture.token()))
                 .andExpect(status().isNoContent());
 
+        JsonNode restarted = startSession(fixture);
+        assertThat(restarted.get("assessmentId").asLong()).isNotEqualTo(assessmentId);
+
         mockMvc.perform(put(ASSESSMENTS + "/sessions/{id}/answers", assessmentId)
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + fixture.token())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -144,6 +147,30 @@ class AssessmentSessionIntegrationTest {
         assertThat(started.get("questionBudget").asInt()).isEqualTo(24);
         assertThat(started.get("questions").size()).isEqualTo(24);
         assertThat(distinctSkillCount(started.get("questions"))).isEqualTo(13);
+    }
+
+    @Test
+    void startAssessment_shouldExcludeArchivedSkillsFromTheQuestionBudget() throws Exception {
+        Fixture fixture = createFixture(2, 2);
+        Skill archivedSkill = fixture.skills().get(1);
+        archivedSkill.setActive(false);
+        skills.saveAndFlush(archivedSkill);
+
+        MvcResult result = mockMvc.perform(post(ASSESSMENTS + "/start")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + fixture.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                            {"jobId": %d}
+                            """.formatted(fixture.job().getId())))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.questionBudget").value(2))
+                .andExpect(jsonPath("$.questions.length()").value(2))
+                .andReturn();
+
+        JsonNode started = objectMapper.readTree(result.getResponse().getContentAsString());
+        assertThat(distinctSkillCount(started.get("questions"))).isEqualTo(1);
+        assertThat(started.get("questions").get(0).get("skillId").asLong())
+                .isEqualTo(fixture.skills().get(0).getId());
     }
 
     @Test
@@ -194,6 +221,26 @@ class AssessmentSessionIntegrationTest {
                 .andExpect(jsonPath("$.detail").value(
                         "Resume your in-progress assessment before starting another one"
                 ));
+    }
+
+    @Test
+    void submitAssessment_withNullAnswer_shouldReturnBadRequestAndKeepSessionInProgress() throws Exception {
+        Fixture fixture = createFixture(1, 2);
+        JsonNode started = startSession(fixture);
+        long assessmentId = started.get("assessmentId").asLong();
+
+        mockMvc.perform(post(ASSESSMENTS + "/{id}/submit", assessmentId)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + fixture.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                            {"answers":[null]}
+                            """))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(400));
+
+        assertThat(sessions.findById(assessmentId).orElseThrow().getStatus())
+                .isEqualTo(AssessmentSessionStatus.IN_PROGRESS);
     }
 
     private JsonNode startSession(Fixture fixture) throws Exception {

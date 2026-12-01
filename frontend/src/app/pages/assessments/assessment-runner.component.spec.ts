@@ -15,6 +15,10 @@ describe('AssessmentRunnerComponent', () => {
   let component: AssessmentRunnerComponent;
   let api: jasmine.SpyObj<AssessmentSessionApiService>;
   let authSession: AuthSessionService;
+  let routeSnapshot: {
+    data: Record<string, unknown>;
+    paramMap: ReturnType<typeof convertToParamMap>;
+  };
 
   const session: AssessmentSessionResponse = {
     assessmentId: 52,
@@ -92,6 +96,10 @@ describe('AssessmentRunnerComponent', () => {
       of({ ...answer, savedAt: '2026-12-01T10:01:00Z' })
     );
     api.submit.and.returnValue(of(result));
+    routeSnapshot = {
+      data: { startNew: false },
+      paramMap: convertToParamMap({ id: '52' }),
+    };
 
     await TestBed.configureTestingModule({
       imports: [AssessmentRunnerComponent],
@@ -101,12 +109,7 @@ describe('AssessmentRunnerComponent', () => {
         { provide: AssessmentSessionApiService, useValue: api },
         {
           provide: ActivatedRoute,
-          useValue: {
-            snapshot: {
-              data: { startNew: true },
-              paramMap: convertToParamMap({ id: '52' }),
-            },
-          },
+          useValue: { snapshot: routeSnapshot },
         },
       ],
     }).compileComponents();
@@ -170,5 +173,42 @@ describe('AssessmentRunnerComponent', () => {
       { questionId: 902, selectedOptionIds: [0] },
     ]);
     expect(navigate).toHaveBeenCalledWith(['/assessments', 52, 'results']);
+  });
+
+  it('replaces the start URL and reloads saved answers from the session URL', () => {
+    const router = TestBed.inject(Router);
+    const navigate = spyOn(router, 'navigate').and.resolveTo(true);
+    routeSnapshot.data = { startNew: true };
+
+    const startFixture = TestBed.createComponent(AssessmentRunnerComponent);
+    startFixture.detectChanges();
+
+    expect(api.start).toHaveBeenCalledOnceWith(8);
+    expect(navigate).toHaveBeenCalledWith(['/assessments/sessions', 52], { replaceUrl: true });
+
+    routeSnapshot.data = { startNew: false };
+    const answerFixture = TestBed.createComponent(AssessmentRunnerComponent);
+    answerFixture.detectChanges();
+    answerFixture.componentInstance.toggleOption(session.questions[0], 0);
+
+    expect(api.saveAnswer).toHaveBeenCalledWith(52, {
+      questionId: 901,
+      selectedOptionIds: [0],
+    });
+
+    const savedSession: AssessmentSessionResponse = {
+      ...session,
+      questions: session.questions.map((question) =>
+        question.id === 901 ? { ...question, selectedOptionIds: [0] } : question
+      ),
+    };
+    api.getSession.and.returnValue(of(savedSession));
+
+    const reloadedFixture = TestBed.createComponent(AssessmentRunnerComponent);
+    reloadedFixture.detectChanges();
+
+    expect(api.getSession).toHaveBeenCalledTimes(3);
+    expect(api.start).toHaveBeenCalledTimes(1);
+    expect(reloadedFixture.componentInstance.isOptionSelected(901, 0)).toBeTrue();
   });
 });

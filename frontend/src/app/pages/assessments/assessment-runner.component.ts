@@ -350,7 +350,11 @@ export class AssessmentRunnerComponent {
       .start(jobId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (session) => this.openSession(session),
+        next: (session) => {
+          void this.router.navigate(['/assessments/sessions', session.assessmentId], {
+            replaceUrl: true,
+          });
+        },
         error: (error: unknown) => this.setLoadError(error),
       });
   }

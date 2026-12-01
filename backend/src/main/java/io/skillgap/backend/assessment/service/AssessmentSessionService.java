@@ -49,6 +49,7 @@ public class AssessmentSessionService {
 
     @Transactional
     public AssessmentSessionResponse start(Long learnerId, StartAssessmentRequest request) {
+        Long selectedJobId = userProfiles.requireSelectedTargetJobIdForAssessmentStart(learnerId.toString());
         if (sessions.findFirstByLearnerIdAndStatusOrderByLastUpdatedAtDesc(
                 learnerId,
                 AssessmentSessionStatus.IN_PROGRESS
@@ -57,13 +58,13 @@ public class AssessmentSessionService {
                     "Resume your in-progress assessment before starting another one"
             );
         }
-        Long selectedJobId = userProfiles.requireSelectedTargetJobId(learnerId.toString());
         if (!selectedJobId.equals(request.jobId())) {
             throw new AccessDeniedException("Assessment must use the learner's selected target profession");
         }
 
         Job job = framework.requireActiveJobWithSkills(selectedJobId);
         List<JobSkillRequirement> competencies = job.getSkills().stream()
+                .filter(requirement -> requirement.getSkill().isActive())
                 .sorted(Comparator.comparing(requirement -> requirement.getSkill().getId()))
                 .toList();
         if (competencies.isEmpty() || competencies.size() > MAX_QUESTION_BUDGET) {
