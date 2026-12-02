@@ -6,9 +6,9 @@ import { Component, computed, input } from '@angular/core';
   template: `
     <div class="flex flex-col gap-1.5 w-full select-none text-xs">
       @if (isEmpty()) {
-        <div class="flex flex-col sm:flex-row sm:items-start sm:items-center sm:justify-between gap-1 text-surface-600 font-mono">
+        <div class="flex flex-col gap-1 text-surface-600 font-mono sm:flex-row sm:items-center sm:justify-between">
           <span class="font-medium text-surface-900">No questions</span>
-          <div class="flex flex-col sm:flex-row sm:items-start sm:items-center gap-1 sm:gap-3">
+          <div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
             @if (competencyTopic()) {
               <span>Competency: {{ competencyTopic() }}</span>
             }

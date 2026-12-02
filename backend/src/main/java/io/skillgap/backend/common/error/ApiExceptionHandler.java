@@ -1,6 +1,7 @@
 package io.skillgap.backend.common.error;
 
 import io.skillgap.backend.account.service.RoleChangeConflictException;
+import io.skillgap.backend.assessment.service.AssessmentUnavailableException;
 import io.skillgap.backend.authentication.service.AuthenticationFailedException;
 import io.skillgap.backend.recommendation.client.MlRequestRejectedException;
 import io.skillgap.backend.recommendation.client.MlServiceUnavailableException;
@@ -147,6 +148,20 @@ public class ApiExceptionHandler {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
         problem.setType(URI.create("about:blank"));
         problem.setTitle(HttpStatus.CONFLICT.getReasonPhrase());
+        if (request != null) {
+            problem.setInstance(URI.create(request.getRequestURI()));
+        }
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(problem);
+    }
+
+    @ExceptionHandler(AssessmentUnavailableException.class)
+    public ResponseEntity<ProblemDetail> handleAssessmentUnavailable(
+            AssessmentUnavailableException exception,
+            HttpServletRequest request
+    ) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
+        problem.setType(URI.create("about:blank"));
+        problem.setTitle("Assessment session unavailable");
         if (request != null) {
             problem.setInstance(URI.create(request.getRequestURI()));
         }

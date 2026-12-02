@@ -1,9 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { Router, RouterLink, RouterOutlet } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { MenuItem, PrimeTemplate } from 'primeng/api';
 import { Button } from 'primeng/button';
 import { Menubar } from 'primeng/menubar';
 import { Tag } from 'primeng/tag';
+import { filter, map } from 'rxjs';
 import { ConfirmDialogHostComponent } from './shared/ui/confirm-dialog/confirm-dialog-host.component';
 import { AuthSessionService } from './features/auth/data-access/auth-session.service';
 
@@ -18,6 +20,17 @@ export class AppComponent {
   private readonly router = inject(Router);
   readonly authSession = inject(AuthSessionService);
   readonly title = 'SkillGap';
+  private readonly currentUrl = toSignal(
+    this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      map((event) => event.urlAfterRedirects)
+    ),
+    { initialValue: this.router.url }
+  );
+  readonly focusMode = computed(() => {
+    const url = this.currentUrl();
+    return url === '/assessments/start' || url.startsWith('/assessments/sessions/');
+  });
 
   readonly menuItems = computed<MenuItem[]>(() => {
     const items: MenuItem[] = [
