@@ -21,6 +21,21 @@ __pycache__/
 **/.venv/
 venv/
 **/venv/
+.ruff_cache/
+**/.ruff_cache/
+
+# MLOps experiment tracking (US-16): local MLflow store, artifacts and databases
+mlops/mlruns/
+mlops/**/mlruns/
+/mlruns/
+mlops/**/mlflow.db
+mlops/**/*.db-journal
+mlops/artifacts/
+mlflow.db
+mlflow.db-journal
+
+# US-17 evaluation evidence generated at run time (fixtures stay tracked)
+mlops/evaluation/reports/
 
 # Environment and sensitive files
 .env

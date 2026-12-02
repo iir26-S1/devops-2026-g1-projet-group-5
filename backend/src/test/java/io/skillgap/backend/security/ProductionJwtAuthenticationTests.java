@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import io.skillgap.backend.account.domain.AuthenticatedUserPrincipal;
 import io.skillgap.backend.account.domain.UserAccount;
 import io.skillgap.backend.account.domain.UserRole;
 import io.skillgap.backend.account.repository.UserAccountRepository;
@@ -41,9 +40,9 @@ class ProductionJwtAuthenticationTests {
 
     @Test
     void adminBearerJwtAllowsAccessToProtectedAdminEndpoint() throws Exception {
-        String adminToken = jwtTokenService.createToken(
-                new AuthenticatedUserPrincipal(1L, "admin@skillgap.io", "pass", "Admin", UserRole.ADMIN)
-        );
+        UserAccount admin = userAccountRepository.save(new UserAccount(
+                "jwt-admin@skillgap.io", "pass", "JWT Admin", UserRole.ADMIN));
+        String adminToken = jwtTokenService.createToken(admin);
 
         mvc.perform(get("/api/v1/admin/jobs")
                 .header("Authorization", "Bearer " + adminToken))
@@ -52,9 +51,9 @@ class ProductionJwtAuthenticationTests {
 
     @Test
     void learnerBearerJwtIsForbiddenOnProtectedAdminEndpoint() throws Exception {
-        String learnerToken = jwtTokenService.createToken(
-                new AuthenticatedUserPrincipal(2L, "learner@skillgap.io", "pass", "Learner", UserRole.LEARNER)
-        );
+        UserAccount learner = userAccountRepository.save(new UserAccount(
+                "jwt-learner@skillgap.io", "pass", "JWT Learner", UserRole.LEARNER));
+        String learnerToken = jwtTokenService.createToken(learner);
 
         mvc.perform(get("/api/v1/admin/jobs")
                 .header("Authorization", "Bearer " + learnerToken))

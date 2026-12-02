@@ -140,7 +140,7 @@ public class FrameworkService {
         }
         Set<Skill> resolved = new LinkedHashSet<>(found);
         if (resolved.stream().anyMatch(skill -> !skill.isActive())) {
-            throw new IllegalArgumentException("Cannot link an archived skill to a learning resource");
+            throw new IllegalArgumentException("Cannot link an archived skill");
         }
         return resolved;
     }

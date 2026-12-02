@@ -1,0 +1,60 @@
+<section class="mx-auto flex max-w-7xl flex-col gap-8 px-4 py-8 sm:px-6 lg:px-8">
+  <app-page-header eyebrow="Assessment Administration" title="Question Bank"
+    description="Create and edit scenario questions for skill assessments.">
+    <p-button actions routerLink="new" label="Add Question" icon="pi pi-plus" size="small"
+    styleClass="min-h-11 rounded-xs font-sans text-xs md:min-h-8" />
+  </app-page-header>
+  @if (bank(); as data) {
+    <p-table #table [value]="data.questions" dataKey="id" [tableStyle]="{ 'table-layout': 'fixed' }" [globalFilterFields]="['prompt']" [paginator]="true"
+      [rows]="10" [rowsPerPageOptions]="[5, 10, 20, 50]" styleClass="p-datatable-sm rounded-xs border border-surface-200 bg-surface-0">
+      <ng-template pTemplate="caption">
+        <div class="flex flex-wrap items-center gap-2">
+          <h2 class="mr-auto text-sm font-bold uppercase tracking-wider">Assessment Questions</h2>
+          <input #search pInputText type="search" aria-label="Search prompts" placeholder="Search questions..."
+            class="min-h-11 w-full text-xs sm:w-52 md:min-h-8" (input)="table.filterGlobal(search.value.trim(), 'contains')" />
+          <p-select ariaLabel="Competency" [options]="data.skills" optionLabel="name" optionValue="id"
+            placeholder="All Competencies" [showClear]="true" styleClass="min-h-11 max-w-full text-xs md:min-h-8"
+            (onChange)="table.filter($event.value, 'skillId', 'equals')" />
+          <p-select ariaLabel="Difficulty" [options]="levels" optionLabel="code" optionValue="level"
+            placeholder="All Levels" [showClear]="true" styleClass="min-h-11 max-w-full text-xs md:min-h-8"
+            (onChange)="table.filter($event.value, 'difficulty', 'equals')" />
+        </div>
+      </ng-template>
+      <ng-template pTemplate="header">
+        <tr class="font-mono text-xs uppercase tracking-wider">
+          <th scope="col">Question</th>
+          <th scope="col" class="hidden md:table-cell">Competency</th>
+          <th scope="col" class="hidden md:table-cell">Difficulty</th>
+          <th scope="col" class="text-right">Actions</th>
+        </tr>
+      </ng-template>
+      <ng-template pTemplate="body" let-question>
+        <tr>
+          <td class="min-w-0">
+            <p class="line-clamp-3 break-words text-sm font-semibold">{{ question.prompt }}</p>
+            <p class="text-xs text-surface-600 md:hidden">{{ skillNames().get(question.skillId) }} · L{{ question.difficulty }}</p>
+          </td>
+          <td class="hidden text-xs md:table-cell">{{ skillNames().get(question.skillId) }}</td>
+          <td class="hidden md:table-cell"><app-skill-level-indicator [level]="question.difficulty" /></td>
+          <td class="text-right">
+            <a pButton [routerLink]="[question.id]" [outlined]="true" severity="secondary" size="small"
+              class="min-h-11 rounded-xs text-xs md:min-h-8" [attr.aria-label]="'Edit question: ' + question.prompt">
+              <i class="pi pi-pencil" aria-hidden="true"></i> Edit
+            </a>
+          </td>
+        </tr>
+      </ng-template>
+      <ng-template pTemplate="emptymessage">
+        <tr><td colspan="4"><app-empty-state title="No questions found"
+          description="Change the filters or add a question to the bank." /></td></tr>
+      </ng-template>
+    </p-table>
+  } @else if (bank() === null) {
+    <app-error-state title="Could not load questions" message="Check your connection, then retry."
+    actionLabel="Retry" (retry)="refresh.next()" />
+  } @else {
+    <div class="grid gap-3 rounded-xs border border-surface-200 p-4" role="status" aria-label="Loading questions">
+      <p-skeleton height="2.5rem" /><p-skeleton height="2.5rem" /><p-skeleton height="2.5rem" />
+    </div>
+  }
+</section>

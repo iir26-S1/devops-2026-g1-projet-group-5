@@ -1,5 +1,7 @@
 import csv
+import hashlib
 import json
+import logging
 import os
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -21,6 +23,8 @@ from recommendation_features import (
     build_feature_vector,
 )
 from model_provenance import ModelProvenance, build_provenance
+
+logger = logging.getLogger(__name__)
 
 REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
 BASE_DIR = Path(__file__).resolve().parent
@@ -60,6 +64,7 @@ def init_resources() -> None:
             onnx_session = ort.InferenceSession(str(MODEL_ONNX_PATH))
             onnx_input_name = onnx_session.get_inputs()[0].name
         except Exception:
+            logger.exception("Failed to load ONNX recommendation model from %s", MODEL_ONNX_PATH)
             onnx_session = None
 
     if not cached_catalog and CATALOG_PATH.exists():
@@ -206,14 +211,24 @@ async def check_health() -> HealthStatus:
         try:
             await redis_client.ping()
         except Exception:
-            pass
+            logger.exception("Redis health check failed")
     provenance = build_provenance(session_active=onnx_session is not None, artifact_path=MODEL_ONNX_PATH)
-    return HealthStatus(status="healthy", modelVersion=provenance.model_version)
+    status = "healthy" if onnx_session is not None else "unhealthy"
+    return HealthStatus(status=status, modelVersion=provenance.model_version)
 
 
 @app.post("/api/v1/predict-gaps", response_model=GapPredictionResponse)
 async def predict_skill_gaps(request: GapPredictionRequest) -> GapPredictionResponse:
-    cache_key = f"gaps:{request.learnerId}:{request.targetJobId}"
+    assessment_signature = json.dumps(
+        [
+            assessment.model_dump(mode="json")
+            for assessment in sorted(request.skillAssessments, key=lambda item: item.skillId)
+        ],
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    assessment_hash = hashlib.sha256(assessment_signature.encode("utf-8")).hexdigest()[:16]
+    cache_key = f"gaps:{request.learnerId}:{request.targetJobId}:{assessment_hash}:v2"
     if redis_client is not None:
         try:
             cached_data = await redis_client.get(cache_key)

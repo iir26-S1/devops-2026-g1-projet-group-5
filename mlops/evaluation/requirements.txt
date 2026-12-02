@@ -1,0 +1,9 @@
+# Dependencies for the US-17 candidate evaluation gate.
+# scikit-learn/joblib/pandas compute the real metrics; pytest runs the suite.
+# mlflow is required because approvals are written to the US-16 Model Registry.
+scikit-learn==1.9.1
+pandas==2.3.3
+numpy==2.4.6
+joblib==1.6.0
+mlflow==3.17.2
+pytest==9.2.0

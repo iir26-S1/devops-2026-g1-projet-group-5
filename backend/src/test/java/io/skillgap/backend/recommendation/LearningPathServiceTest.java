@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -19,6 +20,7 @@ import io.skillgap.backend.framework.repository.RequirementRepository;
 import io.skillgap.backend.recommendation.client.MlInferenceClient;
 import io.skillgap.backend.recommendation.client.MlServiceUnavailableException;
 import io.skillgap.backend.recommendation.client.dto.MlCourseRecommendation;
+import io.skillgap.backend.recommendation.client.dto.MlGapPredictionResponse;
 import io.skillgap.backend.recommendation.client.dto.MlLearningPathRequest;
 import io.skillgap.backend.recommendation.client.dto.MlLearningPathResponse;
 import io.skillgap.backend.recommendation.client.dto.MlPrioritySkillLevel;
@@ -90,6 +92,9 @@ class LearningPathServiceTest {
 
         learnerWithoutJob = new UserAccount("noprofile@skillgap.io", "hash", "Learner Two", UserRole.LEARNER);
         ReflectionTestUtils.setField(learnerWithoutJob, "id", 8L);
+
+        lenient().when(mlInferenceClient.predictGaps(any())).thenReturn(new MlGapPredictionResponse(
+                Math.toIntExact(LEARNER_ID), Math.toIntExact(JOB_ID), 0.5, List.of()));
     }
 
     private LearningPathRequest request() {

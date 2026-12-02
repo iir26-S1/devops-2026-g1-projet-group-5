@@ -67,6 +67,8 @@ components:
       properties:
         status:
           type: string
+          enum: [healthy, unhealthy]
+          description: Healthy only when the ONNX recommendation model is loaded and available.
           example: healthy
         modelVersion:
           type: string

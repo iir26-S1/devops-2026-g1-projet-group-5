@@ -10,9 +10,11 @@ frontend/                 Angular application
 backend/                  Spring Boot application
 ml-service/               FastAPI and scikit-learn service
 mlops/
-├── training/             Model training workflows
-├── evaluation/           Model evaluation workflows
-└── experiments/          Reproducible experiments
+├── skillgap_mlops/       Reusable MLflow experiment tracking library (US-16)
+├── training/             Model training workflows and reference pipeline (US-16)
+├── evaluation/           Candidate evaluation and baseline gatekeeping (US-17)
+├── experiments/          Reproducible experiments
+└── README.md             MLOps setup, tracking, registry and reproduction guide
 datasets/
 ├── README.md             Dataset documentation and usage
 └── schemas/              Dataset schemas
@@ -47,3 +49,39 @@ docker compose up --build
 ```
 
 See the README in [datasets](datasets/README.md) for dataset conventions.
+
+### MLOps experiment tracking (US-16)
+
+Model training runs, hyperparameters, dataset digests, evaluation metrics and model
+versions are tracked with MLflow. See the [MLOps guide](mlops/README.md) for setup,
+environment variables, the reference training command and the reproduction procedure.
+
+```bash
+pip install -r mlops/requirements.txt
+python mlops/training/run_reference_training.py --semantic-version v1.0.0
+python mlops/training/run_reference_training.py --reproduce <run_id>
+```
+
+### Verify saved question answers (US-05)
+
+If you used an earlier US-05 build, stop the backend and run the [migration SQL](backend/migrations/001-question-option-correctness.sql) against `skillgap` before restarting. Hibernate creates the schema on fresh databases.
+
+Run this query in VS Code on `skillgap`. Replace `2` with the question ID and compare the true flags with the editor.
+
+```sql
+SELECT option_index, chr(65 + option_index) AS choice, option_text, is_correct
+FROM public.assessment_question_options WHERE question_id = 2 ORDER BY option_index;
+```
+
+### Model evaluation gate (US-17)
+
+Candidate models are evaluated against a baseline before packaging. See the
+[evaluation guide](mlops/evaluation/README.md) for the acceptance rule, exit codes and
+US-16 integration status.
+
+```bash
+cd mlops/evaluation
+python -m pytest
+python run_candidate_evaluation.py --candidate fixtures/candidate_approved.joblib \
+  --baseline fixtures/baseline.joblib --training-data fixtures/synthetic_training_split.csv
+```

@@ -23,6 +23,7 @@ import io.skillgap.backend.framework.repository.SkillRepository;
 import io.skillgap.backend.recommendation.client.MlInferenceClient;
 import io.skillgap.backend.recommendation.client.MlServiceUnavailableException;
 import io.skillgap.backend.recommendation.client.dto.MlCourseRecommendation;
+import io.skillgap.backend.recommendation.client.dto.MlGapPredictionResponse;
 import io.skillgap.backend.recommendation.client.dto.MlLearningPathRequest;
 import io.skillgap.backend.recommendation.client.dto.MlLearningPathResponse;
 import io.skillgap.backend.recommendation.domain.AssessedSkillLevel;
@@ -104,6 +105,9 @@ class LearningPathControllerIntegrationTest {
                 .findFirst()
                 .orElseThrow(() -> new IllegalStateException(
                         "Framework seed has no requirement for DevOps Engineer"));
+
+        when(mlInferenceClient.predictGaps(any())).thenReturn(new MlGapPredictionResponse(
+                Math.toIntExact(learner.getId()), Math.toIntExact(job.getId()), 0.5, List.of()));
     }
 
     private int requiredTargetLevel() {

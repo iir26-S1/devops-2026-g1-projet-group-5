@@ -7,9 +7,13 @@ import io.skillgap.backend.framework.domain.JobSkillRequirement;
 import io.skillgap.backend.framework.repository.RequirementRepository;
 import io.skillgap.backend.recommendation.client.MlInferenceClient;
 import io.skillgap.backend.recommendation.client.dto.MlCourseRecommendation;
+import io.skillgap.backend.recommendation.client.dto.MlGapPredictionRequest;
+import io.skillgap.backend.recommendation.client.dto.MlGapPredictionResponse;
 import io.skillgap.backend.recommendation.client.dto.MlLearningPathRequest;
 import io.skillgap.backend.recommendation.client.dto.MlLearningPathResponse;
+import io.skillgap.backend.recommendation.client.dto.MlPriorityGapItem;
 import io.skillgap.backend.recommendation.client.dto.MlPrioritySkillLevel;
+import io.skillgap.backend.recommendation.client.dto.MlSkillInput;
 import io.skillgap.backend.recommendation.domain.AssessedSkillLevel;
 import io.skillgap.backend.recommendation.domain.SkillLevelProvider;
 import io.skillgap.backend.recommendation.web.dto.LearningPathRequest;
@@ -62,6 +66,7 @@ public class LearningPathService {
         }
 
         List<MlPrioritySkillLevel> deficits = buildDeficitPriorities(learner.getId(), assessed, requirements);
+        deficits = prioritizeWithGapPrediction(learner.getId(), targetJobId, deficits, requirements);
 
         List<Long> acquiredSkillIds = skillLevelProvider.acquiredSkillIds(learner.getId());
 
@@ -79,6 +84,45 @@ public class LearningPathService {
                 mlResponse.modelStatus(),
                 mlResponse.modelVersion(),
                 toRecommendedCourses(mlResponse.recommendations()));
+    }
+
+    private List<MlPrioritySkillLevel> prioritizeWithGapPrediction(
+            long learnerId,
+            long targetJobId,
+            List<MlPrioritySkillLevel> deficits,
+            List<JobSkillRequirement> requirements
+    ) {
+        Map<Long, String> skillNames = requirements.stream().collect(Collectors.toMap(
+                requirement -> requirement.getSkill().getId(),
+                requirement -> requirement.getSkill().getName()));
+        List<MlSkillInput> assessments = deficits.stream()
+                .map(deficit -> new MlSkillInput(
+                        deficit.skillId(),
+                        skillNames.get(deficit.skillId().longValue()),
+                        deficit.currentLevel() * 20.0,
+                        deficit.targetLevel() * 20.0))
+                .toList();
+
+        MlGapPredictionResponse prediction = mlInferenceClient.predictGaps(new MlGapPredictionRequest(
+                Math.toIntExact(learnerId),
+                Math.toIntExact(targetJobId),
+                assessments));
+        Map<Integer, Double> gapScores = prediction.priorityGaps() == null
+                ? Map.of()
+                : prediction.priorityGaps().stream()
+                        .filter(gap -> gap.skillId() != null && gap.gapScore() != null)
+                        .collect(Collectors.toMap(
+                                MlPriorityGapItem::skillId,
+                                MlPriorityGapItem::gapScore,
+                                Math::max));
+
+        return deficits.stream()
+                .sorted(Comparator
+                        .comparingDouble((MlPrioritySkillLevel deficit) ->
+                                gapScores.getOrDefault(deficit.skillId(), 0.0))
+                        .reversed()
+                        .thenComparingInt(MlPrioritySkillLevel::skillId))
+                .toList();
     }
 
     private UserAccount resolveLearner(String subject) {

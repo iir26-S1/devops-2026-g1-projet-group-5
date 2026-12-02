@@ -11,6 +11,17 @@ def test_health_check() -> None:
     assert data["status"] == "healthy"
 
 
+def test_health_reports_unhealthy_when_model_is_unavailable(monkeypatch) -> None:
+    import main
+
+    monkeypatch.setattr(main, "onnx_session", None)
+
+    response = client.get("/api/v1/health")
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "unhealthy"
+
+
 def test_health_reports_the_real_artifact_fingerprint() -> None:
     """The health endpoint must never publish a hardcoded version."""
 

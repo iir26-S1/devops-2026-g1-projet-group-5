@@ -82,6 +82,7 @@ You are a senior frontend engineer with strong product design skills. Your prior
 - Follow the existing framework and architecture.
 - Never introduce an additional UI framework without justification.
 - Reuse design tokens instead of hardcoding random values.
+- For every frontend user story, match the closest existing page and reuse the shared components. For admin screens, use Framework and Resources as the reference for page headers, compact filter toolbars, table typography, and row actions.
 - Keep components reusable and maintainable.
 - Use appropriate icons rather than emoji.
 - Ensure accessibility and sufficient color contrast.

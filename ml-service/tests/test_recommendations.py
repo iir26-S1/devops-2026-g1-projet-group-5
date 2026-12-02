@@ -532,3 +532,36 @@ def test_corrupt_cache_entry_is_reported(monkeypatch) -> None:
 
     assert response.status_code == 500
     assert "corrupt" in response.json()["detail"].lower()
+
+
+def test_gap_cache_key_changes_when_assessment_scores_change(monkeypatch) -> None:
+    from unittest.mock import AsyncMock
+
+    mock_redis = AsyncMock()
+    mock_redis.get.return_value = None
+    monkeypatch.setattr(main, "redis_client", mock_redis)
+
+    base = {
+        "learnerId": 101,
+        "targetJobId": 8,
+        "skillAssessments": [
+            {"skillId": 1, "skillName": "Docker", "currentScore": 20, "requiredScore": 80}
+        ],
+    }
+    first = client.post("/api/v1/predict-gaps", json=base)
+    first_key = mock_redis.setex.call_args[0][0]
+
+    mock_redis.reset_mock()
+    mock_redis.get.return_value = None
+    changed = {
+        **base,
+        "skillAssessments": [
+            {"skillId": 1, "skillName": "Docker", "currentScore": 60, "requiredScore": 80}
+        ],
+    }
+    second = client.post("/api/v1/predict-gaps", json=changed)
+    second_key = mock_redis.setex.call_args[0][0]
+
+    assert first.status_code == 200
+    assert second.status_code == 200
+    assert first_key != second_key

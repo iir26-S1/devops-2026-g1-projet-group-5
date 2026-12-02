@@ -1,0 +1,145 @@
+<section class="mx-auto flex max-w-7xl flex-col gap-10 px-4 py-8 sm:px-6 lg:px-8">
+  <app-page-header
+    eyebrow="Administration / Access governance"
+    title="Users and access"
+    description="Assign fixed platform roles and review the permanent record of administrative changes.">
+    <div metadata class="flex flex-wrap items-center gap-3 text-xs font-mono text-surface-500">
+      <span>{{ userTotal() }} registered users</span>
+      <span aria-hidden="true">/</span>
+      <span>{{ auditTotal() }} recorded changes</span>
+    </div>
+  </app-page-header>
+
+  @if (notice()) {
+    <div class="flex items-start justify-between gap-3 rounded-sm border border-green-300 bg-surface-0 p-4 text-sm text-green-800" role="status" aria-live="polite">
+      <div class="flex items-start gap-3"><i class="pi pi-check-circle mt-0.5" aria-hidden="true"></i><p class="m-0">{{ notice() }}</p></div>
+      <p-button icon="pi pi-times" [text]="true" severity="secondary" size="small" ariaLabel="Dismiss success message" (onClick)="notice.set('')"></p-button>
+    </div>
+  }
+
+  @if (mutationError()) {
+    <div class="flex items-start gap-3 rounded-sm border border-red-300 bg-surface-0 p-4 text-sm text-red-800" role="alert" aria-live="assertive">
+      <i class="pi pi-exclamation-circle mt-0.5" aria-hidden="true"></i>
+      <div><p class="m-0 font-semibold">Role update failed</p><p class="mb-0 mt-1">{{ mutationError() }}</p></div>
+    </div>
+  }
+
+  <section aria-labelledby="user-directory-title" class="flex flex-col gap-5">
+    <div class="flex flex-col gap-4 border-b border-surface-200 pb-4 md:flex-row md:items-end md:justify-between">
+      <div>
+        <h2 id="user-directory-title" class="m-0 text-xl font-bold text-surface-900">User directory</h2>
+        <p class="mb-0 mt-1 text-sm text-surface-600">Role changes take effect immediately and terminate the affected user's active sessions.</p>
+      </div>
+      <div class="grid w-full grid-cols-1 gap-2 sm:grid-cols-[minmax(16rem,1fr)_12rem] md:w-auto">
+        <label class="sr-only" for="user-search">Search users</label>
+        <span class="relative block">
+          <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-sm text-surface-400" aria-hidden="true"></i>
+          <input pInputText id="user-search" type="search" maxlength="120" [formControl]="searchControl" placeholder="Search name or email" class="min-h-11 w-full pl-9 text-sm" />
+        </span>
+        <label class="sr-only" for="role-filter">Filter by role</label>
+        <p-select inputId="role-filter" [options]="roleOptions" optionLabel="label" optionValue="value" [formControl]="roleControl" styleClass="min-h-11 w-full text-sm"></p-select>
+      </div>
+    </div>
+
+    @if (userError()) {
+      <app-error-state title="User directory unavailable" [message]="userError()" actionLabel="Retry" (retry)="loadUsers()"></app-error-state>
+    } @else {
+      <div class="hidden overflow-hidden border-y border-surface-200 md:block">
+        <p-table [value]="users()" [loading]="usersLoading()" styleClass="text-sm" ariaLabel="User role directory">
+          <ng-template #header>
+            <tr class="bg-surface-50 text-left text-xs uppercase tracking-wide text-surface-600">
+              <th class="px-4 py-3">User</th>
+              <th class="px-4 py-3">Role</th>
+              <th class="px-4 py-3">Target profession</th>
+              <th class="px-4 py-3 text-right">Access action</th>
+            </tr>
+          </ng-template>
+          <ng-template #body let-user>
+            <tr class="border-b border-surface-100">
+              <td class="px-4 py-3">
+                <div class="font-semibold text-surface-900">{{ user.fullName }}</div>
+                <div class="mt-0.5 break-all font-mono text-xs text-surface-500">{{ user.email }}</div>
+              </td>
+              <td class="px-4 py-3">
+                <p-tag [value]="roleLabel(user.role)" [severity]="user.role === 'ADMIN' ? 'info' : 'secondary'" styleClass="font-mono text-xs"></p-tag>
+                @if (isCurrentUser(user)) { <span class="ml-2 text-xs text-surface-500">Current account</span> }
+              </td>
+              <td class="px-4 py-3 font-mono text-xs text-surface-600">{{ user.targetJobId ? 'Job #' + user.targetJobId : 'Not selected' }}</td>
+              <td class="px-4 py-3 text-right">
+                <p-button
+                  [label]="user.role === 'ADMIN' ? 'Remove admin' : 'Make admin'"
+                  [icon]="user.role === 'ADMIN' ? 'pi pi-user-minus' : 'pi pi-user-plus'"
+                  size="small"
+                  severity="secondary"
+                  [outlined]="true"
+                  [disabled]="isCurrentUser(user)"
+                  [loading]="changingUserId() === user.id"
+                  (onClick)="confirmRoleChange(user)">
+                </p-button>
+              </td>
+            </tr>
+          </ng-template>
+          <ng-template #loadingbody>
+            @for (row of loadingRows; track row) {
+              <tr><td colspan="4" class="px-4 py-3"><p-skeleton height="2.5rem"></p-skeleton></td></tr>
+            }
+          </ng-template>
+          <ng-template #emptymessage>
+            <tr><td colspan="4" class="p-8"><app-empty-state title="No users match" description="Change the search text or role filter and try again." icon="pi pi-users"></app-empty-state></td></tr>
+          </ng-template>
+        </p-table>
+      </div>
+
+      <div class="divide-y divide-surface-200 border-y border-surface-200 md:hidden">
+        @if (usersLoading()) {
+          @for (row of loadingRows; track row) { <div class="py-4"><p-skeleton height="6rem"></p-skeleton></div> }
+        } @else {
+          @for (user of users(); track user.id) {
+            <article class="flex flex-col gap-3 py-4">
+              <div class="flex items-start justify-between gap-3">
+                <div><h3 class="m-0 text-sm font-semibold text-surface-900">{{ user.fullName }}</h3><p class="mb-0 mt-1 break-all font-mono text-xs text-surface-500">{{ user.email }}</p></div>
+                <p-tag [value]="roleLabel(user.role)" [severity]="user.role === 'ADMIN' ? 'info' : 'secondary'" styleClass="font-mono text-xs"></p-tag>
+              </div>
+              @if (isCurrentUser(user)) { <p class="m-0 text-xs text-surface-500">Your own role cannot be changed.</p> }
+              <p-button [label]="user.role === 'ADMIN' ? 'Remove admin' : 'Make admin'" severity="secondary" [outlined]="true" [disabled]="isCurrentUser(user)" [loading]="changingUserId() === user.id" styleClass="min-h-11 w-full" (onClick)="confirmRoleChange(user)"></p-button>
+            </article>
+          } @empty {
+            <div class="py-6"><app-empty-state title="No users match" description="Change the search text or role filter and try again." icon="pi pi-users"></app-empty-state></div>
+          }
+        }
+      </div>
+      @if (userTotal() > pageSize) {
+        <p-paginator [first]="userPage() * pageSize" [rows]="pageSize" [totalRecords]="userTotal()" [showCurrentPageReport]="true" currentPageReportTemplate="{first}–{last} of {totalRecords}" (onPageChange)="changeUserPage($event)"></p-paginator>
+      }
+    }
+  </section>
+
+  <section aria-labelledby="audit-title" class="flex flex-col gap-5">
+    <div class="border-b border-surface-200 pb-4">
+      <h2 id="audit-title" class="m-0 text-xl font-bold text-surface-900">Administrative audit log</h2>
+      <p class="mb-0 mt-1 text-sm text-surface-600">Immutable identity snapshots show who changed access, whose access changed, and when.</p>
+    </div>
+    @if (auditError()) {
+      <app-error-state title="Audit log unavailable" [message]="auditError()" actionLabel="Retry" (retry)="loadAuditLogs()"></app-error-state>
+    } @else if (auditLoading()) {
+      <div class="flex flex-col gap-2">@for (row of loadingRows; track row) { <p-skeleton height="4rem"></p-skeleton> }</div>
+    } @else {
+      <ol class="m-0 divide-y divide-surface-200 border-y border-surface-200 p-0">
+        @for (entry of auditLogs(); track entry.id) {
+          <li class="grid list-none gap-2 py-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
+            <div>
+              <p class="m-0 text-sm text-surface-800"><strong>{{ entry.administratorFullName }}</strong> changed <strong>{{ entry.targetUserFullName }}</strong> from {{ roleLabel(entry.previousRole) }} to {{ roleLabel(entry.newRole) }}.</p>
+              <p class="mb-0 mt-1 break-all font-mono text-xs text-surface-500">{{ entry.administratorEmail }} / {{ entry.targetUserEmail }}</p>
+            </div>
+            <time class="font-mono text-xs text-surface-500" [attr.datetime]="entry.occurredAt">{{ entry.occurredAt | date:'medium' }}</time>
+          </li>
+        } @empty {
+          <li class="list-none py-6"><app-empty-state title="No administrative changes" description="Role changes will appear here as soon as they occur." icon="pi pi-history"></app-empty-state></li>
+        }
+      </ol>
+      @if (auditTotal() > pageSize) {
+        <p-paginator [first]="auditPage() * pageSize" [rows]="pageSize" [totalRecords]="auditTotal()" [showCurrentPageReport]="true" currentPageReportTemplate="{first}–{last} of {totalRecords}" (onPageChange)="changeAuditPage($event)"></p-paginator>
+      }
+    }
+  </section>
+</section>

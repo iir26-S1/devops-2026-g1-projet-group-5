@@ -4,6 +4,11 @@ server:
 spring:
   application:
     name: skillgap-backend
+  data:
+    web:
+      pageable:
+        default-page-size: 10
+        max-page-size: 100
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/skillgap}
     username: ${SPRING_DATASOURCE_USERNAME:skillgap}
@@ -31,6 +36,9 @@ skillgap:
     base-url: ${SKILLGAP_ML_SERVICE_BASE_URL:http://localhost:8000/api/v1}
     connect-timeout: ${SKILLGAP_ML_SERVICE_CONNECT_TIMEOUT:2s}
     read-timeout: ${SKILLGAP_ML_SERVICE_READ_TIMEOUT:5s}
+  assessment:
+    scoring:
+      mastery-threshold: ${SKILLGAP_ASSESSMENT_MASTERY_THRESHOLD:0.70}
   security:
     jwt:
       secret: ${SKILLGAP_JWT_SECRET}

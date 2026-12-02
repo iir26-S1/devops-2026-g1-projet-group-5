@@ -12,6 +12,7 @@ import { ErrorStateComponent } from '../../shared/ui/error-state/error-state.com
 import { SkillLevelIndicatorComponent } from '../../shared/domain/skill-level/skill-level-indicator.component';
 import { CompetencyStepperComponent } from '../../shared/domain/competency-stepper/competency-stepper.component';
 import { SkillGapIndicatorComponent } from '../../shared/domain/skill-gap/skill-gap-indicator.component';
+import { CompetencyResultRowComponent } from '../../shared/domain/competency-result-row/competency-result-row.component';
 
 import { AssessmentProgressComponent } from '../../shared/domain/assessment-progress/assessment-progress.component';
 import {
@@ -41,6 +42,7 @@ import {
     SkillLevelIndicatorComponent,
     CompetencyStepperComponent,
     SkillGapIndicatorComponent,
+    CompetencyResultRowComponent,
     AssessmentProgressComponent,
     AssessmentSaveStatusComponent,
     ProvenanceIndicatorComponent,
