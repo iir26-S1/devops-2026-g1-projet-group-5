@@ -28,4 +28,13 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select q from Question q where q.id = :id")
     Optional<Question> findForUpdate(@Param("id") Long id);
+
+    @Query("""
+        select distinct q from Question q
+        join fetch q.skill
+        left join fetch q.choices
+        where q.skill.id in :skillIds and q.skill.active = true
+        order by q.skill.id, q.id
+        """)
+    List<Question> findForAssessment(@Param("skillIds") List<Long> skillIds);
 }

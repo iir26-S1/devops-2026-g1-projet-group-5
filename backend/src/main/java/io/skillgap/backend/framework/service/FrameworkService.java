@@ -70,6 +70,12 @@ public class FrameworkService {
         return job;
     }
 
+    @Transactional(readOnly = true)
+    public Job requireActiveJobWithSkills(Long id) {
+        return jobs.findActiveByIdWithSkills(id)
+            .orElseThrow(() -> new EntityNotFoundException("Profession not found"));
+    }
+
     public JobResponse createJob(JobRequest request) {
         if (jobs.existsByTitleIgnoreCase(request.title().trim())) {
             throw new DuplicateResourceException("Profession title already exists");

@@ -26,7 +26,7 @@ export type AssessmentSaveState = 'idle' | 'saving' | 'saved' | 'failed';
         <button
           type="button"
           (click)="retry.emit()"
-          class="font-mono text-xs font-semibold text-red-600 hover:text-red-700 underline transition-colors cursor-pointer focus:outline-none focus:ring-1 focus:ring-red-500 rounded-xs px-1">
+          class="min-h-11 rounded-sm px-3 font-mono text-xs font-semibold text-red-600 underline transition-colors hover:text-red-700 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2">
           Retry
         </button>
       }

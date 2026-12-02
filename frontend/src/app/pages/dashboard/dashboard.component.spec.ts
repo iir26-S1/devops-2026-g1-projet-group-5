@@ -35,9 +35,9 @@ describe('DashboardComponent', () => {
   it('loads and renders the user profile with empty target profession state', () => {
     const fixture = TestBed.createComponent(DashboardComponent);
     fixture.detectChanges();
-    const request = TestBed.inject(HttpTestingController).expectOne(
-      `${environment.apiUrl}/users/me`
-    );
+    const http = TestBed.inject(HttpTestingController);
+    flushNoActiveSession(http);
+    const request = http.expectOne(`${environment.apiUrl}/users/me`);
     request.flush({
       id: 42,
       email: 'candidate@engineering.org',
@@ -58,6 +58,7 @@ describe('DashboardComponent', () => {
     const fixture = TestBed.createComponent(DashboardComponent);
     fixture.detectChanges();
     const http = TestBed.inject(HttpTestingController);
+    flushNoActiveSession(http);
 
     http.expectOne(`${environment.apiUrl}/users/me`).flush({
       id: 42,
@@ -92,6 +93,7 @@ describe('DashboardComponent', () => {
     const fixture = TestBed.createComponent(DashboardComponent);
     fixture.detectChanges();
     const http = TestBed.inject(HttpTestingController);
+    flushNoActiveSession(http);
 
     http.expectOne(`${environment.apiUrl}/users/me`).flush({
       id: 42,
@@ -116,6 +118,7 @@ describe('DashboardComponent', () => {
     const fixture = TestBed.createComponent(DashboardComponent);
     fixture.detectChanges();
     const http = TestBed.inject(HttpTestingController);
+    flushNoActiveSession(http);
 
     http.expectOne(`${environment.apiUrl}/users/me`).flush({
       id: 42,
@@ -139,6 +142,7 @@ describe('DashboardComponent', () => {
     const fixture = TestBed.createComponent(DashboardComponent);
     fixture.detectChanges();
     const http = TestBed.inject(HttpTestingController);
+    flushNoActiveSession(http);
     http.expectOne(`${environment.apiUrl}/users/me`).flush(
       { title: 'Service unavailable' },
       { status: 503, statusText: 'Service Unavailable' }
@@ -161,4 +165,39 @@ describe('DashboardComponent', () => {
       'Welcome back, Candidate User.'
     );
   });
+
+  it('offers resume for an active assessment when no target profession is selected', () => {
+    const fixture = TestBed.createComponent(DashboardComponent);
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+
+    http.expectOne(`${environment.apiUrl}/assessments/sessions/active`).flush({
+      assessmentId: 77,
+      jobId: 8,
+      targetJobTitle: 'DevOps Engineer',
+      startedAt: '2026-12-01T10:00:00Z',
+      questionBudget: 12,
+      answeredQuestionCount: 5,
+    });
+    http.expectOne(`${environment.apiUrl}/users/me`).flush({
+      id: 42,
+      email: 'candidate@engineering.org',
+      fullName: 'Candidate User',
+      role: 'LEARNER',
+      targetJobId: null,
+    });
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).toContain('Assessment in progress');
+    expect(compiled.textContent).toContain('5 of 12 questions answered');
+    expect(compiled.querySelector('a[href="/assessments/sessions/77"]')).not.toBeNull();
+  });
 });
+
+function flushNoActiveSession(http: HttpTestingController): void {
+  http.expectOne(`${environment.apiUrl}/assessments/sessions/active`).flush(
+    null,
+    { status: 204, statusText: 'No Content' }
+  );
+}

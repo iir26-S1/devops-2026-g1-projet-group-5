@@ -390,6 +390,20 @@ export type GapSeverity = 'critical' | 'moderate' | 'ready' | 'unassessed';
 
 ---
 
+### 4.2.1 AssessmentCompetencyStepperComponent
+- **Import:** `import { AssessmentCompetencyStepperComponent } from '../shared/domain/competency-stepper/assessment-competency-stepper.component';`
+- **Inputs:**
+  - `steps` (required): Ordered competency items containing `skillId`, `skillName`, `state`, `answeredQuestionCount`, and `questionCount`.
+  - `activeSkillId` (`number | null`, default `null`): Competency containing the currently displayed question.
+- **Outputs:**
+  - `(select)`: Emits the selected competency ID so the assessment runner can navigate to its first question.
+- **State & Accessibility:**
+  - Each step uses `NOT_STARTED`, `IN_PROGRESS`, or `COMPLETED` and announces answered/total question counts.
+  - The active competency receives `aria-current="step"`; navigation is exposed as a labeled list of buttons.
+  - Steps stack vertically on narrow viewports and wrap horizontally from the small breakpoint upward.
+
+---
+
 ### 4.3 ProvenanceIndicatorComponent
 - **Import:** `import { ProvenanceIndicatorComponent } from '../shared/domain/provenance-indicator/provenance-indicator.component';`
 - **Inputs:**

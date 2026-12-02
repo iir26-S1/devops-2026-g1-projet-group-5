@@ -63,6 +63,28 @@ export const routes: Routes = [
       import('./pages/dashboard/dashboard.component').then((m) => m.DashboardComponent)
   },
   {
+    path: 'assessments',
+    pathMatch: 'full',
+    redirectTo: 'assessments/start',
+  },
+  {
+    path: 'assessments/start',
+    canActivate: [authGuard],
+    data: { startNew: true },
+    loadComponent: () =>
+      import('./pages/assessments/assessment-runner.component').then(
+        (m) => m.AssessmentRunnerComponent
+      ),
+  },
+  {
+    path: 'assessments/sessions/:id',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./pages/assessments/assessment-runner.component').then(
+        (m) => m.AssessmentRunnerComponent
+      ),
+  },
+  {
     path: 'jobs',
     loadComponent: () =>
       import('./pages/jobs/jobs-catalog.component').then((m) => m.JobsCatalogComponent),

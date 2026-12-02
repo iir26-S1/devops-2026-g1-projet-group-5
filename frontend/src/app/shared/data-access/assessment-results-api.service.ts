@@ -57,7 +57,7 @@ export class AssessmentResultsApiService {
   }
 }
 
-function validateAssessmentResult(result: unknown): AssessmentResultResponse {
+export function validateAssessmentResult(result: unknown): AssessmentResultResponse {
   if (!isAssessmentResultPayload(result)) {
     throw contractViolation();
   }

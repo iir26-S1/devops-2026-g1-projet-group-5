@@ -1,0 +1,185 @@
+<div class="min-h-screen bg-surface-50 text-surface-900">
+  @let current = state();
+
+  <header class="sticky top-0 z-20 border-b border-surface-200 bg-surface-0 px-4 py-3 sm:px-6">
+    <div class="mx-auto flex max-w-[760px] flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <app-assessment-progress
+        [currentIndex]="currentIndex()"
+        [totalQuestions]="current.status === 'ready' ? current.session.questionBudget : null"
+        [competencyTopic]="currentQuestion()?.skillName ?? null">
+      </app-assessment-progress>
+      <app-assessment-save-status
+        [status]="saveStatus()"
+        [lastSavedText]="lastSavedText()"
+        [errorMessage]="saveErrorMessage()"
+        [allowRetry]="failedAnswers().size > 0"
+        (retry)="retryFailedSaves()">
+      </app-assessment-save-status>
+    </div>
+  </header>
+
+  @if (current.status === 'loading') {
+    <main class="mx-auto flex max-w-[760px] flex-col gap-5 px-4 py-8 sm:px-6" role="status" aria-live="polite">
+      <h1 class="m-0 text-2xl font-bold tracking-tight">Preparing your assessment</h1>
+      <p class="m-0 text-sm leading-6 text-surface-600">
+        Loading your competency questions and saved progress.
+      </p>
+      <div class="h-24 animate-pulse border-y border-surface-200 bg-surface-0"></div>
+      <div class="h-48 animate-pulse border-y border-surface-200 bg-surface-0"></div>
+    </main>
+  } @else if (current.status === 'no-target') {
+    <main class="mx-auto max-w-[760px] px-4 py-10 sm:px-6">
+      <section class="border-y border-surface-200 py-6">
+        <h1 class="m-0 text-2xl font-bold tracking-tight">Choose a target profession</h1>
+        <p class="mb-5 mt-3 text-sm leading-6 text-surface-600">
+          Select a profession before starting an assessment so your questions match its required competencies.
+        </p>
+        <a routerLink="/jobs" class="no-underline">
+          <p-button
+            label="Browse professions"
+            icon="pi pi-arrow-right"
+            iconPos="right"
+            severity="primary"
+            styleClass="min-h-11 rounded-sm font-sans">
+          </p-button>
+        </a>
+      </section>
+    </main>
+  } @else if (current.status === 'error') {
+    <main class="mx-auto max-w-[760px] px-4 py-10 sm:px-6">
+      <section class="border border-red-200 bg-surface-0 p-4" role="alert">
+        <h1 class="m-0 text-lg font-semibold">Assessment unavailable</h1>
+        <p class="mb-5 mt-2 text-sm leading-6 text-surface-700">{{ current.message }}</p>
+        <div class="flex flex-wrap gap-3">
+          <p-button
+            label="Try again"
+            icon="pi pi-refresh"
+            severity="secondary"
+            [outlined]="true"
+            (onClick)="retryLoad()"
+            styleClass="min-h-11 rounded-sm font-sans">
+          </p-button>
+          <a routerLink="/dashboard" class="no-underline">
+            <p-button
+              label="Return to dashboard"
+              severity="secondary"
+              styleClass="min-h-11 rounded-sm font-sans">
+            </p-button>
+          </a>
+        </div>
+      </section>
+    </main>
+  } @else if (current.status === 'ready') {
+    @let question = currentQuestion();
+    @if (question) {
+      <main class="mx-auto flex max-w-[760px] flex-col gap-6 px-4 py-6 sm:px-6 sm:py-8">
+        <header class="flex flex-col gap-3 border-b border-surface-200 pb-5">
+          <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <h1 class="m-0 text-2xl font-bold tracking-tight text-surface-900">
+              {{ current.session.targetJobTitle }} assessment
+            </h1>
+            <span class="font-mono text-xs font-medium text-surface-600">No timer</span>
+          </div>
+          <p class="m-0 max-w-prose text-sm leading-6 text-surface-600">
+            Your answers save automatically. You can pause and return later; the assessment has no countdown.
+          </p>
+        </header>
+
+        <app-assessment-competency-stepper
+          [steps]="competencySteps()"
+          [activeSkillId]="question.skillId"
+          (select)="selectCompetency($event)">
+        </app-assessment-competency-stepper>
+
+        <section aria-labelledby="question-prompt" class="flex flex-col gap-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="font-mono text-xs font-semibold text-surface-600">
+              {{ question.skillName }} · L{{ question.difficulty }}
+            </span>
+            <span class="font-mono text-xs text-surface-500">
+              {{ answeredQuestionCount() }} of {{ current.session.questionBudget }} answered
+            </span>
+          </div>
+
+          <h2 id="question-prompt" class="m-0 text-lg font-semibold leading-7 text-surface-900">
+            {{ question.prompt }}
+          </h2>
+          <p class="m-0 text-sm leading-6 text-surface-600">
+            Select all options that apply.
+          </p>
+
+          <fieldset class="m-0 flex flex-col gap-3 border-0 p-0">
+            <legend class="sr-only">Answer options</legend>
+            @for (option of question.options; track option.id) {
+              <label
+                class="flex min-h-11 cursor-pointer items-start gap-3 border border-surface-200 bg-surface-0 p-3 text-sm leading-6 transition-colors hover:border-surface-300 focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-2"
+                [class.border-primary]="isOptionSelected(question.id, option.id)"
+                [class.bg-primary-50]="isOptionSelected(question.id, option.id)">
+                <input
+                  type="checkbox"
+                  class="mt-1 h-4 w-4 shrink-0 accent-primary"
+                  [checked]="isOptionSelected(question.id, option.id)"
+                  (change)="toggleOption(question, option.id)">
+                <span class="text-surface-900">{{ option.text }}</span>
+              </label>
+            }
+          </fieldset>
+        </section>
+
+        @if (submissionError()) {
+          <p class="m-0 border border-red-200 px-3 py-2 text-sm text-red-700" role="alert">
+            {{ submissionError() }}
+          </p>
+        }
+
+        <footer class="flex flex-col gap-4 border-t border-surface-200 pt-4 sm:flex-row sm:items-center sm:justify-between">
+          <p-button
+            label="Pause and return"
+            icon="pi pi-pause"
+            severity="secondary"
+            [outlined]="true"
+            [disabled]="!canPause()"
+            (onClick)="pauseAssessment()"
+            styleClass="min-h-11 rounded-sm font-sans">
+          </p-button>
+
+          <div class="flex flex-col gap-3 sm:flex-row">
+            <p-button
+              label="Previous"
+              icon="pi pi-arrow-left"
+              severity="secondary"
+              [outlined]="true"
+              [disabled]="currentIndex() <= 1 || submitting()"
+              (onClick)="previousQuestion()"
+              styleClass="min-h-11 rounded-sm font-sans">
+            </p-button>
+            @if (currentIndex() < current.session.questionBudget) {
+              <p-button
+                label="Next question"
+                icon="pi pi-arrow-right"
+                iconPos="right"
+                severity="primary"
+                (onClick)="nextQuestion()"
+                styleClass="min-h-11 rounded-sm font-sans">
+              </p-button>
+            } @else {
+              <p-button
+                label="Submit assessment"
+                icon="pi pi-check"
+                severity="primary"
+                [disabled]="!canSubmit()"
+                [loading]="submitting()"
+                (onClick)="submitAssessment()"
+                styleClass="min-h-11 rounded-sm font-sans">
+              </p-button>
+            }
+          </div>
+        </footer>
+
+        <p class="m-0 text-xs leading-5 text-surface-600">
+          Keyboard: 1–4 select options · Enter advances · Escape pauses
+        </p>
+      </main>
+    }
+  }
+</div>

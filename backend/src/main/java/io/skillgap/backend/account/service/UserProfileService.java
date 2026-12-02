@@ -27,6 +27,32 @@ public class UserProfileService {
                 .orElseThrow(AuthenticationFailedException::new);
     }
 
+    @Transactional(readOnly = true)
+    public Long requireSelectedTargetJobId(String subject) {
+        long userId = parseUserId(subject);
+        UserAccount user = userAccountRepository.findById(userId)
+                .orElseThrow(AuthenticationFailedException::new);
+        return selectedTargetJobId(user);
+    }
+
+    @Transactional
+    public Long requireSelectedTargetJobIdForAssessmentStart(String subject) {
+        long userId = parseUserId(subject);
+        UserAccount user = userAccountRepository.findForAssessmentStart(userId)
+                .orElseThrow(AuthenticationFailedException::new);
+        return selectedTargetJobId(user);
+    }
+
+    private Long selectedTargetJobId(UserAccount user) {
+        if (user.getRole() != UserRole.LEARNER) {
+            throw new AccessDeniedException("Only learners can start an assessment");
+        }
+        if (user.getTargetJobId() == null) {
+            throw new IllegalArgumentException("Select a target profession before starting an assessment");
+        }
+        return user.getTargetJobId();
+    }
+
     @Transactional
     public UserResponse selectTargetJob(String subject, Long jobId) {
         long userId = parseUserId(subject);
