@@ -786,6 +786,28 @@ paths:
         '404':
           $ref: '#/components/responses/ErrorResponse'
 
+  /learners/me/dashboard:
+    get:
+      summary: Get consolidated skill analytics dashboard for the authenticated learner
+      description: >-
+        Aggregates the learner profile, target profession baseline, active assessment
+        draft, latest completed diagnostic report and readiness delta against prior
+        attempts for the same profession, and learning-path availability status.
+      operationId: getLearnerDashboard
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Consolidated learner analytics dashboard snapshot
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LearnerDashboardResponse'
+        '401':
+          $ref: '#/components/responses/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/ErrorResponse'
+
   /resources:
     get:
       summary: List active learning resources
@@ -1762,6 +1784,229 @@ components:
         rationale:
           type: string
           description: Deterministic scoring explanation with the evaluated evidence that most needs attention.
+
+    DashboardOnboardingState:
+      type: string
+      enum:
+        - SELECT_TARGET_PROFESSION
+        - START_FIRST_ASSESSMENT
+        - RESUME_FIRST_ASSESSMENT
+        - ACTIVE_ANALYTICS
+
+    TargetProfessionStatus:
+      type: string
+      enum:
+        - NONE
+        - ACTIVE
+        - ARCHIVED
+
+    LearningPathAvailability:
+      type: string
+      enum:
+        - AVAILABLE
+        - UNAVAILABLE
+
+    LearnerDashboardResponse:
+      type: object
+      required:
+        - learner
+        - onboardingState
+        - targetProfessionStatus
+        - learningPath
+      properties:
+        learner:
+          $ref: '#/components/schemas/UserResponse'
+        onboardingState:
+          $ref: '#/components/schemas/DashboardOnboardingState'
+        targetProfessionStatus:
+          $ref: '#/components/schemas/TargetProfessionStatus'
+        targetProfession:
+          allOf:
+            - $ref: '#/components/schemas/JobDetailResponse'
+          nullable: true
+        activeSession:
+          allOf:
+            - $ref: '#/components/schemas/ActiveAssessmentSessionResponse'
+          nullable: true
+        assessmentAnalytics:
+          allOf:
+            - $ref: '#/components/schemas/DashboardAssessmentAnalytics'
+          nullable: true
+        learningPath:
+          $ref: '#/components/schemas/DashboardLearningPathSummary'
+
+    DashboardAssessmentAnalytics:
+      type: object
+      required:
+        - completedAssessmentsCount
+        - latestAssessment
+        - prioritySkills
+        - recentAssessments
+      properties:
+        completedAssessmentsCount:
+          type: integer
+          minimum: 1
+        latestAssessment:
+          $ref: '#/components/schemas/AssessmentResultResponse'
+        previousReadinessIndex:
+          type: number
+          minimum: 0
+          maximum: 1
+          nullable: true
+        readinessDelta:
+          type: number
+          minimum: -1
+          maximum: 1
+          nullable: true
+        prioritySkills:
+          type: array
+          items:
+            $ref: '#/components/schemas/SkillScore'
+        recentAssessments:
+          type: array
+          items:
+            $ref: '#/components/schemas/DashboardAssessmentSummary'
+
+    DashboardAssessmentSummary:
+      type: object
+      required:
+        - assessmentId
+        - targetJobId
+        - targetJobTitle
+        - completedAt
+        - questionCount
+        - overallScorePercent
+        - overallReadinessIndex
+        - criticalGapsCount
+        - moderateGapsCount
+        - metBenchmarksCount
+      properties:
+        assessmentId:
+          type: integer
+          format: int64
+          minimum: 1
+        targetJobId:
+          type: integer
+          format: int64
+          minimum: 1
+        targetJobTitle:
+          type: string
+        completedAt:
+          type: string
+          format: date-time
+        questionCount:
+          type: integer
+          minimum: 1
+        overallScorePercent:
+          type: number
+          minimum: 0
+          maximum: 100
+        overallReadinessIndex:
+          type: number
+          minimum: 0
+          maximum: 1
+        criticalGapsCount:
+          type: integer
+          minimum: 0
+        moderateGapsCount:
+          type: integer
+          minimum: 0
+        metBenchmarksCount:
+          type: integer
+          minimum: 0
+
+    DashboardLearningPathSummary:
+      type: object
+      required:
+        - availability
+        - statusDetail
+        - completedModulesCount
+        - totalModulesCount
+        - activeModules
+        - nextMilestones
+      properties:
+        availability:
+          $ref: '#/components/schemas/LearningPathAvailability'
+        statusDetail:
+          type: string
+        completionPercent:
+          type: integer
+          minimum: 0
+          maximum: 100
+          nullable: true
+        completedModulesCount:
+          type: integer
+          minimum: 0
+        totalModulesCount:
+          type: integer
+          minimum: 0
+        activeModules:
+          type: array
+          items:
+            $ref: '#/components/schemas/DashboardLearningModule'
+        nextMilestones:
+          type: array
+          items:
+            $ref: '#/components/schemas/DashboardMilestone'
+
+    DashboardLearningModule:
+      type: object
+      required:
+        - moduleId
+        - title
+        - skillId
+        - skillName
+        - difficulty
+        - completed
+      properties:
+        moduleId:
+          type: string
+        title:
+          type: string
+        skillId:
+          type: integer
+          format: int64
+          minimum: 1
+        skillName:
+          type: string
+        provider:
+          type: string
+          nullable: true
+        difficulty:
+          $ref: '#/components/schemas/ResourceDifficulty'
+        completed:
+          type: boolean
+
+    DashboardMilestone:
+      type: object
+      required:
+        - competencyId
+        - competencyName
+        - targetLevel
+        - completedResourcesCount
+        - totalResourcesCount
+      properties:
+        competencyId:
+          type: integer
+          format: int64
+          minimum: 1
+        competencyName:
+          type: string
+        targetLevel:
+          type: integer
+          minimum: 1
+          maximum: 5
+        observedLevel:
+          type: integer
+          minimum: 1
+          maximum: 5
+          nullable: true
+        completedResourcesCount:
+          type: integer
+          minimum: 0
+        totalResourcesCount:
+          type: integer
+          minimum: 0
 
     ProblemDetail:
       type: object
