@@ -101,6 +101,15 @@ class FrameworkServiceTest {
     }
 
     @Test
+    void findActiveJob_returnsEmptyWhenJobIsMissingOrInactive() {
+        when(jobRepository.findActiveByIdWithSkills(999L)).thenReturn(Optional.empty());
+
+        Optional<JobDetailResponse> result = service.findActiveJob(999L);
+
+        assertThat(result).isEmpty();
+    }
+
+    @Test
     void job_throwsEntityNotFoundExceptionWhenInactive() {
         when(jobRepository.findActiveByIdWithSkills(2L)).thenReturn(Optional.empty());
 

@@ -13,8 +13,10 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -70,6 +72,33 @@ public class AssessmentScoringService {
     public AssessmentDiagnosticReport getReport(Long assessmentId, Long learnerId) {
         return reportRepository.findByAssessmentIdAndLearnerId(assessmentId, learnerId)
                 .orElseThrow(() -> new EntityNotFoundException("Assessment diagnostic report not found"));
+    }
+
+    @Transactional(readOnly = true)
+    public long countCompletedReports(Long learnerId) {
+        return reportRepository.countByLearnerId(learnerId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<AssessmentDiagnosticReportSummary> findRecentReportSummaries(Long learnerId, int limit) {
+        if (limit <= 0) {
+            throw new IllegalArgumentException("Report summary limit must be positive");
+        }
+        return reportRepository.findSummariesByLearnerId(learnerId, PageRequest.of(0, limit));
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<BigDecimal> findPreviousReadinessIndex(
+            Long learnerId,
+            Long targetJobId,
+            Long excludedAssessmentId
+    ) {
+        return reportRepository.findPreviousReadinessIndexes(
+                learnerId,
+                targetJobId,
+                excludedAssessmentId,
+                PageRequest.of(0, 1)
+        ).stream().findFirst();
     }
 
     @Transactional

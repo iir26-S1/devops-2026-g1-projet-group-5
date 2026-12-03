@@ -22,6 +22,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.PageRequest;
 
 @ExtendWith(MockitoExtension.class)
 class AssessmentScoringServiceTest {
@@ -152,6 +153,45 @@ class AssessmentScoringServiceTest {
         assertThatThrownBy(() -> command(List.of(duplicate, duplicate)))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("Assessment evaluation contains duplicate competencies");
+    }
+
+    @Test
+    void findRecentReportSummaries_whenLimitIsPositive_shouldReturnPagedSummaries() {
+        var summary = new AssessmentDiagnosticReportSummary(
+                1104L,
+                4L,
+                "Cloud Platform Engineer",
+                Instant.parse("2026-11-25T12:00:00Z"),
+                10,
+                new BigDecimal("80.00"),
+                new BigDecimal("0.7500"),
+                1,
+                0,
+                2
+        );
+        when(reportRepository.findSummariesByLearnerId(42L, PageRequest.of(0, 5)))
+                .thenReturn(List.of(summary));
+
+        List<AssessmentDiagnosticReportSummary> summaries = scoringService.findRecentReportSummaries(42L, 5);
+
+        assertThat(summaries).containsExactly(summary);
+    }
+
+    @Test
+    void findRecentReportSummaries_whenLimitIsNotPositive_shouldRejectRequest() {
+        assertThatThrownBy(() -> scoringService.findRecentReportSummaries(42L, 0))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Report summary limit must be positive");
+    }
+
+    @Test
+    void findPreviousReadinessIndex_whenPriorAttemptExists_shouldReturnLatestPriorScore() {
+        when(reportRepository.findPreviousReadinessIndexes(42L, 4L, 1104L, PageRequest.of(0, 1)))
+                .thenReturn(List.of(new BigDecimal("0.6000")));
+
+        Optional<BigDecimal> previous = scoringService.findPreviousReadinessIndex(42L, 4L, 1104L);
+
+        assertThat(previous).contains(new BigDecimal("0.6000"));
     }
 
     private AssessmentEvaluationCommand command(List<CompetencyEvidence> competencies) {

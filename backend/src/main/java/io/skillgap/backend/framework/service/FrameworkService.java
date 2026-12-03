@@ -21,6 +21,7 @@ import jakarta.persistence.EntityNotFoundException;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -56,9 +57,14 @@ public class FrameworkService {
 
     @Transactional(readOnly = true)
     public JobDetailResponse job(Long id) {
-        Job job = jobs.findActiveByIdWithSkills(id)
+        return findActiveJob(id)
             .orElseThrow(() -> new EntityNotFoundException("Profession not found"));
-        return mapper.toPublicJobDetailResponse(job);
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<JobDetailResponse> findActiveJob(Long id) {
+        return jobs.findActiveByIdWithSkills(id)
+            .map(mapper::toPublicJobDetailResponse);
     }
 
     @Transactional(readOnly = true)
