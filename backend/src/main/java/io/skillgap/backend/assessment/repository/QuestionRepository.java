@@ -12,6 +12,10 @@ import org.springframework.data.repository.query.Param;
 
 public interface QuestionRepository extends JpaRepository<Question, Long> {
 
+    long countBySkillId(Long skillId);
+
+    boolean existsBySkillIdAndPrompt(Long skillId, String prompt);
+
     @EntityGraph(attributePaths = {"choices", "skill"})
     @Query("""
         select distinct q from Question q

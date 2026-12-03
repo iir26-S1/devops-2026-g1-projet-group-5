@@ -48,6 +48,10 @@ local stack:
 docker compose up --build
 ```
 
+The local Compose stack activates the `local` Spring profile and seeds demo
+assessment questions for each active competency. These questions are for local
+development only; production deployments should activate a production profile.
+
 See the README in [datasets](datasets/README.md) for dataset conventions.
 
 ### MLOps experiment tracking (US-16)
