@@ -116,7 +116,7 @@ class QuestionBankIntegrationTest {
     private ObjectNode question() {
         long skillId = skills.findByNameIgnoreCase("Docker").orElseThrow().getId();
         var request = mapper.createObjectNode().put("skillId", skillId).put("difficulty", 2)
-            .put("prompt", "Which commands apply?").put("explanation", "These commands work with containers.");
+            .put("prompt", "Which of these commands work with containers?").put("explanation", "These commands work with containers.");
         request.putArray("options").add("docker ps").add("docker build").add("docker run").add("docker images");
         request.putArray("correctOptionIndexes").add(2).add(0);
         return request;
