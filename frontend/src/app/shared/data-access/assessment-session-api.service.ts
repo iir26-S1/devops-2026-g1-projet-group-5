@@ -158,7 +158,7 @@ function validateAnswerSaved(value: unknown): AnswerSavedResponse {
   };
 }
 
-function validateActiveAssessmentSession(
+export function validateActiveAssessmentSession(
   value: unknown
 ): ActiveAssessmentSessionResponse | null {
   if (value === null) {

@@ -5,7 +5,6 @@ import { map } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 import { UserResponse, UserRole } from '../../features/auth/data-access/auth.models';
 import { AssessmentResultResponse, SkillScore } from '../domain/assessment-results.models';
-import { ActiveAssessmentSessionResponse } from '../domain/assessment-session.models';
 import { JobDetail, SkillExpectation } from '../domain/framework.models';
 import {
   DashboardAssessmentAnalytics,
@@ -19,6 +18,7 @@ import {
   LearningPathAvailability,
   TargetProfessionStatus,
 } from '../domain/learner-dashboard.models';
+import { validateActiveAssessmentSession } from './assessment-session-api.service';
 import { validateAssessmentResult } from './assessment-results-api.service';
 
 const ONBOARDING_STATES: readonly DashboardOnboardingState[] = [
@@ -69,7 +69,7 @@ export function validateLearnerDashboard(payload: unknown): LearnerDashboardResp
     'targetProfessionStatus'
   );
   const targetProfession = validateTargetProfession(payload['targetProfession']);
-  const activeSession = validateActiveSession(payload['activeSession']);
+  const activeSession = validateActiveAssessmentSession(payload['activeSession'] ?? null);
   const assessmentAnalytics = validateAssessmentAnalytics(payload['assessmentAnalytics']);
   const learningPath = validateLearningPath(payload['learningPath']);
 
@@ -160,32 +160,6 @@ function validateTargetProfession(value: unknown): JobDetail | null {
     category: value['category'],
     active: value['active'],
     skills,
-  };
-}
-
-function validateActiveSession(value: unknown): ActiveAssessmentSessionResponse | null {
-  if (value === null || value === undefined) {
-    return null;
-  }
-  if (
-    !isRecord(value) ||
-    !isPositiveInteger(value['assessmentId']) ||
-    !isPositiveInteger(value['jobId']) ||
-    !isNonBlankString(value['targetJobTitle']) ||
-    !isDateTime(value['startedAt']) ||
-    !isPositiveInteger(value['questionBudget']) ||
-    !isNonNegativeInteger(value['answeredQuestionCount']) ||
-    value['answeredQuestionCount'] > value['questionBudget']
-  ) {
-    throw contractViolation();
-  }
-  return {
-    assessmentId: value['assessmentId'],
-    jobId: value['jobId'],
-    targetJobTitle: value['targetJobTitle'],
-    startedAt: value['startedAt'],
-    questionBudget: value['questionBudget'],
-    answeredQuestionCount: value['answeredQuestionCount'],
   };
 }
 

@@ -1,122 +1,152 @@
-<section class="min-h-[calc(100vh-140px)] bg-surface-50 px-5 py-10 sm:px-8 sm:py-14 lg:px-12 lg:py-16">
-  <div class="mx-auto max-w-ledger">
-    @let current = state();
+<section class="mx-auto max-w-ledger space-y-8 px-5 py-10 sm:px-8">
+  @let current = state();
+  @if (current.status === 'loading') {
+    <output class="block" aria-live="polite">
+      <span class="sr-only">Loading learner skill analytics...</span>
+      <p-skeleton height="6rem" aria-hidden="true"></p-skeleton>
+    </output>
+  } @else if (current.status === 'error') {
+    <app-error-state title="Skill Analytics Unavailable" [message]="current.message"
+      [statusCode]="current.statusCode" actionLabel="Try again" (retry)="retry()" />
+  } @else {
+    @let dashboard = current.dashboard;
+    @let analytics = dashboard.assessmentAnalytics;
+    @let session = dashboard.activeSession;
+    @let target = dashboard.targetProfession;
+    <header class="border-b border-surface-200 pb-6">
+      <p class="text-sm font-medium text-primary">Learner skill analytics</p>
+      <h1 class="text-3xl font-bold text-surface-900">{{ dashboard.learner.fullName }}</h1>
+      <dl class="grid gap-4 sm:grid-cols-3">
+        <div><dt>Target profession</dt><dd class="m-0 font-semibold">{{ targetProfessionLabel() }}</dd></div>
+        <div><dt>Completed assessments</dt><dd class="m-0 font-semibold">{{ analytics?.completedAssessmentsCount ?? 0 }}</dd></div>
+        <div><dt>Account</dt><dd class="m-0 break-all">{{ dashboard.learner.email }}</dd></div>
+      </dl>
+    </header>
 
-    @if (current.status === 'loading') {
-      <output class="border-y border-surface-200 bg-surface-0 px-4 py-6 sm:px-6 flex flex-col gap-5" aria-live="polite">
-        <span class="sr-only">Loading learner skill analytics...</span>
-        <div class="flex flex-col gap-2" aria-hidden="true">
-          <p-skeleton width="20rem" height="2rem" borderRadius="3px"></p-skeleton>
-          <p-skeleton width="14rem" height="0.75rem" borderRadius="2px"></p-skeleton>
-        </div>
-        <div class="grid gap-4 sm:grid-cols-3" aria-hidden="true">
-          <p-skeleton height="4rem" borderRadius="3px"></p-skeleton>
-          <p-skeleton height="4rem" borderRadius="3px"></p-skeleton>
-          <p-skeleton height="4rem" borderRadius="3px"></p-skeleton>
-        </div>
-        <div class="flex flex-col gap-4" aria-hidden="true">
-          @for (row of [1, 2, 3]; track row) {
-            <div class="border-t border-surface-200 pt-4 flex flex-col gap-3">
-              <p-skeleton width="min(24rem, 80%)" height="1.25rem" borderRadius="2px"></p-skeleton>
-              <p-skeleton width="14rem" height="0.75rem" borderRadius="2px"></p-skeleton>
-              <p-skeleton width="100%" height="0.75rem" borderRadius="2px"></p-skeleton>
-            </div>
-          }
-        </div>
-      </output>
-    } @else if (current.status === 'error') {
-      <app-error-state
-        title="Skill Analytics Unavailable"
-        [message]="current.message"
-        [statusCode]="current.statusCode"
-        actionLabel="Try again"
-        (retry)="retry()">
-      </app-error-state>
-    } @else {
-      @let dashboard = current.dashboard;
-      @let learner = dashboard.learner;
-      @let analytics = dashboard.assessmentAnalytics;
-
-      <header class="grid gap-6 border-b border-surface-200 pb-8 lg:grid-cols-[1fr_auto] lg:items-end">
-        <div class="max-w-3xl">
-          <span class="text-[11px] font-mono font-medium uppercase tracking-wide text-primary">
-            LEARNER SKILL ANALYTICS
-          </span>
-          <h1 class="m-0 mt-2 text-3xl font-bold tracking-tight text-surface-900 sm:text-4xl">
-            {{ learner.fullName }}
-          </h1>
-          <p class="mb-0 mt-3 max-w-2xl text-sm leading-6 text-surface-600 sm:text-base">
-            @if (analytics) {
-              Readiness, priority gaps, and assessment history from your completed diagnostics.
+    @if (analytics; as report) {
+      @let latest = report.latestAssessment;
+      @let delta = report.readinessDelta;
+      <section aria-labelledby="readiness-heading" class="space-y-4 border-b border-surface-200 pb-6">
+        <h2 id="readiness-heading" class="text-xl font-semibold">Role readiness for {{ latest.targetJobTitle }}</h2>
+        @if (target && target.id !== latest.targetJobId) {
+          <p class="border-l-2 border-primary pl-4">
+            Your latest diagnostic measured readiness for {{ latest.targetJobTitle }}.
+            @if (session) {
+              Finish your in-progress assessment before starting one for {{ target.title }}.
             } @else {
-              Your analytics workspace is ready. Complete the next step to generate your first competency diagnostic.
+              Run a new assessment to measure readiness for {{ target.title }}.
             }
           </p>
-        </div>
-        <dl class="m-0 grid grid-cols-2 gap-x-8 gap-y-3 sm:grid-cols-3 lg:justify-items-end">
-          <div class="flex flex-col gap-0.5">
-            <dt class="text-[11px] font-mono font-medium uppercase tracking-wide text-surface-500">Target profession</dt>
-            <dd class="m-0 text-[13px] font-semibold text-surface-900">{{ targetProfessionLabel() }}</dd>
-          </div>
-          <div class="flex flex-col gap-0.5">
-            <dt class="text-[11px] font-mono font-medium uppercase tracking-wide text-surface-500">Completed assessments</dt>
-            <dd class="m-0 font-mono text-[13px] font-semibold text-surface-900">
-              {{ analytics ? analytics.completedAssessmentsCount : 0 }}
-            </dd>
-          </div>
-          <div class="flex flex-col gap-0.5">
-            <dt class="text-[11px] font-mono font-medium uppercase tracking-wide text-surface-500">Account</dt>
-            <dd class="m-0 font-mono text-[13px] font-semibold text-surface-900">{{ learner.email }}</dd>
-          </div>
-        </dl>
-      </header>
-
-      <div class="flex flex-col gap-12 py-10">
-        @if (analytics) {
-          @if (dashboard.targetProfession; as target) {
-            @if (target.id !== analytics.latestAssessment.targetJobId) {
-              <p class="m-0 border-l-2 border-primary pl-4 text-sm leading-6 text-surface-700">
-                Your latest diagnostic measured readiness for {{ analytics.latestAssessment.targetJobTitle }}.
-                @if (dashboard.activeSession) {
-                  Finish your in-progress assessment before starting one for {{ target.title }}.
-                } @else {
-                  Run a new assessment to measure readiness for {{ target.title }}.
-                }
-              </p>
-            }
-          }
-
-          <app-dashboard-readiness-summary
-            [latest]="analytics.latestAssessment"
-            [activeAssessmentId]="dashboard.activeSession?.assessmentId ?? null"
-            [previousReadinessIndex]="analytics.previousReadinessIndex"
-            [readinessDelta]="analytics.readinessDelta">
-          </app-dashboard-readiness-summary>
-
-          <div class="grid gap-12 lg:grid-cols-12">
-            <div class="lg:col-span-7">
-              <app-dashboard-priority-skills [skills]="analytics.prioritySkills"></app-dashboard-priority-skills>
-            </div>
-            <div class="lg:col-span-5 lg:border-l lg:border-surface-200 lg:pl-10">
-              <app-dashboard-learning-path-panel [path]="dashboard.learningPath"></app-dashboard-learning-path-panel>
-            </div>
-          </div>
-
-          <app-dashboard-assessment-history
-            [assessments]="analytics.recentAssessments"
-            [totalCount]="analytics.completedAssessmentsCount">
-          </app-dashboard-assessment-history>
-        } @else {
-          <app-dashboard-onboarding-prompt
-            [onboardingState]="dashboard.onboardingState"
-            [targetProfessionStatus]="dashboard.targetProfessionStatus"
-            [targetProfession]="dashboard.targetProfession"
-            [activeSession]="dashboard.activeSession">
-          </app-dashboard-onboarding-prompt>
-
-          <app-dashboard-learning-path-panel [path]="dashboard.learningPath"></app-dashboard-learning-path-panel>
         }
-      </div>
+        <p class="font-mono text-4xl font-semibold">{{ latest.overallReadinessIndex | percent:'1.0-0' }}</p>
+        @if (delta !== null) {
+          <p class="text-sm font-semibold">
+            READINESS {{ delta > 0 ? 'IMPROVED' : delta < 0 ? 'DECLINED' : 'UNCHANGED' }}
+            · {{ delta > 0 ? '+' : '' }}{{ delta * 100 | number:'1.0-0' }} PTS VS PREVIOUS
+          </p>
+          <p>Previous assessment readiness {{ report.previousReadinessIndex | percent:'1.0-0' }}.</p>
+        } @else {
+          <p>This is your baseline assessment for {{ latest.targetJobTitle }}.</p>
+        }
+        <p class="text-sm text-surface-600">
+          Assessment #{{ latest.assessmentId }} · {{ latest.completedAt | date:'yyyy-MM-dd HH:mm':'UTC' }} UTC · {{ latest.questionCount }} questions
+        </p>
+        <dl class="grid grid-cols-2 gap-4 sm:grid-cols-4">
+          <div><dt>Score</dt><dd class="m-0 font-semibold">{{ latest.overallScorePercent | number:'1.0-0' }}%</dd></div>
+          <div><dt>Critical gaps</dt><dd class="m-0 font-semibold">{{ latest.criticalGapsCount }}</dd></div>
+          <div><dt>Moderate gaps</dt><dd class="m-0 font-semibold">{{ latest.moderateGapsCount }}</dd></div>
+          <div><dt>Met benchmarks</dt><dd class="m-0 font-semibold">{{ latest.metBenchmarksCount }}</dd></div>
+        </dl>
+        <div class="flex flex-wrap gap-3">
+          <a pButton [routerLink]="['/assessments', latest.assessmentId, 'results']">Open full diagnostic</a>
+          <a pButton [outlined]="true" [routerLink]="session ? ['/assessments/sessions', session.assessmentId] : ['/assessments/start']">
+            {{ session ? 'Resume assessment' : 'Run new assessment' }}
+          </a>
+        </div>
+      </section>
+
+      <section aria-labelledby="gaps-heading" class="space-y-3">
+        <h2 id="gaps-heading" class="text-lg font-semibold">Priority skill gaps</h2>
+        @for (skill of prioritySkills(); track skill.skillId) {
+          <app-competency-result-row [skillName]="skill.skillName" [observedLevel]="skill.currentLevel"
+            [targetLevel]="skill.targetLevel" [rationale]="skill.rationale" />
+        } @empty {
+          <p>Every assessed competency meets or exceeds its target benchmark.</p>
+        }
+      </section>
+    } @else {
+      <section class="space-y-3">
+        @if (session) {
+          <h2 class="text-lg font-semibold">Resume your diagnostic assessment</h2>
+          <p>{{ session.answeredQuestionCount }}/{{ session.questionBudget }} answered</p>
+          <a pButton [routerLink]="['/assessments/sessions', session.assessmentId]">Resume {{ session.targetJobTitle }}</a>
+        } @else if (target) {
+          <h2 class="text-lg font-semibold">Run your first diagnostic assessment</h2>
+          <p>Find out how your skills compare with the expectations for {{ target.title }}.</p>
+          <a pButton routerLink="/assessments/start">Start first assessment</a>
+          <a class="ml-3 text-primary" [routerLink]="['/jobs', target.id]">View role baseline</a>
+        } @else {
+          <h2 class="text-lg font-semibold">Select your target profession</h2>
+          @if (dashboard.targetProfessionStatus === 'ARCHIVED') {
+            <p>Your previous target is archived. Choose an active profession to continue.</p>
+          }
+          <a pButton routerLink="/jobs">Choose target profession</a>
+        }
+      </section>
     }
-  </div>
+
+    @let path = dashboard.learningPath;
+    <section class="space-y-3 border-y border-surface-200 py-5">
+      <h2 class="text-lg font-semibold">Learning path</h2>
+      <p class="text-sm font-semibold">{{ path.availability === 'AVAILABLE' ? 'PATH AVAILABLE' : 'PATH PENDING' }}</p>
+      <p>{{ path.statusDetail }}</p>
+      @if (path.availability === 'AVAILABLE') {
+        <p>Completion {{ path.completionPercent === null ? 'Not tracked' : path.completionPercent + '%' }}
+          · {{ path.completedModulesCount }} / {{ path.totalModulesCount }} modules completed</p>
+        @for (module of path.activeModules; track module.moduleId) {
+          <p>{{ module.title }} · {{ module.skillName }} · {{ module.difficulty }}
+            {{ module.provider }} · {{ module.completed ? 'COMPLETED' : 'IN PROGRESS' }}</p>
+        }
+        @for (milestone of path.nextMilestones; track milestone.competencyId) {
+          <p>{{ milestone.competencyName }} · Target L{{ milestone.targetLevel }}
+            · {{ milestone.completedResourcesCount }}/{{ milestone.totalResourcesCount }} resources</p>
+        }
+      }
+    </section>
+
+    @if (analytics; as history) {
+      <section aria-labelledby="history-heading">
+        <h2 id="history-heading" class="text-lg font-semibold">Assessment history</h2>
+        <p>{{ history.completedAssessmentsCount }} completed · showing {{ history.recentAssessments.length }} most recent</p>
+        <div class="relative overflow-x-auto border-y border-surface-200">
+          <table class="w-full min-w-[640px] border-collapse text-left text-sm">
+            <caption class="sr-only">Completed diagnostic assessments</caption>
+            <thead class="bg-surface-100">
+              <tr>
+                @for (column of historyColumns; track column) {
+                  <th scope="col" class="px-3 py-2">{{ column }}</th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of history.recentAssessments; track row.assessmentId) {
+                <tr class="border-t border-surface-200 [&>td]:px-3 [&>td]:py-2">
+                  <td>{{ row.completedAt | date:'yyyy-MM-dd':'UTC' }}</td>
+                  <td>{{ row.targetJobTitle }}</td>
+                  <td>{{ row.overallReadinessIndex | percent:'1.0-0' }}</td>
+                  <td>{{ row.overallScorePercent | number:'1.0-0' }}%</td>
+                  <td>{{ row.criticalGapsCount }}</td>
+                  <td>{{ row.moderateGapsCount }}</td>
+                  <td>{{ row.metBenchmarksCount }}</td>
+                  <td><a class="text-primary" [routerLink]="['/assessments', row.assessmentId, 'results']">Open</a></td>
+                </tr>
+              } @empty {
+                <tr><td colspan="8" class="px-3 py-2">No recent assessments.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    }
+  }
 </section>

@@ -4,105 +4,11 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { environment } from '../../../environments/environment';
 import { AuthSessionService } from '../../features/auth/data-access/auth-session.service';
-import { UserResponse } from '../../features/auth/data-access/auth.models';
-import { AssessmentResultResponse } from '../../shared/domain/assessment-results.models';
-import { JobDetail } from '../../shared/domain/framework.models';
 import { LearnerDashboardResponse } from '../../shared/domain/learner-dashboard.models';
+import { ANALYTICS_DASHBOARD, LEARNER, TARGET_PROFESSION } from '../../shared/data-access/learner-dashboard.fixture';
 import { DashboardComponent } from './dashboard.component';
 
 const DASHBOARD_URL = `${environment.apiUrl}/learners/me/dashboard`;
-
-const LEARNER: UserResponse = {
-  id: 42,
-  email: 'candidate@engineering.org',
-  fullName: 'Candidate User',
-  role: 'LEARNER',
-  targetJobId: 1,
-};
-
-const TARGET_PROFESSION: JobDetail = {
-  id: 1,
-  title: 'DevOps Engineer',
-  description: 'Platform delivery and operations.',
-  category: 'Platform',
-  active: true,
-  skills: [
-    { skillId: 10, name: 'Docker', targetLevel: 4 },
-    { skillId: 11, name: 'Kubernetes', targetLevel: 3 },
-  ],
-};
-
-const LATEST_ASSESSMENT: AssessmentResultResponse = {
-  assessmentId: 501,
-  targetJobId: 1,
-  targetJobTitle: 'DevOps Engineer',
-  completedAt: '2026-12-01T10:00:00Z',
-  questionCount: 12,
-  overallScorePercent: 62.5,
-  overallReadinessIndex: 0.55,
-  atTargetCount: 1,
-  criticalGapsCount: 1,
-  moderateGapsCount: 0,
-  metBenchmarksCount: 1,
-  skillScores: [
-    {
-      skillId: 10,
-      skillName: 'Docker',
-      currentLevel: 2,
-      targetLevel: 4,
-      gap: -2,
-      severity: 'CRITICAL_GAP',
-      rationale: 'Container packaging not demonstrated.',
-    },
-    {
-      skillId: 11,
-      skillName: 'Kubernetes',
-      currentLevel: 3,
-      targetLevel: 3,
-      gap: 0,
-      severity: 'BENCHMARK_MET',
-      rationale: 'Baseline orchestration knowledge confirmed.',
-    },
-  ],
-};
-
-const ANALYTICS_DASHBOARD: LearnerDashboardResponse = {
-  learner: LEARNER,
-  onboardingState: 'ACTIVE_ANALYTICS',
-  targetProfessionStatus: 'ACTIVE',
-  targetProfession: TARGET_PROFESSION,
-  activeSession: null,
-  assessmentAnalytics: {
-    completedAssessmentsCount: 2,
-    latestAssessment: LATEST_ASSESSMENT,
-    previousReadinessIndex: 0.3,
-    readinessDelta: 0.25,
-    prioritySkills: [LATEST_ASSESSMENT.skillScores[0]],
-    recentAssessments: [
-      {
-        assessmentId: 501,
-        targetJobId: 1,
-        targetJobTitle: 'DevOps Engineer',
-        completedAt: '2026-12-01T10:00:00Z',
-        questionCount: 12,
-        overallScorePercent: 62.5,
-        overallReadinessIndex: 0.55,
-        criticalGapsCount: 1,
-        moderateGapsCount: 0,
-        metBenchmarksCount: 1,
-      },
-    ],
-  },
-  learningPath: {
-    availability: 'UNAVAILABLE',
-    statusDetail: 'Learning path generation ships with US-10 and US-11.',
-    completionPercent: null,
-    completedModulesCount: 0,
-    totalModulesCount: 0,
-    activeModules: [],
-    nextMilestones: [],
-  },
-};
 
 const ONBOARDING_DASHBOARD: LearnerDashboardResponse = {
   learner: { ...LEARNER, targetJobId: null },
@@ -111,15 +17,7 @@ const ONBOARDING_DASHBOARD: LearnerDashboardResponse = {
   targetProfession: null,
   activeSession: null,
   assessmentAnalytics: null,
-  learningPath: {
-    availability: 'UNAVAILABLE',
-    statusDetail: 'Learning path generation ships with US-10 and US-11.',
-    completionPercent: null,
-    completedModulesCount: 0,
-    totalModulesCount: 0,
-    activeModules: [],
-    nextMilestones: [],
-  },
+  learningPath: ANALYTICS_DASHBOARD.learningPath,
 };
 
 describe('DashboardComponent', () => {
@@ -167,6 +65,9 @@ describe('DashboardComponent', () => {
     expect(content).toContain('READINESS IMPROVED');
     expect(content).toContain('+25 PTS VS PREVIOUS');
     expect(content).toContain('Docker');
+    expect(content).toContain('2 completed');
+    expect((fixture.nativeElement as HTMLElement).querySelector('table a')?.getAttribute('href'))
+      .toBe('/assessments/501/results');
     expect(content).toContain('PATH PENDING');
     expect(content).toContain('Learning path generation ships with US-10 and US-11.');
     expect(content).not.toContain('Choose target profession');
@@ -199,6 +100,28 @@ describe('DashboardComponent', () => {
     expect(content).toContain('None selected');
     expect(content).toContain('Choose target profession');
     expect(content).not.toContain('READINESS IMPROVED');
+  });
+
+  it('links to the same active session during onboarding and after a completed report', () => {
+    const activeSession = {
+      assessmentId: 77, jobId: 1, targetJobTitle: 'DevOps Engineer',
+      startedAt: '2026-12-01T10:00:00Z', questionBudget: 12, answeredQuestionCount: 5,
+    };
+    const http = TestBed.inject(HttpTestingController);
+    for (const dashboard of [
+      { ...ANALYTICS_DASHBOARD, activeSession },
+      { ...ANALYTICS_DASHBOARD, activeSession, assessmentAnalytics: null, onboardingState: 'RESUME_FIRST_ASSESSMENT' },
+    ]) {
+      const fixture = TestBed.createComponent(DashboardComponent);
+      fixture.detectChanges();
+      http.expectOne(DASHBOARD_URL).flush(dashboard);
+      fixture.detectChanges();
+
+      const view = fixture.nativeElement as HTMLElement;
+      expect(view.querySelector('a[href="/assessments/sessions/77"]')?.textContent).toContain('Resume');
+      expect(view.querySelector('a[href="/assessments/start"]')).toBeNull();
+      fixture.destroy();
+    }
   });
 
   it('shows an explicit error state and retries the dashboard request', () => {
