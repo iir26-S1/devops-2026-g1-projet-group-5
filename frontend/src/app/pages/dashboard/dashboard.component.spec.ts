@@ -172,6 +172,23 @@ describe('DashboardComponent', () => {
     expect(content).not.toContain('Choose target profession');
   });
 
+  it('identifies the assessed profession after the learner switches targets', () => {
+    const fixture = TestBed.createComponent(DashboardComponent);
+    fixture.detectChanges();
+    TestBed.inject(HttpTestingController).expectOne(DASHBOARD_URL).flush({
+      ...ANALYTICS_DASHBOARD,
+      learner: { ...LEARNER, targetJobId: 2 },
+      targetProfession: { ...TARGET_PROFESSION, id: 2, title: 'Cloud Architect' },
+    });
+    fixture.detectChanges();
+
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.textContent).toContain('Your latest diagnostic measured readiness for DevOps Engineer.');
+    expect(page.textContent).toContain('Run a new assessment to measure readiness for Cloud Architect.');
+    expect(page.querySelector('a[href="/assessments/start"]')).not.toBeNull();
+    expect(page.querySelector('a[href="/learning-path"]')).toBeNull();
+  });
+
   it('renders the onboarding prompt when no assessment analytics exist', () => {
     const fixture = TestBed.createComponent(DashboardComponent);
     fixture.detectChanges();

@@ -88,9 +88,10 @@ describe('AssessmentRunnerComponent', () => {
   beforeEach(async () => {
     api = jasmine.createSpyObj<AssessmentSessionApiService>(
       'AssessmentSessionApiService',
-      ['start', 'getSession', 'saveAnswer', 'submit']
+      ['start', 'getActiveSession', 'getSession', 'saveAnswer', 'submit']
     );
     api.start.and.returnValue(of(session));
+    api.getActiveSession.and.returnValue(of(null));
     api.getSession.and.returnValue(of(session));
     api.saveAnswer.and.callFake((_assessmentId, answer) =>
       of({ ...answer, savedAt: '2026-12-01T10:01:00Z' })
@@ -173,6 +174,24 @@ describe('AssessmentRunnerComponent', () => {
       { questionId: 902, selectedOptionIds: [0] },
     ]);
     expect(navigate).toHaveBeenCalledWith(['/assessments', 52, 'results']);
+  });
+
+  it('resumes the active session when the learner opens the start URL', () => {
+    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    routeSnapshot.data = { startNew: true };
+    api.getActiveSession.and.returnValue(of({
+      assessmentId: 52,
+      jobId: 9,
+      targetJobTitle: 'Previous profession',
+      startedAt: session.startedAt,
+      questionBudget: 2,
+      answeredQuestionCount: 1,
+    }));
+
+    TestBed.createComponent(AssessmentRunnerComponent).detectChanges();
+
+    expect(api.start).not.toHaveBeenCalled();
+    expect(navigate).toHaveBeenCalledWith(['/assessments/sessions', 52], { replaceUrl: true });
   });
 
   it('replaces the start URL and reloads saved answers from the session URL', () => {

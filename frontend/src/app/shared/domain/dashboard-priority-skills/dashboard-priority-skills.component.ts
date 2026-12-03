@@ -1,6 +1,4 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { RouterLink } from '@angular/router';
-import { Button } from 'primeng/button';
 import { SkillScore } from '../assessment-results.models';
 import { CompetencyResultRowComponent } from '../competency-result-row/competency-result-row.component';
 import { EmptyStateComponent } from '../../ui/empty-state/empty-state.component';
@@ -8,7 +6,7 @@ import { EmptyStateComponent } from '../../ui/empty-state/empty-state.component'
 @Component({
   selector: 'app-dashboard-priority-skills',
   standalone: true,
-  imports: [RouterLink, Button, CompetencyResultRowComponent, EmptyStateComponent],
+  imports: [CompetencyResultRowComponent, EmptyStateComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section aria-labelledby="priority-skills-heading" class="flex flex-col gap-4">
@@ -41,19 +39,6 @@ import { EmptyStateComponent } from '../../ui/empty-state/empty-state.component'
           }
         </div>
       }
-
-      <div class="flex items-center gap-3 flex-wrap">
-        <a routerLink="/learning-path" class="no-underline">
-          <p-button
-            label="View learning path"
-            icon="pi pi-compass"
-            severity="secondary"
-            size="small"
-            [outlined]="true"
-            styleClass="min-h-11 rounded-sm font-sans">
-          </p-button>
-        </a>
-      </div>
     </section>
   `,
 })

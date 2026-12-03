@@ -16,7 +16,8 @@
         <ng-template pTemplate="end">
           <div class="flex items-center gap-2">
             @if (authSession.user(); as user) {
-              <a routerLink="/dashboard" class="hidden text-sm font-semibold text-surface-700 no-underline hover:text-primary sm:inline">
+              <a [routerLink]="authSession.role() === 'ADMIN' ? '/admin/framework' : '/dashboard'"
+                 class="hidden max-w-40 truncate text-sm font-semibold text-surface-700 no-underline hover:text-primary sm:block">
                 {{ user.fullName }}
               </a>
               <p-button

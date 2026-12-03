@@ -36,12 +36,15 @@ export class AppComponent {
     const items: MenuItem[] = [
       { label: 'Home', icon: 'pi pi-home', routerLink: '/' },
       { label: 'Careers', icon: 'pi pi-briefcase', routerLink: '/jobs' },
-      { label: 'Assessments', icon: 'pi pi-check-circle', routerLink: '/assessments' },
-      { label: 'Learning Path', icon: 'pi pi-compass', routerLink: '/learning-path' },
-      { label: 'UI Showcase', icon: 'pi pi-palette', routerLink: '/ui-showcase' },
     ];
 
-    if (this.authSession.role() === 'ADMIN') {
+    const isAdmin = this.authSession.role() === 'ADMIN';
+    if (!isAdmin) {
+      items.push({ label: 'Assessments', icon: 'pi pi-check-circle', routerLink: '/assessments' });
+    }
+    items.push({ label: 'UI Showcase', icon: 'pi pi-palette', routerLink: '/ui-showcase' });
+
+    if (isAdmin) {
       items.push({
         label: 'Administration',
         icon: 'pi pi-shield',

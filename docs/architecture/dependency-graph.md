@@ -115,7 +115,7 @@ To prevent developers from being blocked by upstream dependencies without pollut
 
 ## 6. US-13 Delivery Notes
 
-US-13 is delivered ahead of US-10 and US-11. The dashboard therefore derives every analytics figure from persisted assessment data (`AssessmentDiagnosticReport`) and reports the learning path as explicitly unavailable rather than fabricating progress:
+This branch delivers the assessment analytics portion of US-13 from persisted diagnostic reports (`AssessmentDiagnosticReport`). The acceptance criteria for learning recommendations and saved path progress depend on US-10 and US-11.
 
 - `GET /api/v1/learners/me/dashboard` aggregates the learner profile, target profession status, active assessment session, latest diagnostic report, readiness delta against the previous report for the same target profession, priority skills (`gap < 0`), and the five most recent assessments.
 - `DashboardLearningPathSummary.availability` is `UNAVAILABLE` with a `statusDetail` naming US-10 and US-11 until those stories land. `activeModules` and `nextMilestones` stay empty.

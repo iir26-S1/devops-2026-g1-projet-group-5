@@ -61,8 +61,8 @@ describe('DashboardLearningPathPanelComponent', () => {
     const content = render(UNAVAILABLE_PATH).textContent ?? '';
     expect(content).toContain('PATH PENDING');
     expect(content).toContain('Learning path generation ships with US-10 and US-11.');
-    expect(content).toContain('Not tracked');
-    expect(content).toContain('0 / 0');
+    expect(content).not.toContain('Modules completed');
+    expect(content).not.toContain('0 / 0');
   });
 
   it('renders completion, active modules, and milestones when available', () => {
@@ -76,8 +76,4 @@ describe('DashboardLearningPathPanelComponent', () => {
     expect(content).toContain('1/3 RESOURCES');
   });
 
-  it('links to the learning path route', () => {
-    const element = render(UNAVAILABLE_PATH);
-    expect(element.querySelector('a[href="/learning-path"]')).not.toBeNull();
-  });
 });

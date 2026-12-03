@@ -47,7 +47,7 @@
           </h1>
           <p class="mb-0 mt-3 max-w-2xl text-sm leading-6 text-surface-600 sm:text-base">
             @if (analytics) {
-              Readiness, priority gaps, and assessment history measured against your target profession baseline.
+              Readiness, priority gaps, and assessment history from your completed diagnostics.
             } @else {
               Your analytics workspace is ready. Complete the next step to generate your first competency diagnostic.
             }
@@ -73,8 +73,22 @@
 
       <div class="flex flex-col gap-12 py-10">
         @if (analytics) {
+          @if (dashboard.targetProfession; as target) {
+            @if (target.id !== analytics.latestAssessment.targetJobId) {
+              <p class="m-0 border-l-2 border-primary pl-4 text-sm leading-6 text-surface-700">
+                Your latest diagnostic measured readiness for {{ analytics.latestAssessment.targetJobTitle }}.
+                @if (dashboard.activeSession) {
+                  Finish your in-progress assessment before starting one for {{ target.title }}.
+                } @else {
+                  Run a new assessment to measure readiness for {{ target.title }}.
+                }
+              </p>
+            }
+          }
+
           <app-dashboard-readiness-summary
             [latest]="analytics.latestAssessment"
+            [activeAssessmentId]="dashboard.activeSession?.assessmentId ?? null"
             [previousReadinessIndex]="analytics.previousReadinessIndex"
             [readinessDelta]="analytics.readinessDelta">
           </app-dashboard-readiness-summary>

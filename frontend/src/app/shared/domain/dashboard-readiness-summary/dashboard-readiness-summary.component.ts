@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Button } from 'primeng/button';
+import { Button, ButtonDirective } from 'primeng/button';
 import { AssessmentResultResponse } from '../assessment-results.models';
 import { StatusIndicatorComponent } from '../../ui/status-indicator/status-indicator.component';
 
@@ -9,7 +9,7 @@ export type ReadinessTrend = 'improved' | 'declined' | 'unchanged' | 'baseline';
 @Component({
   selector: 'app-dashboard-readiness-summary',
   standalone: true,
-  imports: [RouterLink, Button, StatusIndicatorComponent],
+  imports: [RouterLink, Button, ButtonDirective, StatusIndicatorComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section
@@ -99,15 +99,15 @@ export type ReadinessTrend = 'improved' | 'declined' | 'unchanged' | 'baseline';
               styleClass="min-h-11 rounded-sm font-sans">
             </p-button>
           </a>
-          <a routerLink="/assessments/start" class="no-underline">
-            <p-button
-              label="Run new assessment"
-              icon="pi pi-refresh"
-              severity="secondary"
-              size="small"
-              [outlined]="true"
-              styleClass="min-h-11 rounded-sm font-sans">
-            </p-button>
+          @let sessionId = activeAssessmentId();
+          <a
+            pButton
+            [routerLink]="sessionId === null ? ['/assessments/start'] : ['/assessments/sessions', sessionId]"
+            severity="secondary"
+            [outlined]="true"
+            size="small"
+            class="min-h-11 rounded-sm font-sans no-underline">
+            {{ sessionId === null ? 'Run new assessment' : 'Resume assessment' }}
           </a>
         </div>
       </div>
@@ -115,6 +115,7 @@ export type ReadinessTrend = 'improved' | 'declined' | 'unchanged' | 'baseline';
   `,
 })
 export class DashboardReadinessSummaryComponent {
+  readonly activeAssessmentId = input<number | null>(null);
   readonly latest = input.required<AssessmentResultResponse>();
   readonly previousReadinessIndex = input<number | null>(null);
   readonly readinessDelta = input<number | null>(null);

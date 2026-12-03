@@ -10,6 +10,11 @@ export const authGuard: CanActivateFn = (_, state) => {
     : router.createUrlTree(['/login'], { queryParams: { redirect: state.url } });
 };
 
+export const learnerDashboardGuard: CanActivateFn = () => {
+  const session = inject(AuthSessionService);
+  return session.role() === 'ADMIN' ? inject(Router).createUrlTree(['/admin/framework']) : true;
+};
+
 export const guestGuard: CanActivateFn = () => {
   const session = inject(AuthSessionService);
   const router = inject(Router);

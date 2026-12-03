@@ -20,7 +20,7 @@ import { DashboardAssessmentSummary } from '../learner-dashboard.models';
         </span>
       </div>
 
-      <div class="overflow-x-auto border-y border-surface-200">
+      <div class="relative overflow-x-auto border-y border-surface-200">
         <table class="w-full min-w-[640px] border-collapse text-left">
           <caption class="sr-only">
             Completed diagnostic assessments with readiness, score, and gap counts

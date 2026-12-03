@@ -51,8 +51,4 @@ describe('DashboardPrioritySkillsComponent', () => {
     expect(content).toContain('No Priority Gaps Detected');
   });
 
-  it('links to the learning path', () => {
-    const element = render([CRITICAL]);
-    expect(element.querySelector('a[href="/learning-path"]')).not.toBeNull();
-  });
 });

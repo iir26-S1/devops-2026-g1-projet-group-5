@@ -1,7 +1,7 @@
 import { Routes } from '@angular/router';
 import { adminGuard } from './core/guards/admin.guard';
 import { HomeComponent } from './pages/home/home.component';
-import { authGuard, guestGuard } from './features/auth/guards/auth.guard';
+import { authGuard, guestGuard, learnerDashboardGuard } from './features/auth/guards/auth.guard';
 
 const loadQuestionEditor = () =>
   import('./pages/admin/question-editor.component').then(m => m.QuestionEditorComponent);
@@ -58,7 +58,7 @@ export const routes: Routes = [
   },
   {
     path: 'dashboard',
-    canActivate: [authGuard],
+    canActivate: [authGuard, learnerDashboardGuard],
     loadComponent: () =>
       import('./pages/dashboard/dashboard.component').then((m) => m.DashboardComponent)
   },

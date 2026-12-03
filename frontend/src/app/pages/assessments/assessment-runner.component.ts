@@ -12,7 +12,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ConfirmationService } from 'primeng/api';
 import { Button } from 'primeng/button';
-import { EMPTY, Subject, catchError, concatMap, tap } from 'rxjs';
+import { EMPTY, Subject, catchError, concatMap, map, of, switchMap, tap } from 'rxjs';
 import { AuthSessionService } from '../../features/auth/data-access/auth-session.service';
 import { AssessmentSessionApiService } from '../../shared/data-access/assessment-session-api.service';
 import { asProblemDetail } from '../../shared/data-access/problem-detail';
@@ -339,19 +339,28 @@ export class AssessmentRunnerComponent {
   }
 
   private startNewAssessment(): void {
-    const jobId = this.authSession.user()?.targetJobId;
-    if (!jobId) {
-      this.state.set({ status: 'no-target' });
-      return;
-    }
-
     this.state.set({ status: 'loading' });
     this.api
-      .start(jobId)
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .getActiveSession()
+      .pipe(
+        switchMap((active) => {
+          if (active) {
+            return of(active.assessmentId);
+          }
+
+          const jobId = this.authSession.user()?.targetJobId;
+          if (!jobId) {
+            this.state.set({ status: 'no-target' });
+            return EMPTY;
+          }
+
+          return this.api.start(jobId).pipe(map((session) => session.assessmentId));
+        }),
+        takeUntilDestroyed(this.destroyRef)
+      )
       .subscribe({
-        next: (session) => {
-          void this.router.navigate(['/assessments/sessions', session.assessmentId], {
+        next: (assessmentId) => {
+          void this.router.navigate(['/assessments/sessions', assessmentId], {
             replaceUrl: true,
           });
         },

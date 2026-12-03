@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Button } from 'primeng/button';
+import { Button, ButtonDirective } from 'primeng/button';
 import { ActiveAssessmentSessionResponse } from '../assessment-session.models';
 import { JobDetail } from '../framework.models';
 import { DashboardOnboardingState, TargetProfessionStatus } from '../learner-dashboard.models';
@@ -9,7 +9,7 @@ import { StatusIndicatorComponent } from '../../ui/status-indicator/status-indic
 @Component({
   selector: 'app-dashboard-onboarding-prompt',
   standalone: true,
-  imports: [RouterLink, Button, StatusIndicatorComponent],
+  imports: [RouterLink, Button, ButtonDirective, StatusIndicatorComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section
@@ -68,15 +68,12 @@ import { StatusIndicatorComponent } from '../../ui/status-indicator/status-indic
       <div class="flex items-center gap-3 flex-wrap border-t border-surface-200 pt-4">
         @if (onboardingState() === 'RESUME_FIRST_ASSESSMENT' && activeSession(); as session) {
           <a
+            pButton
             [routerLink]="['/assessments/sessions', session.assessmentId]"
-            class="no-underline">
-            <p-button
-              [label]="'Resume ' + session.targetJobTitle"
-              icon="pi pi-play"
-              severity="primary"
-              size="small"
-              styleClass="min-h-11 rounded-sm font-sans">
-            </p-button>
+            size="small"
+            class="min-h-11 rounded-sm font-sans no-underline">
+            <i class="pi pi-play" aria-hidden="true"></i>
+            Resume {{ session.targetJobTitle }}
           </a>
           <span class="font-mono text-xs text-surface-600">
             {{ session.answeredQuestionCount }}/{{ session.questionBudget }} answered
