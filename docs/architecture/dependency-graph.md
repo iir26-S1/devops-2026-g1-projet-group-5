@@ -94,7 +94,7 @@ The critical path represents the longest chain of dependent events required to d
 - **Sprint 3 (ML Integration, Resilience & Dashboards)**:
   - Developer 1: US-08 & US-09 (FastAPI ML inference integration & fallback).
   - Developer 2: US-10 & US-11 (Curriculum roadmap & progress persistence).
-  - Developer 3: US-12 & US-13 (Analytics dashboard & radar charts).
+  - Developer 3: US-12 & US-13 (Analytics dashboard and readiness ledger).
   - Developer 4: US-15 (User role administration).
   - Developer 5: CI/CD, Docker Compose, Kubernetes, and Observability.
 
@@ -110,3 +110,14 @@ To prevent developers from being blocked by upstream dependencies without pollut
    Both backend controllers and frontend services strictly adhere to schemas in `docs/api-contracts/backend-api.yaml` and `docs/api-contracts/ml-service-api.yaml`. Integration succeeds without changes once both sides implement the contract.
 3. **Short-Lived Incremental Pull Requests**:
    Upstream features are delivered in small, mergeable units (entities and migrations first), merged to `main`, unblocking downstream tracks within 24 to 48 hours.
+
+---
+
+## 6. US-13 Delivery Notes
+
+US-13 is delivered ahead of US-10 and US-11. The dashboard therefore derives every analytics figure from persisted assessment data (`AssessmentDiagnosticReport`) and reports the learning path as explicitly unavailable rather than fabricating progress:
+
+- `GET /api/v1/learners/me/dashboard` aggregates the learner profile, target profession status, active assessment session, latest diagnostic report, readiness delta against the previous report for the same target profession, priority skills (`gap < 0`), and the five most recent assessments.
+- `DashboardLearningPathSummary.availability` is `UNAVAILABLE` with a `statusDetail` naming US-10 and US-11 until those stories land. `activeModules` and `nextMilestones` stay empty.
+- `DashboardOnboardingState` drives the empty states: `SELECT_TARGET_PROFESSION`, `START_FIRST_ASSESSMENT`, `RESUME_FIRST_ASSESSMENT`, `ACTIVE_ANALYTICS`.
+- No radar charts are rendered; readiness is presented as a numeric ledger with signed deltas per `DESIGN.md`.
