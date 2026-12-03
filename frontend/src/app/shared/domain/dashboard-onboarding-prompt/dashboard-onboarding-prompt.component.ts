@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Button } from 'primeng/button';
-import { ActiveAssessmentSessionResponse } from '../../assessment-session.models';
-import { JobDetail } from '../../framework.models';
-import { DashboardOnboardingState, TargetProfessionStatus } from '../../learner-dashboard.models';
+import { ActiveAssessmentSessionResponse } from '../assessment-session.models';
+import { JobDetail } from '../framework.models';
+import { DashboardOnboardingState, TargetProfessionStatus } from '../learner-dashboard.models';
 import { StatusIndicatorComponent } from '../../ui/status-indicator/status-indicator.component';
 
 @Component({

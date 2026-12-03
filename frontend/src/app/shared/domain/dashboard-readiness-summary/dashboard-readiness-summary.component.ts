@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Button } from 'primeng/button';
-import { AssessmentResultResponse } from '../../assessment-results.models';
+import { AssessmentResultResponse } from '../assessment-results.models';
 import { StatusIndicatorComponent } from '../../ui/status-indicator/status-indicator.component';
 
 export type ReadinessTrend = 'improved' | 'declined' | 'unchanged' | 'baseline';

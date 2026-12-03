@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Button } from 'primeng/button';
-import { DashboardLearningPathSummary } from '../../learner-dashboard.models';
+import { DashboardLearningPathSummary } from '../learner-dashboard.models';
 import { StatusIndicatorComponent } from '../../ui/status-indicator/status-indicator.component';
 
 @Component({

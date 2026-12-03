@@ -1,138 +1,101 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { Button } from 'primeng/button';
-import { Tag } from 'primeng/tag';
-import { Observable, Subject, catchError, map, of, startWith, switchMap, tap } from 'rxjs';
-import { AuthApiService } from '../../features/auth/data-access/auth-api.service';
-import { UserResponse } from '../../features/auth/data-access/auth.models';
+import { Skeleton } from 'primeng/skeleton';
+import { Subscription } from 'rxjs';
 import { AuthSessionService } from '../../features/auth/data-access/auth-session.service';
-import { AssessmentSessionApiService } from '../../shared/data-access/assessment-session-api.service';
-import { ActiveAssessmentSessionResponse } from '../../shared/domain/assessment-session.models';
-import { FrameworkApiService } from '../../shared/data-access/framework-api.service';
-import { JobDetail } from '../../shared/domain/framework.models';
-import { EmptyStateComponent } from '../../shared/ui/empty-state/empty-state.component';
+import { LearnerDashboardApiService } from '../../shared/data-access/learner-dashboard-api.service';
+import { asProblemDetail } from '../../shared/data-access/problem-detail';
+import { DashboardAssessmentHistoryComponent } from '../../shared/domain/dashboard-assessment-history/dashboard-assessment-history.component';
+import { DashboardLearningPathPanelComponent } from '../../shared/domain/dashboard-learning-path-panel/dashboard-learning-path-panel.component';
+import { DashboardOnboardingPromptComponent } from '../../shared/domain/dashboard-onboarding-prompt/dashboard-onboarding-prompt.component';
+import { DashboardPrioritySkillsComponent } from '../../shared/domain/dashboard-priority-skills/dashboard-priority-skills.component';
+import { DashboardReadinessSummaryComponent } from '../../shared/domain/dashboard-readiness-summary/dashboard-readiness-summary.component';
+import { LearnerDashboardResponse } from '../../shared/domain/learner-dashboard.models';
 import { ErrorStateComponent } from '../../shared/ui/error-state/error-state.component';
+import { StatusIndicatorComponent } from '../../shared/ui/status-indicator/status-indicator.component';
 
-export type TargetProfessionState =
-  | { status: 'none' }
+export type LearnerDashboardState =
   | { status: 'loading' }
-  | { status: 'active'; job: JobDetail }
-  | { status: 'archived' }
-  | { status: 'error'; message: string };
-
-export type DashboardProfileState =
-  | { status: 'loading' }
-  | { status: 'ready'; user: UserResponse; targetJob: TargetProfessionState }
-  | { status: 'error'; message: string };
-
-export type ActiveAssessmentState =
-  | { status: 'loading' }
-  | { status: 'none' }
-  | { status: 'active'; session: ActiveAssessmentSessionResponse }
-  | { status: 'error'; message: string };
+  | { status: 'ready'; dashboard: LearnerDashboardResponse }
+  | { status: 'error'; message: string; statusCode?: number };
 
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [RouterLink, Button, Tag, EmptyStateComponent, ErrorStateComponent],
+  imports: [
+    RouterLink,
+    Button,
+    Skeleton,
+    ErrorStateComponent,
+    StatusIndicatorComponent,
+    DashboardReadinessSummaryComponent,
+    DashboardPrioritySkillsComponent,
+    DashboardAssessmentHistoryComponent,
+    DashboardLearningPathPanelComponent,
+    DashboardOnboardingPromptComponent,
+  ],
   templateUrl: './dashboard.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DashboardComponent {
-  private readonly authApi = inject(AuthApiService);
-  private readonly frameworkApi = inject(FrameworkApiService);
-  private readonly assessmentApi = inject(AssessmentSessionApiService);
+  private readonly dashboardApi = inject(LearnerDashboardApiService);
   private readonly session = inject(AuthSessionService);
-  private readonly refreshProfile = new Subject<void>();
-  private readonly refreshActiveAssessment = new Subject<void>();
+  private readonly destroyRef = inject(DestroyRef);
+  private activeLoad?: Subscription;
 
-  readonly profileState = toSignal(
-    this.refreshProfile.pipe(
-      startWith(undefined),
-      switchMap(() =>
-        this.authApi.getCurrentUser().pipe(
-          tap((user) => this.session.updateUser(user)),
-          switchMap((user) => this.loadTargetJobState(user)),
-          catchError(() =>
-            of<DashboardProfileState>({
-              status: 'error',
-              message:
-                'Your protected profile could not be loaded. Please try again or sign in again if the problem continues.',
-            })
-          )
-        )
-      )
-    ),
-    { initialValue: { status: 'loading' } as DashboardProfileState }
-  );
+  readonly state = signal<LearnerDashboardState>({ status: 'loading' });
 
-  readonly activeAssessmentState = toSignal(
-    this.refreshActiveAssessment.pipe(
-      startWith(undefined),
-      switchMap(() => {
-        if (this.session.role() !== 'LEARNER') {
-          return of<ActiveAssessmentState>({ status: 'none' });
-        }
-        return this.assessmentApi.getActiveSession().pipe(
-          map((session): ActiveAssessmentState =>
-            session ? { status: 'active', session } : { status: 'none' }
-          ),
-          catchError(() =>
-            of<ActiveAssessmentState>({
-              status: 'error',
-              message: 'Your saved assessment could not be checked.',
-            })
-          )
-        );
-      })
-    ),
-    { initialValue: { status: 'loading' } as ActiveAssessmentState }
-  );
+  readonly analytics = computed(() => {
+    const current = this.state();
+    return current.status === 'ready' ? current.dashboard.assessmentAnalytics : null;
+  });
 
-  private loadTargetJobState(user: UserResponse): Observable<DashboardProfileState> {
-    if (!user.targetJobId) {
-      return of({
-        status: 'ready',
-        user,
-        targetJob: { status: 'none' },
-      });
+  readonly targetProfessionLabel = computed<string>(() => {
+    const current = this.state();
+    if (current.status !== 'ready') {
+      return '';
     }
+    const dashboard = current.dashboard;
+    if (dashboard.targetProfession) {
+      return dashboard.targetProfession.title;
+    }
+    return dashboard.targetProfessionStatus === 'ARCHIVED' ? 'Archived profession' : 'None selected';
+  });
 
-    return this.frameworkApi.getJob(user.targetJobId).pipe(
-      map(
-        (job): DashboardProfileState => ({
-          status: 'ready',
-          user,
-          targetJob: { status: 'active', job },
-        })
-      ),
-      catchError((error: unknown) => {
-        if (error instanceof HttpErrorResponse && error.status === 404) {
-          return of<DashboardProfileState>({
-            status: 'ready',
-            user,
-            targetJob: { status: 'archived' },
-          });
-        }
-        return of<DashboardProfileState>({
-          status: 'ready',
-          user,
-          targetJob: {
+  constructor() {
+    this.load();
+  }
+
+  load(): void {
+    this.activeLoad?.unsubscribe();
+    this.state.set({ status: 'loading' });
+
+    this.activeLoad = this.dashboardApi
+      .getDashboard()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (dashboard) => {
+          this.session.updateUser(dashboard.learner);
+          this.state.set({ status: 'ready', dashboard });
+        },
+        error: (error: unknown) => {
+          const problem = error instanceof HttpErrorResponse ? asProblemDetail(error.error) : null;
+          const statusCode = error instanceof HttpErrorResponse ? error.status : undefined;
+          this.state.set({
             status: 'error',
-            message: 'Unable to load your selected target profession details.',
-          },
-        });
-      })
-    );
+            statusCode,
+            message:
+              problem?.detail ??
+              'Your skill analytics could not be loaded. Verify your connection and try again.',
+          });
+        },
+      });
   }
 
   retry(): void {
-    this.refreshProfile.next();
-  }
-
-  retryActiveAssessment(): void {
-    this.refreshActiveAssessment.next();
+    this.load();
   }
 }

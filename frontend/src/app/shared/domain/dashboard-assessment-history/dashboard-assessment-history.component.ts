@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { DashboardAssessmentSummary } from '../../learner-dashboard.models';
+import { DashboardAssessmentSummary } from '../learner-dashboard.models';
 
 @Component({
   selector: 'app-dashboard-assessment-history',

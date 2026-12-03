@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Button } from 'primeng/button';
-import { SkillScore } from '../../assessment-results.models';
-import { CompetencyResultRowComponent } from '../../competency-result-row/competency-result-row.component';
+import { SkillScore } from '../assessment-results.models';
+import { CompetencyResultRowComponent } from '../competency-result-row/competency-result-row.component';
 import { EmptyStateComponent } from '../../ui/empty-state/empty-state.component';
 
 @Component({
