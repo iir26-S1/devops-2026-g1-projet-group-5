@@ -11,29 +11,16 @@ from fastapi import FastAPI
 
 logger = logging.getLogger(__name__)
 
-REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
-BASE_DIR = Path(__file__).resolve().parent
-CATALOG_PATH = BASE_DIR.parent / "datasets" / "enriched_catalog.csv"
-MODEL_ONNX_PATH = BASE_DIR / "model.onnx"
+def required_setting(name: str) -> str:
+    value = os.environ.get(name)
+    if value is None or not value.strip():
+        raise RuntimeError(f"Required environment variable {name} is missing or blank")
+    return value
 
-SKILL_ID_TO_NAME: dict[int, str] = {
-    1: "Docker",
-    2: "Kubernetes",
-    3: "CI/CD Pipelines",
-    4: "Linux Administration",
-    5: "Terraform",
-    6: "Cloud Infrastructure",
-    7: "Networking & Security",
-    8: "Microservices Architecture",
-    9: "Cost Optimization",
-    10: "Java / Spring Boot",
-    11: "Angular / TypeScript",
-    12: "Relational Databases / SQL",
-    13: "REST API Design",
-    14: "Git & Testing",
-}
 
-SKILL_NAME_TO_ID: dict[str, int] = {v.lower(): k for k, v in SKILL_ID_TO_NAME.items()}
+REDIS_URL = required_setting("REDIS_URL")
+CATALOG_PATH = Path(required_setting("CATALOG_PATH"))
+MODEL_ONNX_PATH = Path(required_setting("MODEL_ONNX_PATH"))
 
 
 redis_client: aioredis.Redis | None = None

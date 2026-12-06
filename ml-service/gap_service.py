@@ -56,10 +56,9 @@ async def predict_skill_gaps(request: GapPredictionRequest) -> GapPredictionResp
         else:
             severity = "LOW"
 
-        name = assessment.skillName or resources.SKILL_ID_TO_NAME.get(assessment.skillId, f"Skill {assessment.skillId}")
         priority_gaps.append(PriorityGapItem(
             skillId=assessment.skillId,
-            skillName=name,
+            skillName=assessment.skillName,
             severity=severity,
             gapScore=round(gap, 2),
         ))

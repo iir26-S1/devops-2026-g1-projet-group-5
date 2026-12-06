@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from recommendation_features import MAX_LEVEL, MIN_LEVEL
 
@@ -9,9 +9,16 @@ class HealthStatus(BaseModel):
 
 class SkillInput(BaseModel):
     skillId: int
-    skillName: str | None = None
+    skillName: str = Field(..., min_length=1)
     currentScore: float = Field(..., ge=0.0, le=100.0)
     requiredScore: float = Field(..., ge=0.0, le=100.0)
+
+    @field_validator("skillName")
+    @classmethod
+    def validate_skill_name(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Skill name must not be blank")
+        return value
 
 
 class PriorityGapItem(BaseModel):

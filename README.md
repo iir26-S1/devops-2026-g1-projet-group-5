@@ -48,6 +48,11 @@ local stack:
 docker compose up --build
 ```
 
+The ML service requires `REDIS_URL`, `CATALOG_PATH`, and `MODEL_ONNX_PATH`.
+Docker Compose supplies these for the local stack. When running the service
+directly, set them to the Redis URL and the paths of the catalog CSV and ONNX
+model in your environment before starting it.
+
 See the README in [datasets](datasets/README.md) for dataset conventions.
 
 ### MLOps experiment tracking (US-16)

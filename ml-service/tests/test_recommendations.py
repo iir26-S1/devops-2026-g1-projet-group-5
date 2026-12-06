@@ -556,6 +556,27 @@ def test_corrupt_cache_entry_is_reported(monkeypatch) -> None:
     assert "corrupt" in response.json()["detail"].lower()
 
 
+@pytest.mark.parametrize("name", [None, "", "   "])
+def test_gap_prediction_requires_a_skill_name(name) -> None:
+    skill = {"skillId": 999, "currentScore": 20, "requiredScore": 80}
+    if name is not None:
+        skill["skillName"] = name
+    response = client.post("/api/v1/predict-gaps", json={
+        "learnerId": 1, "targetJobId": 1, "skillAssessments": [skill]
+    })
+    assert response.status_code == 422
+
+
+def test_gap_prediction_uses_supplied_name_for_any_id() -> None:
+    response = client.post("/api/v1/predict-gaps", json={
+        "learnerId": 1, "targetJobId": 1, "skillAssessments": [
+            {"skillId": 999, "skillName": "Custom competency", "currentScore": 20, "requiredScore": 80}
+        ]
+    })
+    assert response.status_code == 200
+    assert response.json()["priorityGaps"][0]["skillName"] == "Custom competency"
+
+
 def test_gap_cache_key_changes_when_assessment_scores_change(monkeypatch) -> None:
     from unittest.mock import AsyncMock
 

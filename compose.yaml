@@ -43,6 +43,8 @@ services:
     environment:
       PORT: 8000
       REDIS_URL: redis://redis:6379/0
+      CATALOG_PATH: /datasets/enriched_catalog.csv
+      MODEL_ONNX_PATH: /app/model.onnx
     ports:
       - "8000:8000"
     depends_on:
