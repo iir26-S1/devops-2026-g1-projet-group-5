@@ -164,7 +164,20 @@ class ProfessionFrameworkIntegrationTests {
     @Test
     @WithMockUser(roles = "ADMIN")
     void publicCareerResponsesExcludeArchivedLinkedSkills() throws Exception {
-        // Create and assign an active skill to job 2 (Cloud Architect)
+        String jobRes = mvc.perform(post("/api/v1/jobs")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                      "title": "Archived Skill Filtering Role",
+                      "description": "Holds a skill that later gets archived",
+                      "category": "Quality"
+                    }
+                    """))
+            .andExpect(status().isCreated())
+            .andReturn().getResponse().getContentAsString();
+
+        long jobId = new org.json.JSONObject(jobRes).getLong("id");
+
         String skillRes = mvc.perform(post("/api/v1/skills")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
@@ -179,13 +192,12 @@ class ProfessionFrameworkIntegrationTests {
 
         long skillId = new org.json.JSONObject(skillRes).getLong("id");
 
-        mvc.perform(post("/api/v1/jobs/2/skills")
+        mvc.perform(post("/api/v1/jobs/" + jobId + "/skills")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"skillId\": " + skillId + ", \"targetLevel\": 4}"))
             .andExpect(status().isCreated());
 
-        // Verify it is present initially in public job 2
-        mvc.perform(get("/api/v1/jobs/2"))
+        mvc.perform(get("/api/v1/jobs/" + jobId))
             .andExpect(status().isOk())
             .andExpect(content().string(containsString("Temporary Skill For Archiving")));
 
@@ -195,8 +207,7 @@ class ProfessionFrameworkIntegrationTests {
                 .content("{\"active\": false}"))
             .andExpect(status().isOk());
 
-        // Verify it is now FILTERED OUT in public job 2
-        mvc.perform(get("/api/v1/jobs/2"))
+        mvc.perform(get("/api/v1/jobs/" + jobId))
             .andExpect(status().isOk())
             .andExpect(content().string(org.hamcrest.Matchers.not(containsString("Temporary Skill For Archiving"))));
 
