@@ -13,7 +13,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-import main
+import resources as main
 from main import app
 from recommendation_features import FEATURE_NAMES, SkillLevel, build_feature_vector
 
@@ -381,7 +381,7 @@ def test_explicit_empty_learner_skills_is_accepted() -> None:
 
 
 def test_explicit_empty_and_missing_learner_skills_are_distinguishable() -> None:
-    from main import LearningPathRequest
+    from schemas import LearningPathRequest
 
     base = {
         "learnerId": 1,

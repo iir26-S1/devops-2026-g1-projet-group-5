@@ -12,7 +12,7 @@ def test_health_check() -> None:
 
 
 def test_health_reports_unhealthy_when_model_is_unavailable(monkeypatch) -> None:
-    import main
+    import resources as main
 
     monkeypatch.setattr(main, "onnx_session", None)
 
@@ -25,7 +25,7 @@ def test_health_reports_unhealthy_when_model_is_unavailable(monkeypatch) -> None
 def test_health_reports_the_real_artifact_fingerprint() -> None:
     """The health endpoint must never publish a hardcoded version."""
 
-    import main
+    import resources as main
     from model_provenance import artifact_version
 
     body = client.get("/api/v1/health").json()
@@ -43,7 +43,7 @@ def test_health_and_recommendations_agree_on_model_version() -> None:
         "/api/v1/recommend-learning-path",
         json={
             "learnerId": 1,
-            "prioritySkills": [{"skillId": 4, "currentLevel": 1, "targetLevel": 5}],
+            "prioritySkills": [{"skillId": 4, "skillName": "Linux Administration", "currentLevel": 1, "targetLevel": 5}],
             "learnerSkills": [],
             "maxRecommendations": 3,
         },
