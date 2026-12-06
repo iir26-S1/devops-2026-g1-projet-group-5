@@ -340,9 +340,15 @@ async def recommend_learning_path(request: LearningPathRequest) -> LearningPathR
         for s in sorted(request.prioritySkills, key=lambda s: s.skillId)
     )
     learner_signature = ",".join(str(sid) for sid in sorted(set(request.learnerSkills)))
+    if onnx_session is None or not MODEL_ONNX_PATH.is_file():
+        raise HTTPException(status_code=503, detail="Recommendation model is unavailable.")
+    model_digest = hashlib.sha256(MODEL_ONNX_PATH.read_bytes()).hexdigest()
+    catalog_digest = hashlib.sha256(
+        json.dumps(cached_catalog, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
     cache_key = (
         f"recs:{request.learnerId}:{skills_signature}:"
-        f"learner[{learner_signature}]:{request.maxRecommendations}:v3"
+        f"learner[{learner_signature}]:{request.maxRecommendations}:{model_digest}:{catalog_digest}:v4"
     )
 
     if redis_client is not None:

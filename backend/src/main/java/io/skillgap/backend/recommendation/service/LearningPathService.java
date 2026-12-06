@@ -189,6 +189,13 @@ public class LearningPathService {
                             + " match the selected profession");
         }
 
+        Set<Long> missingSkills = new LinkedHashSet<>(requiredTargetLevels.keySet());
+        missingSkills.removeAll(unique.keySet());
+        if (!missingSkills.isEmpty()) {
+            throw new SkillAssessmentIncompleteException(
+                    "Missing assessed skills " + missingSkills + " for learner " + learnerId);
+        }
+
         if (deficits.isEmpty()) {
             throw new NoSkillDeficitException(learnerId, satisfied.stream().sorted().toList());
         }

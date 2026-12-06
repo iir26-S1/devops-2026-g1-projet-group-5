@@ -149,6 +149,20 @@ class LearningPathServiceTest {
     }
 
     @Test
+    void refusesPartialAssessmentEvenWhenAssessedSkillsMeetTargets() {
+        givenLearner();
+        givenRequirements(SKILL_IN_JOB, SKILL_NOT_IN_JOB);
+        when(skillLevelProvider.assessedLevels(LEARNER_ID))
+                .thenReturn(List.of(new AssessedSkillLevel(SKILL_IN_JOB, 4, 4)));
+
+        assertThatThrownBy(() -> service.recommend(String.valueOf(LEARNER_ID), request()))
+                .isInstanceOf(SkillAssessmentIncompleteException.class)
+                .hasMessageContaining("Missing assessed skills")
+                .hasMessageContaining(String.valueOf(SKILL_NOT_IN_JOB));
+        verify(mlInferenceClient, never()).recommendLearningPath(any());
+    }
+
+    @Test
     void refusesToRecommendWhenNoAssessmentExists() {
         givenLearner();
         givenRequirements(SKILL_IN_JOB);

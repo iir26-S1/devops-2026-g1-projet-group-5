@@ -390,6 +390,20 @@ def test_explicit_empty_and_missing_learner_skills_are_distinguishable() -> None
 # --- caching ---------------------------------------------------------------------------
 
 
+def test_cache_key_changes_with_catalog(monkeypatch) -> None:
+    from unittest.mock import AsyncMock
+
+    mock_redis = AsyncMock()
+    mock_redis.get.return_value = None
+    monkeypatch.setattr(main, "redis_client", mock_redis)
+    payload = _payload(prioritySkills=[{"skillId": 1, "currentLevel": 2, "targetLevel": 4}])
+    client.post(ENDPOINT, json=payload)
+    original_key = mock_redis.get.call_args[0][0]
+    monkeypatch.setattr(main, "cached_catalog", main.cached_catalog + [{"id": "new"}])
+    client.post(ENDPOINT, json=payload)
+    assert mock_redis.get.call_args[0][0] != original_key
+
+
 def test_cache_key_distinguishes_profiles(monkeypatch) -> None:
     from unittest.mock import AsyncMock
 
