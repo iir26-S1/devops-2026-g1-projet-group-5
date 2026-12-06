@@ -130,7 +130,7 @@ class LearningPathServiceTest {
         givenRequirements(SKILL_IN_JOB);
         when(skillLevelProvider.assessedLevels(LEARNER_ID))
                 .thenReturn(List.of(new AssessedSkillLevel(SKILL_IN_JOB, 2, 4)));
-        when(skillLevelProvider.acquiredSkillIds(LEARNER_ID)).thenReturn(List.of(4L, 14L));
+        when(skillLevelProvider.acquiredSkillIds(LEARNER_ID)).thenReturn(List.of(SKILL_IN_JOB));
         when(mlInferenceClient.recommendLearningPath(any())).thenReturn(okResponse());
 
         service.recommend(String.valueOf(LEARNER_ID), request());
@@ -144,7 +144,8 @@ class LearningPathServiceTest {
         assertThat(sent.prioritySkills().getFirst().skillId()).isEqualTo((int) SKILL_IN_JOB);
         assertThat(sent.prioritySkills().getFirst().currentLevel()).isEqualTo(2);
         assertThat(sent.prioritySkills().getFirst().targetLevel()).isEqualTo(4);
-        assertThat(sent.learnerSkills()).containsExactly(4, 14);
+        assertThat(sent.learnerSkills()).containsExactly("Kubernetes");
+        assertThat(sent.prioritySkills().getFirst().skillName()).isEqualTo("Kubernetes");
         assertThat(sent.maxRecommendations()).isEqualTo(3);
     }
 
@@ -208,14 +209,14 @@ class LearningPathServiceTest {
         givenRequirements(SKILL_IN_JOB);
         when(skillLevelProvider.assessedLevels(LEARNER_ID))
                 .thenReturn(List.of(new AssessedSkillLevel(SKILL_IN_JOB, 1, 5)));
-        when(skillLevelProvider.acquiredSkillIds(LEARNER_ID)).thenReturn(List.of(14L, 4L, 14L));
+        when(skillLevelProvider.acquiredSkillIds(LEARNER_ID)).thenReturn(List.of(SKILL_IN_JOB, SKILL_IN_JOB));
         when(mlInferenceClient.recommendLearningPath(any())).thenReturn(okResponse());
 
         service.recommend(String.valueOf(LEARNER_ID), new LearningPathRequest(1));
 
         ArgumentCaptor<MlLearningPathRequest> captor = ArgumentCaptor.forClass(MlLearningPathRequest.class);
         verify(mlInferenceClient).recommendLearningPath(captor.capture());
-        assertThat(captor.getValue().learnerSkills()).containsExactly(4, 14);
+        assertThat(captor.getValue().learnerSkills()).containsExactly("Kubernetes");
     }
 
     @Test

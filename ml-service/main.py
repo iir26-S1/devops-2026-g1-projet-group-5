@@ -137,6 +137,7 @@ class SkillLevelInput(BaseModel):
     """A priority competency with the learner's measured and target levels (1-5)."""
 
     skillId: int = Field(..., gt=0)
+    skillName: str = Field(..., min_length=1)
     currentLevel: int = Field(..., ge=MIN_LEVEL, le=MAX_LEVEL)
     targetLevel: int = Field(..., ge=MIN_LEVEL, le=MAX_LEVEL)
 
@@ -150,10 +151,10 @@ class LearningPathRequest(BaseModel):
             "recommendation cannot be produced without knowing the learner's profile."
         ),
     )
-    learnerSkills: list[int] = Field(
+    learnerSkills: list[str] = Field(
         ...,
         description=(
-            "Skill ids the learner already holds. Required and explicit: an empty list "
+            "Skill names the learner already holds. Required and explicit: an empty list "
             "means the learner holds none, which is different from not knowing. Omitting "
             "it is rejected because prerequisite_met would otherwise be fabricated."
         ),
@@ -176,13 +177,10 @@ class LearningPathRequest(BaseModel):
         if duplicates:
             raise ValueError(f"Duplicate priority skills: {sorted(set(duplicates))}")
 
-        unknown = sorted(sid for sid in seen if sid not in SKILL_ID_TO_NAME)
-        if unknown:
-            raise ValueError(f"Unknown skill ids: {unknown}")
-
-        unknown_learner = sorted(sid for sid in self.learnerSkills if sid not in SKILL_ID_TO_NAME)
-        if unknown_learner:
-            raise ValueError(f"Unknown learner skill ids: {unknown_learner}")
+        if any(not name.strip() for name in self.learnerSkills) or any(
+            not entry.skillName.strip() for entry in self.prioritySkills
+        ):
+            raise ValueError("Skill names must not be blank")
 
         return self
 
@@ -336,7 +334,7 @@ async def recommend_learning_path(request: LearningPathRequest) -> LearningPathR
     # `learnerSkills` changes `prerequisite_met`, so two learners with identical priority
     # levels but different prior skills must not share an entry.
     skills_signature = ",".join(
-        f"{s.skillId}:{s.currentLevel}:{s.targetLevel}"
+        f"{s.skillId}:{s.skillName}:{s.currentLevel}:{s.targetLevel}"
         for s in sorted(request.prioritySkills, key=lambda s: s.skillId)
     )
     learner_signature = ",".join(str(sid) for sid in sorted(set(request.learnerSkills)))
@@ -357,7 +355,7 @@ async def recommend_learning_path(request: LearningPathRequest) -> LearningPathR
             return cached
 
     learner_skill_names = {
-        SKILL_ID_TO_NAME[sid] for sid in request.learnerSkills if sid in SKILL_ID_TO_NAME
+        name.strip() for name in request.learnerSkills
     }
 
     candidate_courses: list[tuple[dict[str, Any], int, list[float]]] = []
@@ -372,7 +370,7 @@ async def recommend_learning_path(request: LearningPathRequest) -> LearningPathR
         matched = next(
             (
                 s for s in request.prioritySkills
-                if SKILL_ID_TO_NAME[s.skillId].lower() in course_skills
+                if s.skillName.strip().lower() in course_skills
             ),
             None,
         )

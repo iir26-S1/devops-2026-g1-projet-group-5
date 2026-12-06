@@ -69,11 +69,16 @@ public class LearningPathService {
         deficits = prioritizeWithGapPrediction(learner.getId(), targetJobId, deficits, requirements);
 
         List<Long> acquiredSkillIds = skillLevelProvider.acquiredSkillIds(learner.getId());
+        Map<Long, String> skillNames = requirements.stream().collect(Collectors.toMap(
+                requirement -> requirement.getSkill().getId(), requirement -> requirement.getSkill().getName()));
+        if (!skillNames.keySet().containsAll(acquiredSkillIds)) {
+            throw new SkillAssessmentIncompleteException("Acquired skills do not match the target job");
+        }
 
         MlLearningPathRequest mlRequest = new MlLearningPathRequest(
                 learner.getId().intValue(),
                 deficits,
-                acquiredSkillIds.stream().sorted().distinct().map(Long::intValue).toList(),
+                acquiredSkillIds.stream().distinct().map(skillNames::get).sorted().toList(),
                 request.maxRecommendations());
 
         MlLearningPathResponse mlResponse = mlInferenceClient.recommendLearningPath(mlRequest);
@@ -154,6 +159,9 @@ public class LearningPathService {
                 .collect(Collectors.toMap(
                         requirement -> requirement.getSkill().getId(),
                         JobSkillRequirement::getTargetLevel));
+        Map<Long, String> requiredSkillNames = requirements.stream()
+                .collect(Collectors.toMap(requirement -> requirement.getSkill().getId(),
+                        requirement -> requirement.getSkill().getName()));
 
         Map<Long, AssessedSkillLevel> unique = assessed.stream()
                 .collect(Collectors.toMap(
@@ -176,7 +184,8 @@ public class LearningPathService {
             }
             if (level.currentLevel() < requiredTargetLevel) {
                 deficits.add(new MlPrioritySkillLevel(
-                        Math.toIntExact(level.skillId()), level.currentLevel(), requiredTargetLevel));
+                        Math.toIntExact(level.skillId()), requiredSkillNames.get(level.skillId()),
+                        level.currentLevel(), requiredTargetLevel));
             } else {
                 satisfied.add(level.skillId());
             }

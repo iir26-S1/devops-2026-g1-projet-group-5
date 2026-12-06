@@ -42,7 +42,7 @@ def _payload(**overrides: Any) -> dict[str, Any]:
     base = {
         "learnerId": 101,
         "prioritySkills": [
-            {"skillId": 1, "currentLevel": 2, "targetLevel": 4},
+            {"skillId": 1, "skillName": "Docker", "currentLevel": 2, "targetLevel": 4},
         ],
         # Always explicit: omitting learnerSkills is rejected by the contract.
         "learnerSkills": [],
@@ -159,7 +159,7 @@ def test_unsupported_catalog_metadata_is_rejected(course: dict[str, Any]) -> Non
 def test_levels_are_forwarded_to_the_model(captured_features: list[np.ndarray]) -> None:
     response = client.post(
         ENDPOINT,
-        json=_payload(prioritySkills=[{"skillId": 1, "currentLevel": 2, "targetLevel": 5}]),
+        json=_payload(prioritySkills=[{"skillId": 1, "skillName": "Docker", "currentLevel": 2, "targetLevel": 5}]),
     )
     assert response.status_code == 200
     assert len(captured_features) == 1
@@ -172,8 +172,8 @@ def test_levels_are_forwarded_to_the_model(captured_features: list[np.ndarray]) 
 
 
 def test_two_profiles_send_two_distinct_feature_sets(captured_features: list[np.ndarray]) -> None:
-    client.post(ENDPOINT, json=_payload(prioritySkills=[{"skillId": 1, "currentLevel": 1, "targetLevel": 5}]))
-    client.post(ENDPOINT, json=_payload(prioritySkills=[{"skillId": 1, "currentLevel": 4, "targetLevel": 5}]))
+    client.post(ENDPOINT, json=_payload(prioritySkills=[{"skillId": 1, "skillName": "Docker", "currentLevel": 1, "targetLevel": 5}]))
+    client.post(ENDPOINT, json=_payload(prioritySkills=[{"skillId": 1, "skillName": "Docker", "currentLevel": 4, "targetLevel": 5}]))
 
     first, second = captured_features
     assert first[0][FEATURE_NAMES.index("current_level")] == 1.0
@@ -187,7 +187,7 @@ def test_two_profiles_send_two_distinct_feature_sets(captured_features: list[np.
 def test_recommendations_include_provider_from_catalog() -> None:
     """`provider` must come from the catalog row, not from a placeholder."""
 
-    response = client.post(ENDPOINT, json=_payload(prioritySkills=[{"skillId": 1, "currentLevel": 2, "targetLevel": 4}]))
+    response = client.post(ENDPOINT, json=_payload(prioritySkills=[{"skillId": 1, "skillName": "Docker", "currentLevel": 2, "targetLevel": 4}]))
     assert response.status_code == 200
 
     import csv
@@ -286,8 +286,8 @@ def test_recommendations_are_sorted_by_score() -> None:
         ENDPOINT,
         json=_payload(
             prioritySkills=[
-                {"skillId": 1, "currentLevel": 2, "targetLevel": 4},
-                {"skillId": 2, "currentLevel": 1, "targetLevel": 5},
+                {"skillId": 1, "skillName": "Docker", "currentLevel": 2, "targetLevel": 4},
+                {"skillId": 2, "skillName": "Kubernetes", "currentLevel": 1, "targetLevel": 5},
             ],
             maxRecommendations=5,
         ),
@@ -316,11 +316,10 @@ def test_empty_priority_skills_returns_no_recommendations() -> None:
 @pytest.mark.parametrize(
     "skills, fragment",
     [
-        ([{"skillId": 1, "currentLevel": 0, "targetLevel": 3}], "greater than or equal to 1"),
-        ([{"skillId": 1, "currentLevel": 2, "targetLevel": 6}], "less than or equal to 5"),
-        ([{"skillId": 1, "currentLevel": 1, "targetLevel": 5},
-          {"skillId": 1, "currentLevel": 2, "targetLevel": 4}], "Duplicate priority skills"),
-        ([{"skillId": 99, "currentLevel": 2, "targetLevel": 4}], "Unknown skill ids"),
+        ([{"skillId": 1, "skillName": "Docker", "currentLevel": 0, "targetLevel": 3}], "greater than or equal to 1"),
+        ([{"skillId": 1, "skillName": "Docker", "currentLevel": 2, "targetLevel": 6}], "less than or equal to 5"),
+        ([{"skillId": 1, "skillName": "Docker", "currentLevel": 1, "targetLevel": 5},
+          {"skillId": 1, "skillName": "Docker", "currentLevel": 2, "targetLevel": 4}], "Duplicate priority skills"),
     ],
 )
 def test_invalid_requests_are_rejected(skills: list[dict[str, int]], fragment: str) -> None:
@@ -332,16 +331,25 @@ def test_invalid_requests_are_rejected(skills: list[dict[str, int]], fragment: s
 def test_level_inversion_is_rejected() -> None:
     response = client.post(
         ENDPOINT,
-        json=_payload(prioritySkills=[{"skillId": 1, "currentLevel": 5, "targetLevel": 2}]),
+        json=_payload(prioritySkills=[{"skillId": 1, "skillName": "Docker", "currentLevel": 5, "targetLevel": 2}]),
     )
     assert response.status_code == 422
     assert "cannot exceed" in json.dumps(response.json())
 
 
-def test_unknown_learner_skills_are_rejected() -> None:
-    response = client.post(ENDPOINT, json=_payload(learnerSkills=[999]))
+def test_blank_learner_skills_are_rejected() -> None:
+    response = client.post(ENDPOINT, json=_payload(learnerSkills=[" "]))
     assert response.status_code == 422
-    assert "Unknown learner skill ids" in json.dumps(response.json())
+    assert "Skill names must not be blank" in json.dumps(response.json())
+
+
+def test_database_skill_id_is_preserved_when_matching_by_name() -> None:
+    response = client.post(ENDPOINT, json=_payload(prioritySkills=[
+        {"skillId": 999, "skillName": "Docker", "currentLevel": 2, "targetLevel": 4}
+    ]))
+    assert response.status_code == 200
+    assert response.json()["recommendations"]
+    assert all(course["targetSkillId"] == 999 for course in response.json()["recommendations"])
 
 
 def test_legacy_payload_without_levels_is_rejected() -> None:
@@ -356,7 +364,7 @@ def test_missing_learner_skills_is_rejected() -> None:
 
     payload = {
         "learnerId": 1,
-        "prioritySkills": [{"skillId": 1, "currentLevel": 2, "targetLevel": 4}],
+        "prioritySkills": [{"skillId": 1, "skillName": "Docker", "currentLevel": 2, "targetLevel": 4}],
         "maxRecommendations": 3,
     }
     response = client.post(ENDPOINT, json=payload)
@@ -377,7 +385,7 @@ def test_explicit_empty_and_missing_learner_skills_are_distinguishable() -> None
 
     base = {
         "learnerId": 1,
-        "prioritySkills": [{"skillId": 1, "currentLevel": 2, "targetLevel": 4}],
+        "prioritySkills": [{"skillId": 1, "skillName": "Docker", "currentLevel": 2, "targetLevel": 4}],
     }
     explicit = LearningPathRequest(**base, learnerSkills=[])
     assert explicit.learnerSkills == []
@@ -396,7 +404,7 @@ def test_cache_key_changes_with_catalog(monkeypatch) -> None:
     mock_redis = AsyncMock()
     mock_redis.get.return_value = None
     monkeypatch.setattr(main, "redis_client", mock_redis)
-    payload = _payload(prioritySkills=[{"skillId": 1, "currentLevel": 2, "targetLevel": 4}])
+    payload = _payload(prioritySkills=[{"skillId": 1, "skillName": "Docker", "currentLevel": 2, "targetLevel": 4}])
     client.post(ENDPOINT, json=payload)
     original_key = mock_redis.get.call_args[0][0]
     monkeypatch.setattr(main, "cached_catalog", main.cached_catalog + [{"id": "new"}])
@@ -411,17 +419,17 @@ def test_cache_key_distinguishes_profiles(monkeypatch) -> None:
     mock_redis.get.return_value = None
     monkeypatch.setattr(main, "redis_client", mock_redis)
 
-    client.post(ENDPOINT, json=_payload(prioritySkills=[{"skillId": 1, "currentLevel": 2, "targetLevel": 4}]))
+    client.post(ENDPOINT, json=_payload(prioritySkills=[{"skillId": 1, "skillName": "Docker", "currentLevel": 2, "targetLevel": 4}]))
     low_key = mock_redis.setex.call_args[0][0]
 
     mock_redis.reset_mock()
     mock_redis.get.return_value = None
-    client.post(ENDPOINT, json=_payload(prioritySkills=[{"skillId": 1, "currentLevel": 3, "targetLevel": 4}]))
+    client.post(ENDPOINT, json=_payload(prioritySkills=[{"skillId": 1, "skillName": "Docker", "currentLevel": 3, "targetLevel": 4}]))
     high_key = mock_redis.setex.call_args[0][0]
 
     assert low_key != high_key
-    assert "1:2:4" in low_key
-    assert "1:3:4" in high_key
+    assert "1:Docker:2:4" in low_key
+    assert "1:Docker:3:4" in high_key
 
 
 def test_cache_key_distinguishes_learner_skills(monkeypatch) -> None:
@@ -437,7 +445,7 @@ def test_cache_key_distinguishes_learner_skills(monkeypatch) -> None:
     mock_redis.get.return_value = None
     monkeypatch.setattr(main, "redis_client", mock_redis)
 
-    client.post(ENDPOINT, json=_payload(learnerSkills=[4]))
+    client.post(ENDPOINT, json=_payload(learnerSkills=["Linux Administration"]))
     with_skills_key = mock_redis.setex.call_args[0][0]
 
     mock_redis.reset_mock()
@@ -446,7 +454,7 @@ def test_cache_key_distinguishes_learner_skills(monkeypatch) -> None:
     without_skills_key = mock_redis.setex.call_args[0][0]
 
     assert with_skills_key != without_skills_key
-    assert "learner[4]" in with_skills_key
+    assert "learner[Linux Administration]" in with_skills_key
     assert "learner[]" in without_skills_key
 
 
@@ -457,22 +465,22 @@ def test_cache_key_learner_skills_order_does_not_matter(monkeypatch) -> None:
     mock_redis.get.return_value = None
     monkeypatch.setattr(main, "redis_client", mock_redis)
 
-    client.post(ENDPOINT, json=_payload(learnerSkills=[4, 14]))
+    client.post(ENDPOINT, json=_payload(learnerSkills=["Linux Administration", "Git & Testing"]))
     first = mock_redis.setex.call_args[0][0]
 
     mock_redis.reset_mock()
     mock_redis.get.return_value = None
-    client.post(ENDPOINT, json=_payload(learnerSkills=[14, 4]))
+    client.post(ENDPOINT, json=_payload(learnerSkills=["Git & Testing", "Linux Administration"]))
     second = mock_redis.setex.call_args[0][0]
 
     assert first == second
-    assert "learner[4,14]" in first
+    assert "learner[Git & Testing,Linux Administration]" in first
 
 
 def test_learner_skills_actually_change_the_feature_matrix(captured_features) -> None:
     """The distinguishing test: same profile except learnerSkills -> different features."""
 
-    client.post(ENDPOINT, json=_payload(learnerSkills=[4]))
+    client.post(ENDPOINT, json=_payload(learnerSkills=["Linux Administration"]))
     client.post(ENDPOINT, json=_payload(learnerSkills=[]))
 
     with_skills, without_skills = captured_features
@@ -488,8 +496,8 @@ def test_cache_key_is_stable_for_the_same_profile(monkeypatch) -> None:
 
     payload = _payload(
         prioritySkills=[
-            {"skillId": 2, "currentLevel": 1, "targetLevel": 5},
-            {"skillId": 1, "currentLevel": 2, "targetLevel": 4},
+            {"skillId": 2, "skillName": "Kubernetes", "currentLevel": 1, "targetLevel": 5},
+            {"skillId": 1, "skillName": "Docker", "currentLevel": 2, "targetLevel": 4},
         ]
     )
     client.post(ENDPOINT, json=payload)

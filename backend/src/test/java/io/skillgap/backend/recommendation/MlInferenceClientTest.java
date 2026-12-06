@@ -46,8 +46,8 @@ class MlInferenceClientTest {
     private MlLearningPathRequest sampleRequest() {
         return new MlLearningPathRequest(
                 7,
-                List.of(new MlPrioritySkillLevel(1, 2, 4)),
-                List.of(4, 14),
+                List.of(new MlPrioritySkillLevel(1, "Docker", 2, 4)),
+                List.of("Linux Administration", "Git & Testing"),
                 3);
     }
 

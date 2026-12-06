@@ -25,8 +25,8 @@ class MlContractSerializationTest {
     void learningPathRequestSerializesToFastApiContract() throws Exception {
         MlLearningPathRequest request = new MlLearningPathRequest(
                 7,
-                List.of(new MlPrioritySkillLevel(1, 2, 4)),
-                List.of(4, 14),
+                List.of(new MlPrioritySkillLevel(1, "Docker", 2, 4)),
+                List.of("Linux Administration", "Git & Testing"),
                 3);
 
         String json = objectMapper.writeValueAsString(request);
@@ -36,9 +36,9 @@ class MlContractSerializationTest {
                         {
                           "learnerId": 7,
                           "prioritySkills": [
-                            {"skillId": 1, "currentLevel": 2, "targetLevel": 4}
+                            {"skillId": 1, "skillName": "Docker", "currentLevel": 2, "targetLevel": 4}
                           ],
-                          "learnerSkills": [4, 14],
+                          "learnerSkills": ["Linux Administration", "Git & Testing"],
                           "maxRecommendations": 3
                         }
                         """));
@@ -48,7 +48,7 @@ class MlContractSerializationTest {
     void learningPathRequestAlwaysEmitsLearnerSkillsEvenWhenEmpty() throws Exception {
         MlLearningPathRequest request = new MlLearningPathRequest(
                 7,
-                List.of(new MlPrioritySkillLevel(1, 1, 5)),
+                List.of(new MlPrioritySkillLevel(1, "Docker", 1, 5)),
                 List.of(),
                 1);
 

@@ -125,13 +125,19 @@ class LearningPathControllerIntegrationTest {
 
     private void givenAssessmentAt(int currentLevel) {
         when(skillLevelProvider.assessedLevels(learner.getId()))
-                .thenReturn(List.of(new AssessedSkillLevel(skill.getId(), currentLevel, requiredTargetLevel())));
+                .thenReturn(requirementRepository.findByJobIdAndSkillActiveTrue(job.getId()).stream()
+                        .map(requirement -> new AssessedSkillLevel(requirement.getSkill().getId(),
+                                requirement.getSkill().getId().equals(skill.getId())
+                                        ? currentLevel : requirement.getTargetLevel(),
+                                requirement.getSkill().getId().equals(skill.getId())
+                                        ? 5 : requirement.getTargetLevel()))
+                        .toList());
     }
 
     @Test
     void learnerWithAssessmentReceivesRecommendationsAndProvenance() throws Exception {
         givenAssessmentAt(2);
-        when(skillLevelProvider.acquiredSkillIds(learner.getId())).thenReturn(List.of(4L, 14L));
+        when(skillLevelProvider.acquiredSkillIds(learner.getId())).thenReturn(List.of(skill.getId()));
         when(mlInferenceClient.recommendLearningPath(any())).thenReturn(okResponse(learner.getId()));
         String token = jwtTokenService.createToken(learner);
 
@@ -186,8 +192,7 @@ class LearningPathControllerIntegrationTest {
     void targetLevelSentToTheModelIsTheJobRequirement() throws Exception {
         int required = requiredTargetLevel();
         // The provider claims target 5; the job requirement must win.
-        when(skillLevelProvider.assessedLevels(learner.getId()))
-                .thenReturn(List.of(new AssessedSkillLevel(skill.getId(), 1, 5)));
+        givenAssessmentAt(1);
         when(mlInferenceClient.recommendLearningPath(any())).thenReturn(okResponse(learner.getId()));
         String token = jwtTokenService.createToken(learner);
 
