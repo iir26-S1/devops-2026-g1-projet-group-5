@@ -94,6 +94,57 @@ paths:
         '409':
           $ref: '#/components/responses/ErrorResponse'
 
+  /learners/me/learning-path:
+    post:
+      summary: Recommend a learning path for the authenticated learner
+      description: >-
+        Recommends courses for the authenticated learner. The learner identity always comes
+        from the bearer token; the request body carries no identity, no skill levels, and no
+        acquired-skill list. Skill levels are read from the learner's stored assessment through
+        SkillLevelProvider (US-07). While no assessment exists the endpoint answers 409 instead
+        of guessing levels.
+      operationId: recommendLearningPath
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LearningPathRequest'
+      responses:
+        '200':
+          description: Recommendations with model provenance
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LearningPathResponse'
+        '400':
+          $ref: '#/components/responses/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/ErrorResponse'
+        '409':
+          description: >-
+            No target profession selected, no active skill requirements for the target
+            profession, no stored assessment for the learner, or an assessment whose skills do
+            not belong to the target profession.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '502':
+          description: The machine learning service rejected the request payload.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '503':
+          description: The machine learning service is unreachable or failing.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+
   /admin/users:
     get:
       summary: List user accounts available to administrators
@@ -1009,6 +1060,93 @@ components:
         application/json: { schema: { $ref: '#/components/schemas/AdminQuestionRequest' } }
 
   schemas:
+    LearningPathRequest:
+      type: object
+      description: >-
+        Result-size only. Skill levels and acquired skills are never accepted from the client;
+        they are read from the learner's stored assessment.
+      required: [maxRecommendations]
+      properties:
+        maxRecommendations:
+          type: integer
+          minimum: 1
+          maximum: 20
+          example: 3
+
+    LearningPathResponse:
+      type: object
+      required:
+        - learnerId
+        - recommendationSource
+        - modelStatus
+        - modelVersion
+        - recommendations
+      properties:
+        learnerId:
+          type: integer
+          format: int64
+          description: Learner identity, always derived from the bearer token.
+          example: 7
+        recommendationSource:
+          type: string
+          description: >-
+            Origin of the scores. ML_MODEL means an inference produced them. RULE_ENGINE is
+            reserved for US-09 and is never emitted by the current service.
+          enum: [ML_MODEL, RULE_ENGINE]
+          example: ML_MODEL
+        modelStatus:
+          type: string
+          description: >-
+            ONLINE means the inference session was created successfully at startup and the
+            artifact fingerprint is known. UNAVAILABLE means no session is active, so no
+            recommendation can be scored. This is live process state, not a registry status.
+          enum: [ONLINE, UNAVAILABLE]
+          example: ONLINE
+        modelVersion:
+          type: string
+          description: >-
+            SHA-256 fingerprint of the served model artifact, formatted as sha256:<12 hex>.
+            This identifies the exact bytes the service is running. It is not an MLflow
+            semantic version, and no registry version is claimed.
+          example: 'sha256:d0aed7c64e68'
+        recommendations:
+          type: array
+          items:
+            $ref: '#/components/schemas/RecommendedCourse'
+
+    RecommendedCourse:
+      type: object
+      required: [courseId, title, provider, targetSkillId, estimatedHours, difficulty, confidenceScore]
+      properties:
+        courseId:
+          type: string
+          description: Catalog identifier of the recommended course. String, as emitted by the ML service.
+          example: '2'
+        title:
+          type: string
+          example: DevOps Fundamentals
+        provider:
+          type: string
+          description: Course provider read from the enriched catalog.
+          example: Advancing Women in Tech
+        targetSkillId:
+          type: integer
+          format: int64
+          example: 1
+        estimatedHours:
+          type: integer
+          example: 10
+        difficulty:
+          type: string
+          example: BEGINNER
+        confidenceScore:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 1
+          description: Model confidence for this recommendation. Courses are returned in descending score order.
+          example: 0.6471
+
     JobRequest:
       type: object
       required: [title, category]

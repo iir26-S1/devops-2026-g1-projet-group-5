@@ -67,10 +67,16 @@ components:
       properties:
         status:
           type: string
+          enum: [healthy, unhealthy]
+          description: Healthy only when the ONNX recommendation model is loaded and available.
           example: healthy
         modelVersion:
           type: string
-          example: v1.0.0
+          description: >-
+            SHA-256 fingerprint of the served model artifact, formatted as sha256:<12 hex>.
+            This is the exact artifact the process loaded, not an MLflow semantic version.
+            Identical to the modelVersion returned by the recommendation endpoints.
+          example: 'sha256:d0aed7c64e68'
 
     GapPredictionRequest:
       type: object
@@ -92,6 +98,7 @@ components:
       type: object
       required:
         - skillId
+        - skillName
         - currentScore
         - requiredScore
       properties:
@@ -99,6 +106,7 @@ components:
           type: integer
         skillName:
           type: string
+          minLength: 1
         currentScore:
           type: number
           minimum: 0
@@ -141,23 +149,89 @@ components:
       type: object
       required:
         - learnerId
-        - prioritySkillIds
+        - prioritySkills
+        - learnerSkills
       properties:
         learnerId:
           type: integer
-        prioritySkillIds:
+          minimum: 1
+        prioritySkills:
           type: array
+          description: >-
+            Priority competencies with the learner's measured level and target level.
+            Levels are integers on the 1-5 mastery scale. Values are passed to the
+            recommender model; nothing is inferred or defaulted.
           items:
-            type: integer
+            $ref: '#/components/schemas/PrioritySkillLevel'
+        learnerSkills:
+          type: array
+          description: >-
+            Skill names the learner already holds. Required and explicit: an empty list
+            means the learner holds none, which differs from an unknown list. Omitting
+            the field is rejected because the prerequisite feature could not be derived.
+          items:
+            type: string
+            minLength: 1
         maxRecommendations:
           type: integer
+          minimum: 1
+          maximum: 50
           default: 5
+
+    PrioritySkillLevel:
+      type: object
+      required:
+        - skillId
+        - skillName
+        - currentLevel
+        - targetLevel
+      properties:
+        skillId:
+          type: integer
+          minimum: 1
+        skillName:
+          type: string
+          minLength: 1
+        currentLevel:
+          type: integer
+          minimum: 1
+          maximum: 5
+        targetLevel:
+          type: integer
+          minimum: 1
+          maximum: 5
 
     LearningPathResponse:
       type: object
+      required:
+        - learnerId
+        - recommendationSource
+        - modelStatus
+        - modelVersion
+        - recommendations
       properties:
         learnerId:
           type: integer
+        recommendationSource:
+          type: string
+          enum: [ML_MODEL, RULE_ENGINE]
+          description: >-
+            ML_MODEL when ONNX inference produced the scores. RULE_ENGINE is reserved for
+            the US-09 deterministic fallback and is never returned by this service.
+        modelStatus:
+          type: string
+          enum: [ONLINE, UNAVAILABLE]
+          description: >-
+            ONLINE means an ONNX session was constructed at startup and the artifact hash
+            is known. It does not assert any registry registration.
+        modelVersion:
+          type: string
+          description: >-
+            SHA-256 of the served model.onnx artifact, formatted `sha256:<12 hex>`, or
+            `unavailable` when no model is loaded. This identifies the exact artifact bytes.
+            The MLflow semantic version (v1.0.0 style) is owned by US-16 and is not
+            available to this service; it is not reported here to avoid inventing one.
+          example: sha256:d0aed7c64e68
         recommendations:
           type: array
           items:
@@ -165,11 +239,23 @@ components:
 
     CourseRecommendation:
       type: object
+      required:
+        - courseId
+        - title
+        - provider
+        - targetSkillId
+        - estimatedHours
+        - difficulty
+        - confidenceScore
       properties:
         courseId:
           type: string
         title:
           type: string
+        provider:
+          type: string
+          description: Course provider read from datasets/enriched_catalog.csv.
+          example: IBM
         targetSkillId:
           type: integer
         estimatedHours:

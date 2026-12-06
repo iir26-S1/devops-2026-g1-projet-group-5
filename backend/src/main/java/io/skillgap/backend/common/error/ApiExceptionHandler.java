@@ -3,6 +3,11 @@ package io.skillgap.backend.common.error;
 import io.skillgap.backend.account.service.RoleChangeConflictException;
 import io.skillgap.backend.assessment.service.AssessmentUnavailableException;
 import io.skillgap.backend.authentication.service.AuthenticationFailedException;
+import io.skillgap.backend.recommendation.client.MlRequestRejectedException;
+import io.skillgap.backend.recommendation.client.MlServiceUnavailableException;
+import io.skillgap.backend.recommendation.service.LearnerProfileIncompleteException;
+import io.skillgap.backend.recommendation.service.NoSkillDeficitException;
+import io.skillgap.backend.recommendation.service.SkillAssessmentIncompleteException;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -225,6 +230,74 @@ public class ApiExceptionHandler {
             problem.setInstance(URI.create(request.getRequestURI()));
         }
         return ResponseEntity.status(HttpStatus.FORBIDDEN).body(problem);
+    }
+
+    @ExceptionHandler(MlServiceUnavailableException.class)
+    public ResponseEntity<ProblemDetail> handleMlServiceUnavailable(
+            MlServiceUnavailableException exception,
+            HttpServletRequest request
+    ) {
+        log.error("ML service unavailable: {}", exception.getMessage(), exception);
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                "The recommendation engine is currently unavailable. Please retry later."
+        );
+        problem.setType(URI.create("about:blank"));
+        problem.setTitle(HttpStatus.SERVICE_UNAVAILABLE.getReasonPhrase());
+        problem.setInstance(URI.create(request.getRequestURI()));
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(problem);
+    }
+
+    @ExceptionHandler(MlRequestRejectedException.class)
+    public ResponseEntity<ProblemDetail> handleMlRequestRejected(
+            MlRequestRejectedException exception,
+            HttpServletRequest request
+    ) {
+        log.error("ML service rejected the payload: {}", exception.getMessage(), exception);
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.BAD_GATEWAY,
+                "The recommendation engine rejected the submitted profile."
+        );
+        problem.setType(URI.create("about:blank"));
+        problem.setTitle(HttpStatus.BAD_GATEWAY.getReasonPhrase());
+        problem.setInstance(URI.create(request.getRequestURI()));
+        return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(problem);
+    }
+
+    @ExceptionHandler(SkillAssessmentIncompleteException.class)
+    public ResponseEntity<ProblemDetail> handleSkillAssessmentIncomplete(
+            SkillAssessmentIncompleteException exception,
+            HttpServletRequest request
+    ) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
+        problem.setType(URI.create("about:blank"));
+        problem.setTitle(HttpStatus.CONFLICT.getReasonPhrase());
+        problem.setInstance(URI.create(request.getRequestURI()));
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(problem);
+    }
+
+    @ExceptionHandler(NoSkillDeficitException.class)
+    public ResponseEntity<ProblemDetail> handleNoSkillDeficit(
+            NoSkillDeficitException exception,
+            HttpServletRequest request
+    ) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
+        problem.setType(URI.create("about:blank"));
+        problem.setTitle(HttpStatus.CONFLICT.getReasonPhrase());
+        problem.setInstance(URI.create(request.getRequestURI()));
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(problem);
+    }
+
+    @ExceptionHandler(LearnerProfileIncompleteException.class)
+    public ResponseEntity<ProblemDetail> handleLearnerProfileIncomplete(
+            LearnerProfileIncompleteException exception,
+            HttpServletRequest request
+    ) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
+        problem.setType(URI.create("about:blank"));
+        problem.setTitle(HttpStatus.CONFLICT.getReasonPhrase());
+        problem.setInstance(URI.create(request.getRequestURI()));
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(problem);
     }
 
     @ExceptionHandler(ResponseStatusException.class)

@@ -16,4 +16,7 @@ public interface AssessmentDiagnosticReportRepository
             Long assessmentId,
             Long learnerId
     );
+
+    @EntityGraph(attributePaths = "skillScores")
+    Optional<AssessmentDiagnosticReport> findFirstByLearnerIdOrderByCompletedAtDesc(Long learnerId);
 }

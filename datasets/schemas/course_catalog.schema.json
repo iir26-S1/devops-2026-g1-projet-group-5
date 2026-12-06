@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "LearningResourceCatalogItem",
+  "description": "Standard schema for raw and curated learning resources in SkillGap",
+  "type": "object",
+  "required": [
+    "id",
+    "title",
+    "provider",
+    "url",
+    "description",
+    "difficulty",
+    "type",
+    "access_type",
+    "estimated_hours",
+    "target_skills"
+  ],
+  "properties": {
+    "id": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Unique identifier of the course resource"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Human-readable title of the course or tutorial"
+    },
+    "provider": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Educational platform or publishing organization"
+    },
+    "url": {
+      "type": "string",
+      "format": "uri",
+      "description": "Canonical HTTPS link to the learning resource"
+    },
+    "description": {
+      "type": "string",
+      "minLength": 10,
+      "description": "Syllabus summary and learning objectives"
+    },
+    "difficulty": {
+      "type": "string",
+      "enum": ["BEGINNER", "INTERMEDIATE", "ADVANCED"],
+      "description": "Target competency tier"
+    },
+    "type": {
+      "type": "string",
+      "enum": ["COURSE", "DOCUMENTATION", "VIDEO", "WORKSHOP"],
+      "description": "Delivery format"
+    },
+    "access_type": {
+      "type": "string",
+      "enum": ["FREE", "SUBSCRIPTION", "PAID"],
+      "description": "Access licensing model"
+    },
+    "estimated_hours": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Estimated time investment in hours"
+    },
+    "target_skills": {
+      "type": "string",
+      "description": "Semicolon-separated list of framework skill names"
+    }
+  }
+}
+
