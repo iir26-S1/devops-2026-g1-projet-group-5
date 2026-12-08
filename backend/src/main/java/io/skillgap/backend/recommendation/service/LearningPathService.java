@@ -227,7 +227,8 @@ public class LearningPathService {
                         course.targetSkillId() == null ? null : course.targetSkillId().longValue(),
                         course.estimatedHours(),
                         course.difficulty(),
-                        course.confidenceScore()))
+                        course.confidenceScore(),
+                        course.targetSkills() == null ? List.of() : List.copyOf(course.targetSkills())))
                 .toList();
     }
 }

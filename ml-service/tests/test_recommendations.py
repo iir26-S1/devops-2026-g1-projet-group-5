@@ -16,6 +16,7 @@ from fastapi.testclient import TestClient
 import resources as main
 from main import app
 from recommendation_features import FEATURE_NAMES, SkillLevel, build_feature_vector
+from service import _catalog_skill_names
 
 client = TestClient(app)
 
@@ -302,6 +303,48 @@ def test_recommendations_are_sorted_by_score() -> None:
         assert item["targetSkillId"] in {1, 2}
         assert 0.0 <= item["confidenceScore"] <= 1.0
         assert item["difficulty"] in {"BEGINNER", "INTERMEDIATE", "ADVANCED"}
+        assert isinstance(item["targetSkills"], list)
+
+
+def test_recommendations_carry_the_target_skills_declared_by_their_catalog_row() -> None:
+    """Ordering a curriculum by prerequisite needs the competencies the catalog declares."""
+
+    response = client.post(
+        ENDPOINT,
+        json=_payload(
+            prioritySkills=[
+                {"skillId": 1, "skillName": "Docker", "currentLevel": 1, "targetLevel": 4},
+                {"skillId": 2, "skillName": "Kubernetes", "currentLevel": 1, "targetLevel": 4},
+            ],
+            maxRecommendations=5,
+        ),
+    )
+    assert response.status_code == 200
+    recs = response.json()["recommendations"]
+    assert recs
+
+    catalog = {
+        str(course["id"]): _catalog_skill_names(course)
+        for course in main.cached_catalog
+    }
+    for item in recs:
+        assert item["targetSkills"] == catalog[item["courseId"]]
+        assert item["targetSkills"], "every recommended row declares its target skills"
+        assert any(
+            item["targetSkills"][0].lower() in name.lower()
+            or name.lower() in item["targetSkills"][0].lower()
+            for name in ["Docker", "Kubernetes"]
+        )
+
+
+def test_helper_splits_catalog_skills_and_drops_duplicates() -> None:
+    course = {"target_skills": "Docker; Kubernetes ;;Docker; CI/CD Pipelines"}
+    assert _catalog_skill_names(course) == ["Docker", "Kubernetes", "CI/CD Pipelines"]
+
+
+def test_helper_returns_empty_list_when_catalog_declares_no_skill() -> None:
+    assert _catalog_skill_names({"target_skills": ""}) == []
+    assert _catalog_skill_names({}) == []
 
 
 def test_empty_priority_skills_returns_no_recommendations() -> None:
@@ -529,6 +572,7 @@ def test_cached_payload_is_reused(monkeypatch) -> None:
                 "estimatedHours": 4,
                 "difficulty": "BEGINNER",
                 "confidenceScore": 0.91,
+                "targetSkills": ["Docker"],
             }
         ],
     }

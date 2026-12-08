@@ -290,7 +290,8 @@ class LearningPathServiceTest {
                 "ONLINE",
                 "sha256:d0aed7c64e68",
                 List.of(new MlCourseRecommendation(
-                        "2", "DevOps Fundamentals", "Advancing Women in Tech", 1, 10, "BEGINNER", 0.6471))));
+                        "2", "DevOps Fundamentals", "Advancing Women in Tech", 1, 10, "BEGINNER", 0.6471,
+                        List.of("Docker")))));
 
         LearningPathResponse response = service.recommend(String.valueOf(LEARNER_ID), request());
 
