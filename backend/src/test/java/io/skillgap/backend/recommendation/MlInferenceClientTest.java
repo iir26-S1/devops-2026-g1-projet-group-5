@@ -81,7 +81,20 @@ class MlInferenceClientTest {
 
         assertThatThrownBy(() -> client.recommendLearningPath(sampleRequest()))
                 .isInstanceOf(MlRequestRejectedException.class)
-                .hasMessageContaining("learnerSkills is required");
+                .hasMessageContaining("422");
+    }
+
+    @Test
+    void rejectedPayloadNeverLeaksTheMlResponseBody() {
+        server.expect(requestTo(BASE_URL + "/recommend-learning-path"))
+                .andRespond(withStatus(HttpStatus.UNPROCESSABLE_ENTITY)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body("{\"detail\":\"learnerSkills is required\",\"learnerId\":42}"));
+
+        assertThatThrownBy(() -> client.recommendLearningPath(sampleRequest()))
+                .isInstanceOf(MlRequestRejectedException.class)
+                .hasMessageNotContaining("learnerSkills is required")
+                .hasMessageNotContaining("learnerId");
     }
 
     @Test

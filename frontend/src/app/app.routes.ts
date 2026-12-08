@@ -103,6 +103,14 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'learning-path',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./pages/learning-path/learning-path.component').then(
+        (m) => m.LearningPathComponent
+      ),
+  },
+  {
     path: 'ui-showcase',
     loadComponent: () =>
       import('./pages/ui-showcase/ui-showcase.component').then((m) => m.UiShowcaseComponent),

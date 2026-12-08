@@ -1,0 +1,129 @@
+<section class="max-w-ledger mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 text-surface-900">
+  @let current = state();
+
+  <header class="mb-6 flex flex-col gap-1.5">
+    <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-surface-900 font-sans m-0">
+      Learning path
+    </h1>
+    <p class="text-[11px] font-mono font-medium uppercase tracking-wide text-surface-500 m-0">
+      PERSONALIZED RECOMMENDATIONS FOR YOUR TARGET PROFESSION
+    </p>
+  </header>
+
+  @if (current.status === 'loading') {
+    <div
+      class="border-y border-surface-200 bg-surface-0 px-4 sm:px-6 py-6 flex flex-col gap-4"
+      role="status"
+      aria-live="polite">
+      <span class="sr-only">Loading learning recommendations...</span>
+      <div class="flex flex-col gap-2" aria-hidden="true">
+        <p-skeleton width="16rem" height="1.5rem" borderRadius="3px"></p-skeleton>
+        <p-skeleton width="24rem" height="0.75rem" borderRadius="2px"></p-skeleton>
+      </div>
+      @for (row of [1, 2, 3]; track row) {
+        <p-skeleton height="3rem" borderRadius="3px"></p-skeleton>
+      }
+    </div>
+  } @else if (current.status === 'unavailable') {
+    <app-error-state
+      title="Recommendation Engine Unavailable"
+      [message]="current.message"
+      actionLabel="Try again"
+      (retry)="retry()">
+    </app-error-state>
+
+    <p class="mt-4 text-[13px] text-surface-600 font-sans leading-relaxed max-w-2xl">
+      No recommendations are shown while the engine is unavailable, because displaying substitute
+      results would misrepresent them as model output. Retrying requests fresh recommendations as
+      soon as the engine recovers.
+    </p>
+  } @else if (current.status === 'conflict') {
+    <app-empty-state
+      title="Assessment Required"
+      [description]="current.message"
+      icon="pi pi-check-circle">
+      <div action>
+        <p-button
+          label="Retry"
+          icon="pi pi-refresh"
+          severity="secondary"
+          size="small"
+          styleClass="rounded-sm font-sans"
+          (onClick)="retry()">
+        </p-button>
+      </div>
+    </app-empty-state>
+  } @else if (current.status === 'error') {
+    <app-error-state
+      title="Learning Path Unavailable"
+      [message]="current.message"
+      [statusCode]="current.statusCode"
+      actionLabel="Try again"
+      (retry)="retry()">
+    </app-error-state>
+  } @else if (current.status === 'ready') {
+    @let path = current.path;
+
+    <section
+      aria-label="Recommendation provenance"
+      class="border border-primary bg-surface-0 rounded-sm px-4 py-3.5 flex flex-col gap-2">
+      <app-provenance-indicator
+        [source]="path.recommendationSource"
+        [modelStatus]="path.modelStatus"
+        [modelVersion]="path.modelVersion">
+      </app-provenance-indicator>
+      <p class="text-[13px] text-surface-600 font-sans leading-relaxed m-0">
+        These courses were produced by the recommendation model for your assessed skill gaps.
+      </p>
+    </section>
+
+    <section aria-labelledby="courses-heading" class="mt-6 flex flex-col gap-4">
+      <div class="flex items-baseline justify-between gap-2 flex-wrap">
+        <h2 id="courses-heading" class="text-lg font-semibold tracking-tight text-surface-900 font-sans m-0">
+          Recommended courses
+        </h2>
+        <span class="text-xs font-mono text-surface-500">
+          Ordered by model confidence
+        </span>
+      </div>
+
+      @if (courses().length === 0) {
+        <app-empty-state
+          title="No Courses Available"
+          description="The model returned no recommendations for your current skill gaps."
+          icon="pi pi-compass">
+        </app-empty-state>
+      } @else {
+        <div class="border-y border-surface-200 divide-y divide-surface-200 bg-surface-0">
+          @for (course of courses(); track course.courseId) {
+            <article class="px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="flex flex-col gap-1 min-w-0">
+                <h3 class="text-sm sm:text-base font-semibold text-surface-900 font-sans m-0">
+                  {{ course.title }}
+                </h3>
+                <p class="text-xs text-surface-500 font-mono m-0">
+                  {{ course.provider }} · {{ course.difficulty }} · {{ course.estimatedHours }} h
+                </p>
+              </div>
+              <span class="text-[11px] font-mono font-medium uppercase tracking-wide text-surface-500 shrink-0">
+                SKILL #{{ course.targetSkillId }} · {{ (course.confidenceScore * 100).toFixed(0) }}% CONFIDENCE
+              </span>
+            </article>
+          }
+        </div>
+      }
+    </section>
+
+    <footer class="mt-6 flex items-center justify-end">
+      <p-button
+        label="Refresh recommendations"
+        icon="pi pi-refresh"
+        severity="secondary"
+        size="small"
+        [outlined]="true"
+        styleClass="rounded-sm font-sans"
+        (onClick)="retry()">
+      </p-button>
+    </footer>
+  }
+</section>

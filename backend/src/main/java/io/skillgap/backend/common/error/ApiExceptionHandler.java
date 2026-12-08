@@ -237,7 +237,12 @@ public class ApiExceptionHandler {
             MlServiceUnavailableException exception,
             HttpServletRequest request
     ) {
-        log.error("ML service unavailable: {}", exception.getMessage(), exception);
+        log.atError()
+                .addKeyValue("event", "recommendation.unavailable")
+                .addKeyValue("httpStatus", HttpStatus.SERVICE_UNAVAILABLE.value())
+                .addKeyValue("requestPath", request.getRequestURI())
+                .addKeyValue("exceptionType", exception.getClass().getSimpleName())
+                .log("Recommendation service unavailable; no substitute recommendations were produced");
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(
                 HttpStatus.SERVICE_UNAVAILABLE,
                 "The recommendation engine is currently unavailable. Please retry later."
@@ -253,7 +258,12 @@ public class ApiExceptionHandler {
             MlRequestRejectedException exception,
             HttpServletRequest request
     ) {
-        log.error("ML service rejected the payload: {}", exception.getMessage(), exception);
+        log.atError()
+                .addKeyValue("event", "recommendation.payload_rejected")
+                .addKeyValue("httpStatus", HttpStatus.BAD_GATEWAY.value())
+                .addKeyValue("mlStatus", exception.statusCode())
+                .addKeyValue("requestPath", request.getRequestURI())
+                .log("Recommendation payload rejected by the ML service");
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(
                 HttpStatus.BAD_GATEWAY,
                 "The recommendation engine rejected the submitted profile."
