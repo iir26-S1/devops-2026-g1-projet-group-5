@@ -12,6 +12,8 @@ import org.mapstruct.Mapping;
 public interface LearningCurriculumMapper {
 
     @Mapping(source = "id", target = "curriculumId")
+    @Mapping(source = "completedMilestoneCount", target = "completedMilestones")
+    @Mapping(source = "totalMilestoneCount", target = "totalMilestones")
     @Mapping(target = "milestones", expression = "java(toMilestoneResponses(curriculum.getMilestones()))")
     LearningCurriculumResponse toResponse(LearningCurriculum curriculum);
 
