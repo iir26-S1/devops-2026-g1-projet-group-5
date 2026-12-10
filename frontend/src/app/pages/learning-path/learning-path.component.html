@@ -1,0 +1,196 @@
+<div class="min-h-[calc(100vh-140px)] bg-surface-50 text-surface-900">
+  @let current = state();
+
+  @if (current.status === 'forbidden') {
+    <main class="mx-auto flex max-w-3xl flex-col gap-5 px-5 py-12 sm:px-8 sm:py-16">
+      <section class="border border-surface-200 bg-surface-0 p-5" role="alert">
+        <h1 class="m-0 text-lg font-semibold text-surface-900">Learning path unavailable for this account</h1>
+        <p class="m-0 mt-2 text-sm leading-6 text-surface-700">
+          Learning curricula are reserved for learner accounts. Sign in with a learner profile to follow
+          an ordered roadmap.        </p>
+      </section>
+    </main>
+  } @else if (current.status === 'empty') {
+    <main class="mx-auto flex max-w-3xl flex-col gap-6 px-5 py-12 sm:px-8 sm:py-16" aria-labelledby="learning-path-heading">
+      <div class="flex flex-col gap-3 border-b border-surface-200 pb-6">
+        <span class="font-mono text-xs font-semibold uppercase tracking-wider text-primary">Learning Curriculum</span>
+        <h1 id="learning-path-heading" class="m-0 text-3xl font-bold tracking-tight text-surface-900">
+          No learning path yet
+        </h1>
+        <p class="m-0 max-w-2xl text-sm leading-6 text-surface-600">
+          Your curriculum is built from the competency gaps measured by your assessment. Complete an
+          assessment for your target profession, then generate the ordered roadmap of learning resources.
+        </p>
+      </div>
+
+      <div class="flex flex-col gap-3 sm:flex-row">
+        <a routerLink="/assessments/start" class="no-underline">
+          <p-button
+            label="Start assessment"
+            icon="pi pi-check-circle"
+            severity="secondary"
+            [outlined]="true"
+            styleClass="min-h-11 rounded-sm font-sans">
+          </p-button>
+        </a>
+        <p-button
+          label="Generate learning path"
+          icon="pi pi-compass"
+          severity="primary"
+          [loading]="generating()"
+          [disabled]="generating()"
+          (onClick)="generate()"
+          styleClass="min-h-11 rounded-sm font-sans">
+        </p-button>
+      </div>
+
+      @if (generateError()) {
+        <p class="m-0 border border-red-200 bg-surface-0 px-3 py-2 text-sm text-red-700" role="alert">
+          {{ generateError() }}
+        </p>
+      }
+    </main>
+  } @else if (current.status === 'error') {
+    <main class="mx-auto flex max-w-3xl flex-col gap-5 px-5 py-12 sm:px-8 sm:py-16">
+      <section class="border border-red-200 bg-surface-0 p-5" role="alert">
+        <h1 class="m-0 text-lg font-semibold text-surface-900">Learning path unavailable</h1>
+        <p class="mb-5 mt-2 text-sm leading-6 text-surface-700">{{ current.message }}</p>
+        <div class="flex flex-wrap gap-3">
+          <p-button
+            label="Try again"
+            icon="pi pi-refresh"
+            severity="secondary"
+            [outlined]="true"
+            (onClick)="reload()"
+            styleClass="min-h-11 rounded-sm font-sans">
+          </p-button>
+          <a routerLink="/dashboard" class="no-underline">
+            <p-button
+              label="Return to dashboard"
+              severity="secondary"
+              styleClass="min-h-11 rounded-sm font-sans">
+            </p-button>
+          </a>
+        </div>
+      </section>
+    </main>
+  } @else if (current.status === 'loading') {
+    <main class="mx-auto flex max-w-3xl flex-col gap-5 px-5 py-12 sm:px-8 sm:py-16" role="status" aria-live="polite">
+      <h1 class="m-0 text-3xl font-bold tracking-tight text-surface-900">Loading your learning path</h1>
+      <p class="m-0 text-sm leading-6 text-surface-600">
+        Reading your curriculum snapshot and milestone completion.
+      </p>
+      <div class="h-20 animate-pulse border-y border-surface-200 bg-surface-0"></div>
+      <div class="h-32 animate-pulse border-y border-surface-200 bg-surface-0"></div>
+    </main>
+  } @else {
+    @let curriculum = current.curriculum;
+    <main class="mx-auto flex max-w-4xl flex-col gap-8 px-5 py-10 sm:px-8 sm:py-14">
+      <header class="grid gap-6 border-b border-surface-200 pb-8 lg:grid-cols-[1fr_18rem] lg:items-end">
+        <div class="flex flex-col gap-3">
+          <span class="font-mono text-xs font-semibold uppercase tracking-wider text-primary">
+            {{ curriculum.recommendationSource === 'ML_MODEL' ? 'Model ordered' : 'Rule ordered' }} ·
+            {{ curriculum.modelStatus === 'ONLINE' ? 'Live model' : 'Snapshot' }}
+          </span>
+          <h1 class="m-0 text-3xl font-bold tracking-tight text-surface-900 sm:text-4xl">
+            {{ curriculum.targetJobTitle }} learning path
+          </h1>
+          <p class="m-0 max-w-2xl text-sm leading-6 text-surface-600">
+            Milestones are ordered by prerequisite relationships between competencies, then by difficulty.
+            Mark a milestone complete to update your overall progress.
+          </p>
+        </div>
+
+        <dl class="m-0 grid grid-cols-2 gap-4 font-mono text-xs">
+          <div class="flex flex-col gap-1 border-l border-surface-200 pl-3">
+            <dt class="uppercase tracking-wider text-surface-500">Progress</dt>
+            <dd class="m-0 text-2xl font-bold text-surface-900">{{ progressPercentage() }}%</dd>
+          </div>
+          <div class="flex flex-col gap-1 border-l border-surface-200 pl-3">
+            <dt class="uppercase tracking-wider text-surface-500">Hours left</dt>
+            <dd class="m-0 text-2xl font-bold text-surface-900">{{ remainingHours() }}h</dd>
+          </div>
+        </dl>
+      </header>
+
+      <section class="flex flex-col gap-2" aria-label="Curriculum progress">
+        <div class="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
+          <span class="font-mono text-xs font-medium text-surface-900">{{ progressLabel() }}</span>
+          <span class="font-mono text-xs text-surface-500">
+            Generated {{ curriculum.generatedAt }}
+          </span>
+        </div>
+        <div
+          role="progressbar"
+          [attr.aria-valuenow]="progressPercentage()"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          [attr.aria-valuetext]="progressLabel()"
+          class="h-1.5 w-full overflow-hidden rounded-xs bg-surface-100">
+          <div class="h-full bg-primary transition-all duration-300" [style.width.%]="progressPercentage()"></div>
+        </div>
+      </section>
+
+      @if (toggleError()) {
+        <div class="flex flex-wrap items-center justify-between gap-3 border border-red-200 bg-surface-0 px-3 py-2" role="alert">
+          <span class="text-sm text-red-700">{{ toggleError() }}</span>
+          <p-button
+            label="Dismiss"
+            severity="secondary"
+            size="small"
+            [text]="true"
+            (onClick)="dismissToggleError()"
+            styleClass="rounded-sm font-sans">
+          </p-button>
+        </div>
+      }
+
+      <ol class="m-0 flex list-none flex-col gap-4 p-0">
+        @for (milestone of milestones(); track milestone.resourceId) {
+          <li class="flex flex-col gap-1">
+            <app-learning-milestone
+              [milestone]="milestone"
+              (resourceToggle)="toggleMilestone(milestone.competencyId, $event.completed)">
+            </app-learning-milestone>
+            @if (isToggling(milestone.competencyId)) {
+              <span class="font-mono text-xs text-surface-500" role="status">Saving milestone state...</span>
+            } @else if (hasFailed(milestone.competencyId)) {
+              <span class="font-mono text-xs text-red-700" role="alert">Milestone state was not saved.</span>
+            }
+          </li>
+        }
+      </ol>
+
+      <footer class="flex flex-col gap-3 border-t border-surface-200 pt-5 sm:flex-row sm:items-center sm:justify-between">
+        <p class="m-0 text-xs leading-5 text-surface-600">
+          Regenerating supersedes this curriculum and keeps completed milestones for the same profession.
+        </p>
+        <div class="flex flex-wrap gap-3">
+          <p-button
+            label="Refresh"
+            icon="pi pi-refresh"
+            severity="secondary"
+            [outlined]="true"
+            (onClick)="reload()"
+            styleClass="min-h-11 rounded-sm font-sans">
+          </p-button>
+          <p-button
+            label="Regenerate path"
+            icon="pi pi-compass"
+            severity="primary"
+            [loading]="generating()"
+            [disabled]="generating()"
+            (onClick)="generate()"
+            styleClass="min-h-11 rounded-sm font-sans">
+          </p-button>
+        </div>
+      </footer>
+
+      @if (generateError()) {
+        <p class="m-0 border border-red-200 bg-surface-0 px-3 py-2 text-sm text-red-700" role="alert">
+          {{ generateError() }}
+        </p>
+      }
+    </main>
+  }
+</div>
