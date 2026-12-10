@@ -255,14 +255,16 @@ class LearningPathControllerIntegrationTest {
     }
 
     @Test
-    void adminHasNoTargetJobAndGetsConflict() throws Exception {
+    void adminWithoutLearnerRoleIsForbidden() throws Exception {
         String token = jwtTokenService.createToken(admin);
 
         mockMvc.perform(post(ENDPOINT)
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(BODY))
-                .andExpect(status().isConflict());
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(403));
 
         verifyNoInteractions(mlInferenceClient);
         verifyNoInteractions(skillLevelProvider);
