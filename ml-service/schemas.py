@@ -105,8 +105,9 @@ class CourseRecommendation(BaseModel):
         ...,
         description=(
             "Competency names the catalog declares for the course, in catalog order. "
-            "Consumers use them to order a curriculum by prerequisite relationships; "
-            "an empty list means the catalog declares no competency."
+            "The list identifies the competencies the course covers; its order carries no "
+            "meaning and implies no prerequisite relationship. An empty list means the "
+            "catalog declares no competency."
         ),
     )
 

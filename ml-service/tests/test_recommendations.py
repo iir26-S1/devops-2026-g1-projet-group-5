@@ -307,7 +307,7 @@ def test_recommendations_are_sorted_by_score() -> None:
 
 
 def test_recommendations_carry_the_target_skills_declared_by_their_catalog_row() -> None:
-    """Ordering a curriculum by prerequisite needs the competencies the catalog declares."""
+    """The list identifies the competencies a course covers; it is not a prerequisite order."""
 
     response = client.post(
         ENDPOINT,

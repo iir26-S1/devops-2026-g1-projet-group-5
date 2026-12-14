@@ -150,13 +150,16 @@ paths:
       summary: Generate and store the learner's ordered learning curriculum
       description: >-
         Generates the roadmap for the authenticated learner from the recommendation
-        engine and stores it as a curriculum snapshot. Milestones are ordered by
-        prerequisite relationships between the recommended competencies first and by
-        difficulty level second. Each milestone captures the catalog metadata needed
-        to display it (provider, link, access badge, duration, difficulty) so the
-        roadmap stays readable after the catalog changes. Generating a new curriculum
-        supersedes the previously active one for the same target profession and keeps
-        completed milestones of that profession marked as completed.
+        engine and stores it as a curriculum snapshot. Exactly one milestone is kept
+        per target competency, keyed by the recommendation targetSkillId. Milestones
+        are ordered by difficulty level first (BEGINNER before INTERMEDIATE before
+        ADVANCED), then by competency name and resource title; the catalog declares no
+        prerequisite relationships, so no prerequisite ordering is claimed. Each
+        milestone captures the catalog metadata needed to display it (provider, link,
+        access badge, duration, difficulty) so the roadmap stays readable after the
+        catalog changes. Generating a new curriculum supersedes the previously active
+        one for the same target profession and keeps a milestone completed when its
+        catalog resource is the same resource that was completed.
       operationId: generateLearningCurriculum
       security:
         - BearerAuth: []
@@ -1276,8 +1279,9 @@ components:
           type: array
           description: >-
             Competency names the catalog declares for this resource, in catalog order.
-            Provided so the backend can order a curriculum by prerequisite relationships;
-            an empty list means the catalog declares no competency for the resource.
+            This list identifies the competencies the resource covers; the order carries
+            no meaning and no prerequisite relationship is implied. An empty list means
+            the catalog declares no competency for the resource.
           items:
             type: string
           example: [Docker, Kubernetes]
@@ -1346,9 +1350,10 @@ components:
         milestones:
           type: array
           description: >-
-            Milestones in roadmap order. Ordered by prerequisite relationships between
-            recommended competencies first, then by difficulty level (BEGINNER before
-            INTERMEDIATE before ADVANCED), then by competency and title.
+            Milestones in roadmap order. Ordered by difficulty level first (BEGINNER
+            before INTERMEDIATE before ADVANCED), then by competency and title. The
+            catalog declares no prerequisite relationships, so no prerequisite ordering
+            is applied.
           items:
             $ref: '#/components/schemas/CurriculumMilestoneResponse'
 

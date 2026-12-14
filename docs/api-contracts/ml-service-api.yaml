@@ -270,8 +270,9 @@ components:
           type: array
           description: >-
             Competency names the catalog target_skills column declares for the course, in
-            catalog order. Consumers use them to order a curriculum by prerequisite
-            relationships; an empty array means the catalog declares no competency.
+            catalog order. The list identifies the competencies the course covers; its
+            order carries no meaning and implies no prerequisite relationship. An empty
+            array means the catalog declares no competency.
           items:
             type: string
           example: [Docker, Kubernetes]
