@@ -428,6 +428,127 @@ class LearningCurriculumIntegrationTest {
     }
 
     @Test
+    void generate_whenRecommendationTargetsTheCoursesSecondCompetency_shouldNameTheTargetedCompetency()
+            throws Exception {
+        when(mlInferenceClient.recommendLearningPath(any())).thenAnswer(invocation -> new MlLearningPathResponse(
+                Math.toIntExact(learner.getId()),
+                "ML_MODEL",
+                "ONLINE",
+                "sha256:curriculum",
+                List.of(new MlCourseRecommendation(
+                        String.valueOf(dockerResource.getId()),
+                        "Docker Getting Started",
+                        "Coursera",
+                        Math.toIntExact(kubernetes.getId()),
+                        8,
+                        "BEGINNER",
+                        0.93,
+                        List.of(docker.getName(), kubernetes.getName())))));
+
+        mockMvc.perform(post(ENDPOINT)
+                        .header(HttpHeaders.AUTHORIZATION, token(learner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(GENERATE_BODY))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalMilestones").value(1))
+                .andExpect(jsonPath("$.milestones[0].targetSkillId").value(kubernetes.getId()))
+                .andExpect(jsonPath("$.milestones[0].targetSkillName").value(kubernetes.getName()));
+    }
+
+    @Test
+    void generate_whenTwoCoursesCoverDifferentCompetenciesUnderOneName_shouldKeepBothMilestones()
+            throws Exception {
+        when(mlInferenceClient.recommendLearningPath(any())).thenAnswer(invocation -> new MlLearningPathResponse(
+                Math.toIntExact(learner.getId()),
+                "ML_MODEL",
+                "ONLINE",
+                "sha256:curriculum",
+                List.of(
+                        new MlCourseRecommendation(
+                                String.valueOf(kubernetesResource.getId()),
+                                "Kubernetes Advanced",
+                                "Udemy",
+                                Math.toIntExact(kubernetes.getId()),
+                                12,
+                                "ADVANCED",
+                                0.71,
+                                List.of("Containers")),
+                        new MlCourseRecommendation(
+                                String.valueOf(dockerResource.getId()),
+                                "Docker Getting Started",
+                                "Coursera",
+                                Math.toIntExact(docker.getId()),
+                                8,
+                                "BEGINNER",
+                                0.93,
+                                List.of("Containers")))));
+
+        mockMvc.perform(post(ENDPOINT)
+                        .header(HttpHeaders.AUTHORIZATION, token(learner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(GENERATE_BODY))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalMilestones").value(2))
+                .andExpect(jsonPath("$.milestones[0].targetSkillId").value(docker.getId()))
+                .andExpect(jsonPath("$.milestones[1].targetSkillId").value(kubernetes.getId()));
+    }
+
+    @Test
+    void generate_whenPreviousCurriculumCompletedAnotherResourceWithTheSameTitle_shouldNotCarryCompletion()
+            throws Exception {
+        mockMvc.perform(post(ENDPOINT)
+                        .header(HttpHeaders.AUTHORIZATION, token(learner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(GENERATE_BODY))
+                .andExpect(status().isOk());
+
+        LearningCurriculum previous = storedCurriculum();
+        Long dockerMilestoneId = previous.getMilestones().stream()
+                .filter(milestone -> milestone.getResourceId().equals(dockerResource.getId()))
+                .findFirst()
+                .orElseThrow()
+                .getId();
+        mockMvc.perform(put(ENDPOINT + "/milestones/" + dockerMilestoneId)
+                        .header(HttpHeaders.AUTHORIZATION, token(learner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"completed\":true}"))
+                .andExpect(status().isOk());
+
+        LearningResource sameTitleOtherResource = learningResourceRepository.saveAndFlush(resource(
+                dockerResource.getTitle(),
+                "https://internal.skillgap.io/docker-rewrite-" + UUID.randomUUID(),
+                "Internal",
+                ResourceDifficulty.BEGINNER,
+                ResourceAccessType.OPEN_ACCESS,
+                6,
+                docker));
+        when(mlInferenceClient.recommendLearningPath(any())).thenAnswer(invocation -> new MlLearningPathResponse(
+                Math.toIntExact(learner.getId()),
+                "ML_MODEL",
+                "ONLINE",
+                "sha256:curriculum",
+                List.of(new MlCourseRecommendation(
+                        String.valueOf(sameTitleOtherResource.getId()),
+                        sameTitleOtherResource.getTitle(),
+                        "Internal",
+                        Math.toIntExact(docker.getId()),
+                        6,
+                        "BEGINNER",
+                        0.93,
+                        List.of(docker.getName())))));
+
+        mockMvc.perform(post(ENDPOINT)
+                        .header(HttpHeaders.AUTHORIZATION, token(learner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(GENERATE_BODY))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalMilestones").value(1))
+                .andExpect(jsonPath("$.milestones[0].resourceId").value(sameTitleOtherResource.getId()))
+                .andExpect(jsonPath("$.milestones[0].completed").value(false))
+                .andExpect(jsonPath("$.completedMilestones").value(0));
+    }
+
+    @Test
     void endpoints_whenCallerIsNotALearner_shouldBeForbidden() throws Exception {
         mockMvc.perform(get(ENDPOINT + "/active")
                         .header(HttpHeaders.AUTHORIZATION, token(admin)))

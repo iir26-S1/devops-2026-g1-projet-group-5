@@ -73,7 +73,7 @@ public class LearningCurriculumService {
                 .orElseThrow(() -> new CurriculumUnavailableException(
                         "Target profession " + targetJobId + " has no active skill requirement"));
 
-        List<CurriculumMilestone> milestones = buildMilestones(learner, targetJobId, roadmap, candidates);
+        List<CurriculumMilestone> milestones = buildMilestones(learner, targetJobId, candidates);
 
         LearningCurriculum previous = learningCurriculumRepository
                 .findLockedByLearnerIdAndTargetJobIdAndStatus(
@@ -137,42 +137,43 @@ public class LearningCurriculumService {
     private List<CurriculumMilestone> buildMilestones(
             UserAccount learner,
             Long targetJobId,
-            LearningPathResponse roadmap,
             List<RecommendedCourseResponse> candidates
     ) {
         Map<Long, LearningResource> resources = resolveCatalogResources(candidates);
         Map<Long, Integer> observedLevels = skillLevelProvider.assessedLevels(learner.getId()).stream()
                 .collect(Collectors.toMap(AssessedSkillLevel::skillId, AssessedSkillLevel::currentLevel,
                         (first, duplicate) -> first));
-        Map<Long, Integer> targetLevels = requirementRepository.findByJobIdAndSkillActiveTrue(targetJobId).stream()
+        Map<Long, JobSkillRequirement> requirements = requirementRepository
+                .findByJobIdAndSkillActiveTrue(targetJobId).stream()
                 .collect(Collectors.toMap(
                         requirement -> requirement.getSkill().getId(),
-                        JobSkillRequirement::getTargetLevel));
-        Set<String> completedTitles = learningCurriculumRepository.findActive(learner.getId(), targetJobId)
+                        requirement -> requirement,
+                        (first, duplicate) -> first));
+        Map<Long, String> competencyNames = requirements.entrySet().stream()
+                .collect(Collectors.toMap(Map.Entry::getKey, entry -> entry.getValue().getSkill().getName()));
+        Set<Long> completedResourceIds = learningCurriculumRepository.findActive(learner.getId(), targetJobId)
                 .map(previous -> previous.getMilestones().stream()
                         .filter(CurriculumMilestone::isCompleted)
-                        .map(CurriculumMilestone::getTitle)
+                        .map(CurriculumMilestone::getResourceId)
                         .collect(Collectors.toCollection(HashSet::new)))
                 .orElseGet(HashSet::new);
 
         List<RecommendedCourseResponse> ordered = new ArrayList<>(candidates);
-        ordered.sort(MilestoneSelection.prerequisiteGraph(roadmap).comparator(
-                MilestoneSelection::closedCompetency,
-                MilestoneSelection::difficulty,
-                RecommendedCourseResponse::title));
+        ordered.sort(MilestoneSelection.ordering());
 
         List<CurriculumMilestone> milestones = new ArrayList<>();
         int position = 1;
         for (RecommendedCourseResponse candidate : ordered) {
             LearningResource resource = resources.get(parseResourceId(candidate.courseId()));
-            Long targetSkillId = candidate.targetSkillId().longValue();
-            Integer targetLevel = targetLevels.get(targetSkillId);
-            if (targetLevel == null) {
+            Long targetSkillId = MilestoneSelection.closedCompetencyId(candidate);
+            JobSkillRequirement requirement = requirements.get(targetSkillId);
+            if (requirement == null) {
                 throw new CurriculumUnavailableException(
-                        "Competency '" + MilestoneSelection.closedCompetency(candidate) + "' of recommended course "
-                                + candidate.courseId() + " is not required by the learner's target profession");
+                        "Competency " + targetSkillId + " of recommended course " + candidate.courseId()
+                                + " is not required by the learner's target profession");
             }
-            boolean completed = completedTitles.contains(resource.getTitle());
+            int targetLevel = requirement.getTargetLevel();
+            boolean completed = completedResourceIds.contains(resource.getId());
             milestones.add(CurriculumMilestone.create(
                     position++,
                     resource.getId(),
@@ -183,7 +184,7 @@ public class LearningCurriculumService {
                     resource.getEstimatedHours(),
                     resource.getDifficulty(),
                     targetSkillId,
-                    MilestoneSelection.closedCompetency(candidate),
+                    MilestoneSelection.closedCompetencyName(candidate, competencyNames),
                     observedLevels.get(targetSkillId),
                     targetLevel,
                     completed,

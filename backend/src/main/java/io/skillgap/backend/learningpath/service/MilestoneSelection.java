@@ -13,8 +13,8 @@ import java.util.Map;
  *
  * <p>The recommendation engine scores courses against the whole roadmap, so several courses share a
  * competency. A milestone closes exactly one competency, therefore the highest scoring candidate per
- * competency is kept. Candidates are ranked by prerequisite order first so the roadmap starts with the
- * competency that has to be learned first.
+ * target competency is kept. Candidates are keyed by {@code targetSkillId} so the milestone competency
+ * is always the one the recommendation actually targeted.
  */
 final class MilestoneSelection {
 
@@ -22,36 +22,53 @@ final class MilestoneSelection {
     }
 
     static List<RecommendedCourseResponse> selectedCandidates(LearningPathResponse response) {
-        MilestoneOrdering.PrerequisiteGraph graph = prerequisiteGraph(response);
-        Comparator<RecommendedCourseResponse> roadmapOrder = graph
-                .comparator(
-                        MilestoneSelection::closedCompetency,
-                        MilestoneSelection::difficulty,
-                        RecommendedCourseResponse::title)
+        Comparator<RecommendedCourseResponse> roadmapOrder = ordering()
                 .thenComparing(Comparator.comparing(RecommendedCourseResponse::confidenceScore).reversed());
 
-        Map<String, RecommendedCourseResponse> byCompetency = new LinkedHashMap<>();
+        Map<Long, RecommendedCourseResponse> byTargetSkill = new LinkedHashMap<>();
         response.recommendations().stream()
                 .filter(course -> course.targetSkillId() != null)
                 .sorted(roadmapOrder)
-                .forEach(course -> byCompetency.putIfAbsent(closedCompetency(course), course));
-        return List.copyOf(byCompetency.values());
+                .forEach(course -> byTargetSkill.putIfAbsent(closedCompetencyId(course), course));
+        return List.copyOf(byTargetSkill.values());
     }
 
-    static MilestoneOrdering.PrerequisiteGraph prerequisiteGraph(LearningPathResponse response) {
-        Map<String, List<String>> declared = new LinkedHashMap<>();
-        for (RecommendedCourseResponse course : response.recommendations()) {
-            List<String> skills = course.targetSkills() == null ? List.of() : course.targetSkills();
-            declared.put(candidateKey(course), skills);
-        }
-        return MilestoneOrdering.PrerequisiteGraph.of(declared);
+    static Comparator<RecommendedCourseResponse> ordering() {
+        return MilestoneOrdering.comparator(
+                MilestoneSelection::closedCompetencyName,
+                MilestoneSelection::difficulty,
+                RecommendedCourseResponse::title);
     }
 
-    static String closedCompetency(RecommendedCourseResponse course) {
-        if (course.targetSkills() == null || course.targetSkills().isEmpty()) {
-            return course.title();
+    static Long closedCompetencyId(RecommendedCourseResponse course) {
+        if (course.targetSkillId() == null || course.targetSkillId() <= 0) {
+            throw new CurriculumUnavailableException(
+                    "The recommendation engine returned course " + course.courseId()
+                            + " without a target competency identifier");
         }
-        return course.targetSkills().get(0);
+        return course.targetSkillId();
+    }
+
+    /**
+     * Name of the competency a candidate closes, resolved from the target profession requirements.
+     *
+     * @param course the recommended course
+     * @param competencyNames competency names of the target profession, keyed by competency identifier
+     */
+    static String closedCompetencyName(RecommendedCourseResponse course, Map<Long, String> competencyNames) {
+        Long competencyId = closedCompetencyId(course);
+        String name = competencyNames.get(competencyId);
+        if (name == null) {
+            throw new CurriculumUnavailableException(
+                    "Competency " + competencyId + " of recommended course " + course.courseId()
+                            + " is not required by the learner's target profession");
+        }
+        return name;
+    }
+
+    private static String closedCompetencyName(RecommendedCourseResponse course) {
+        // Ordering runs before the competency map is built, so it only needs a total order, not a name.
+        return String.valueOf(closedCompetencyId(course));
     }
 
     static ResourceDifficulty difficulty(RecommendedCourseResponse course) {
