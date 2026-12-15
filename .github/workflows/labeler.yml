@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   label:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, group5-azure]
     steps:
       - uses: actions/labeler@v5
         with:
