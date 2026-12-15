@@ -272,7 +272,7 @@ jobs:
   infra-check:
     needs: changes
     if: ${{ needs.changes.outputs.infra == 'true' }}
-    runs-on: [self-hosted, Linux, X64, skillgap-local]
+    runs-on: [self-hosted, Linux, X64, group5-azure]
     steps:
       - uses: actions/checkout@v4
       - name: Validate Docker Compose
