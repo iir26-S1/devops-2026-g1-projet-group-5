@@ -10,7 +10,7 @@ permissions:
 jobs:
   assign:
     if: github.event.pull_request.draft == false
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, skillgap-local]
     steps:
       - uses: actions/github-script@v7
         with:
