@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   validate-title:
-    runs-on: [self-hosted, Linux, X64, skillgap-local]
+    runs-on: [self-hosted, Linux, X64, group5-azure]
     steps:
       - uses: amannn/action-semantic-pull-request@v5
         env:
@@ -30,7 +30,7 @@ jobs:
           requireScope: false
 
   validate-issue-link:
-    runs-on: [self-hosted, Linux, X64, skillgap-local]
+    runs-on: [self-hosted, Linux, X64, group5-azure]
     steps:
       - uses: actions/github-script@v7
         with:
