@@ -151,7 +151,7 @@ public class AssessmentScoringService {
         String rationale = summary + evidence;
         return rationale.length() <= MAX_RATIONALE_LENGTH
                 ? rationale
-                : rationale.substring(0, MAX_RATIONALE_LENGTH - 1).trim() + "…";
+                : rationale.substring(0, MAX_RATIONALE_LENGTH - 1).trim() + "...";
     }
 
     private BigDecimal calculateOverallScore(AssessmentEvaluationCommand command) {

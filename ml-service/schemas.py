@@ -101,6 +101,15 @@ class CourseRecommendation(BaseModel):
     estimatedHours: int
     difficulty: str
     confidenceScore: float
+    targetSkills: list[str] = Field(
+        ...,
+        description=(
+            "Competency names the catalog declares for the course, in catalog order. "
+            "The list identifies the competencies the course covers; its order carries no "
+            "meaning and implies no prerequisite relationship. An empty list means the "
+            "catalog declares no competency."
+        ),
+    )
 
 
 class LearningPathResponse(BaseModel):

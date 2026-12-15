@@ -27,6 +27,7 @@ frontend/src/app/
 │
 └── pages/                   # Tier 3: Feature & Workflow Page Views
     ├── home/                # Landing hero & role benchmark catalog
+    ├── learning-path/       # Ordered learning curriculum runner (roadmap + milestone completion)
     └── ...                  # Future candidate, assessment, and admin feature routes
 ```
 

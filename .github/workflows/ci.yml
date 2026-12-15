@@ -57,6 +57,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - name: Create Python environment
+        run: |
+          python -m venv "$RUNNER_TEMP/python-$GITHUB_JOB"
+          echo "$RUNNER_TEMP/python-$GITHUB_JOB/bin" >> "$GITHUB_PATH"
       - name: Install evaluation dependencies
         working-directory: mlops/evaluation
         run: python -m pip install --disable-pip-version-check -r requirements.txt
@@ -213,6 +217,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - name: Create Python environment
+        run: |
+          python -m venv "$RUNNER_TEMP/python-$GITHUB_JOB"
+          echo "$RUNNER_TEMP/python-$GITHUB_JOB/bin" >> "$GITHUB_PATH"
       - name: Run ML service checks
         working-directory: ml-service
         run: |
@@ -240,6 +248,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - name: Create Python environment
+        run: |
+          python -m venv "$RUNNER_TEMP/python-$GITHUB_JOB"
+          echo "$RUNNER_TEMP/python-$GITHUB_JOB/bin" >> "$GITHUB_PATH"
       - name: Install MLOps dependencies
         working-directory: mlops
         run: python -m pip install --disable-pip-version-check -r requirements.txt

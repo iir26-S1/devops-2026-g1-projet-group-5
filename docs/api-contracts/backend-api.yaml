@@ -145,6 +145,135 @@ paths:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
 
+  /learners/me/learning-path/curriculum:
+    post:
+      summary: Generate and store the learner's ordered learning curriculum
+      description: >-
+        Generates the roadmap for the authenticated learner from the recommendation
+        engine and stores it as a curriculum snapshot. Exactly one milestone is kept
+        per target competency, keyed by the recommendation targetSkillId. Milestones
+        are ordered by difficulty level first (BEGINNER before INTERMEDIATE before
+        ADVANCED), then by competency name and resource title; the catalog declares no
+        prerequisite relationships, so no prerequisite ordering is claimed. Each
+        milestone captures the catalog metadata needed to display it (provider, link,
+        access badge, duration, difficulty) so the roadmap stays readable after the
+        catalog changes. Generating a new curriculum supersedes the previously active
+        one for the same target profession and keeps a milestone completed when its
+        catalog resource is the same resource that was completed.
+      operationId: generateLearningCurriculum
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LearningPathRequest'
+      responses:
+        '200':
+          description: The stored curriculum
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LearningCurriculumResponse'
+        '400':
+          $ref: '#/components/responses/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/ErrorResponse'
+        '409':
+          description: >-
+            No target profession selected, no active skill requirements for the target
+            profession, no stored assessment for the learner, an assessment whose skills
+            do not belong to the target profession, or the recommendation engine returned
+            no course for any identified deficit.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '502':
+          description: The machine learning service rejected the request payload.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '503':
+          description: The machine learning service is unreachable or failing.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+
+  /learners/me/learning-path/curriculum/active:
+    get:
+      summary: Read the learner's active learning curriculum
+      description: >-
+        Returns the active curriculum of the authenticated learner for the currently
+        selected target profession, or 404 when no curriculum has been generated yet.
+      operationId: readActiveLearningCurriculum
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: The active curriculum
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LearningCurriculumResponse'
+        '401':
+          $ref: '#/components/responses/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/ErrorResponse'
+
+  /learners/me/learning-path/curriculum/milestones/{milestoneId}:
+    put:
+      summary: Record the completion state of a curriculum milestone
+      description: >-
+        Records whether the learner completed the milestone and returns the whole
+        curriculum with its recomputed progress. Learning material is never captured
+        by the provider; only the learner's own completion state is stored.
+      operationId: updateMilestoneCompletion
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: milestoneId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MilestoneCompletionRequest'
+      responses:
+        '200':
+          description: The curriculum with its updated progress
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LearningCurriculumResponse'
+        '400':
+          $ref: '#/components/responses/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/ErrorResponse'
+        '404':
+          description: >-
+            The milestone does not exist, does not belong to the authenticated learner,
+            or its curriculum is no longer active.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '409':
+          description: The milestone's learning resource was archived and cannot be completed.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+
   /admin/users:
     get:
       summary: List user accounts available to administrators
@@ -1146,6 +1275,183 @@ components:
           maximum: 1
           description: Model confidence for this recommendation. Courses are returned in descending score order.
           example: 0.6471
+        targetSkills:
+          type: array
+          description: >-
+            Competency names the catalog declares for this resource, in catalog order.
+            This list identifies the competencies the resource covers; the order carries
+            no meaning and no prerequisite relationship is implied. An empty list means
+            the catalog declares no competency for the resource.
+          items:
+            type: string
+          example: [Docker, Kubernetes]
+
+    LearningCurriculumResponse:
+      type: object
+      required:
+        - curriculumId
+        - targetJobId
+        - targetJobTitle
+        - generatedAt
+        - recommendationSource
+        - modelStatus
+        - modelVersion
+        - completedMilestones
+        - totalMilestones
+        - progressPercentage
+        - milestones
+      properties:
+        curriculumId:
+          type: integer
+          format: int64
+          example: 12
+        targetJobId:
+          type: integer
+          format: int64
+          description: Target profession the curriculum was generated for.
+          example: 2
+        targetJobTitle:
+          type: string
+          example: DevOps Engineer
+        generatedAt:
+          type: string
+          format: date-time
+          description: Instant the roadmap snapshot was stored.
+          example: '2026-12-08T09:14:22Z'
+        recommendationSource:
+          type: string
+          description: Origin of the ordering scores forwarded from the recommendation engine.
+          enum: [ML_MODEL, RULE_ENGINE]
+          example: ML_MODEL
+        modelStatus:
+          type: string
+          description: Live process state of the recommendation engine when the snapshot was taken.
+          enum: [ONLINE, UNAVAILABLE]
+          example: ONLINE
+        modelVersion:
+          type: string
+          example: 'sha256:d0aed7c64e68'
+        completedMilestones:
+          type: integer
+          minimum: 0
+          example: 1
+        totalMilestones:
+          type: integer
+          minimum: 1
+          example: 3
+        progressPercentage:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: >-
+            Rounded percentage computed as completedMilestones / totalMilestones * 100,
+            clamped to [0, 100].
+          example: 33
+        milestones:
+          type: array
+          description: >-
+            Milestones in roadmap order. Ordered by difficulty level first (BEGINNER
+            before INTERMEDIATE before ADVANCED), then by competency and title. The
+            catalog declares no prerequisite relationships, so no prerequisite ordering
+            is applied.
+          items:
+            $ref: '#/components/schemas/CurriculumMilestoneResponse'
+
+    CurriculumMilestoneResponse:
+      type: object
+      required:
+        - milestoneId
+        - order
+        - resourceId
+        - title
+        - provider
+        - resourceUrl
+        - accessBadge
+        - estimatedHours
+        - difficulty
+        - targetSkillId
+        - targetSkillName
+        - observedLevel
+        - targetLevel
+        - completed
+      properties:
+        milestoneId:
+          type: integer
+          format: int64
+          example: 41
+        order:
+          type: integer
+          minimum: 1
+          description: 1-based position of the milestone in the roadmap.
+          example: 1
+        resourceId:
+          type: integer
+          format: int64
+          description: Catalog learning resource backing this milestone.
+          example: 4
+        title:
+          type: string
+          example: Jenkins - From Zero to Hero Specialization
+        provider:
+          type: string
+          description: External provider name captured from the catalog.
+          example: Coursera
+        resourceUrl:
+          type: string
+          format: uri
+          description: Direct external course URL captured from the catalog.
+          example: https://www.coursera.org/specializations/jenkins
+        accessBadge:
+          $ref: '#/components/schemas/MilestoneAccessBadge'
+        estimatedHours:
+          type: integer
+          minimum: 1
+          example: 14
+        difficulty:
+          $ref: '#/components/schemas/ResourceDifficulty'
+        targetSkillId:
+          type: integer
+          format: int64
+          description: Competency the milestone closes, mapped from the recommendation targetSkillId.
+          example: 3
+        targetSkillName:
+          type: string
+          example: CI/CD Pipelines
+        observedLevel:
+          type: integer
+          minimum: 1
+          maximum: 5
+          description: >-
+            Learner level measured by the assessment of the target profession when the
+            curriculum was generated. Null while no assessment covers the competency.
+          nullable: true
+          example: 1
+        targetLevel:
+          type: integer
+          minimum: 1
+          maximum: 5
+          description: Required level for the target profession.
+          example: 4
+        completed:
+          type: boolean
+          example: false
+
+    MilestoneCompletionRequest:
+      type: object
+      required: [completed]
+      properties:
+        completed:
+          type: boolean
+          description: Completion state recorded for the milestone.
+
+    MilestoneAccessBadge:
+      type: string
+      description: >-
+        Display badge derived from the catalog access condition. Only FREE, PAID and
+        SUBSCRIPTION are meaningful for a roadmap milestone; an account-only resource
+        that is free of charge is reported as FREE.
+      enum: [FREE, PAID, SUBSCRIPTION]
+      example: FREE
 
     JobRequest:
       type: object

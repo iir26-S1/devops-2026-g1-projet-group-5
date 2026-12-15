@@ -120,7 +120,8 @@ class LearningPathControllerIntegrationTest {
         return new MlLearningPathResponse(
                 Math.toIntExact(learnerId), "ML_MODEL", "ONLINE", "sha256:d0aed7c64e68",
                 List.of(new MlCourseRecommendation(
-                        "2", "DevOps Fundamentals", "Advancing Women in Tech", 1, 10, "BEGINNER", 0.6471)));
+                        "2", "DevOps Fundamentals", "Advancing Women in Tech", 1, 10, "BEGINNER", 0.6471,
+                        List.of("Docker"))));
     }
 
     private void givenAssessmentAt(int currentLevel) {
@@ -254,14 +255,16 @@ class LearningPathControllerIntegrationTest {
     }
 
     @Test
-    void adminHasNoTargetJobAndGetsConflict() throws Exception {
+    void adminWithoutLearnerRoleIsForbidden() throws Exception {
         String token = jwtTokenService.createToken(admin);
 
         mockMvc.perform(post(ENDPOINT)
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(BODY))
-                .andExpect(status().isConflict());
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(403));
 
         verifyNoInteractions(mlInferenceClient);
         verifyNoInteractions(skillLevelProvider);
