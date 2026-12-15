@@ -43,34 +43,42 @@ public class MlInferenceClient {
                     .retrieve()
                     .body(responseType);
         } catch (ResourceAccessException exception) {
-            log.error("ML service unreachable at {}", path, exception);
-            throw new MlServiceUnavailableException(
-                    "ML service could not be reached for " + path, exception);
+            log.atError()
+                    .addKeyValue("event", "ml_service.unreachable")
+                    .addKeyValue("mlPath", path)
+                    .addKeyValue("exceptionType", exception.getClass().getSimpleName())
+                    .log("ML service could not be reached");
+            throw new MlServiceUnavailableException("ML service could not be reached for " + path, exception);
         } catch (RestClientResponseException exception) {
-            log.error("ML service returned HTTP {} on {}", exception.getStatusCode().value(), path,
-                    exception);
-            throw translateStatus(path, exception);
+            int status = exception.getStatusCode().value();
+            log.atError()
+                    .addKeyValue("event", "ml_service.error_status")
+                    .addKeyValue("mlPath", path)
+                    .addKeyValue("httpStatus", status)
+                    .log("ML service returned an error status");
+            throw translateStatus(path, status);
         } catch (RestClientException exception) {
-            log.error("ML service call failed on {}", path, exception);
-            throw new MlServiceUnavailableException(
-                    "ML service call failed for " + path, exception);
+            log.atError()
+                    .addKeyValue("event", "ml_service.call_failed")
+                    .addKeyValue("mlPath", path)
+                    .addKeyValue("exceptionType", exception.getClass().getSimpleName())
+                    .log("ML service call failed");
+            throw new MlServiceUnavailableException("ML service call failed for " + path, exception);
         }
         if (response == null) {
-            log.error("ML service returned an empty body on {}", path);
+            log.atError()
+                    .addKeyValue("event", "ml_service.empty_body")
+                    .addKeyValue("mlPath", path)
+                    .log("ML service returned an empty body");
             throw new MlServiceUnavailableException("ML service returned an empty body for " + path);
         }
         return response;
     }
 
-    private RuntimeException translateStatus(String path, RestClientResponseException exception) {
-        HttpStatus status = HttpStatus.resolve(exception.getStatusCode().value());
-        if (status == HttpStatus.UNPROCESSABLE_ENTITY || status == HttpStatus.BAD_REQUEST) {
-            return new MlRequestRejectedException(
-                    "ML service rejected the payload for " + path + ": " + exception.getResponseBodyAsString(),
-                    exception);
+    private RuntimeException translateStatus(String path, int status) {
+        if (status == HttpStatus.UNPROCESSABLE_ENTITY.value() || status == HttpStatus.BAD_REQUEST.value()) {
+            return new MlRequestRejectedException(path, status);
         }
-        return new MlServiceUnavailableException(
-                "ML service returned HTTP " + exception.getStatusCode().value() + " for " + path,
-                exception);
+        return new MlServiceUnavailableException("ML service returned HTTP " + status + " for " + path);
     }
 }

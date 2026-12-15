@@ -283,7 +283,128 @@ class LearningPathControllerIntegrationTest {
                         .content(BODY))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(503))
+                .andExpect(jsonPath("$.title").value("Service Unavailable"));
+    }
+
+    @Test
+    void invalidRecommendationPayloadReturns503InsteadOfSuccess() throws Exception {
+        givenAssessmentAt(2);
+        String token = jwtTokenService.createToken(learner);
+        List<MlLearningPathResponse> invalidResponses = List.of(
+                new MlLearningPathResponse(learner.getId().intValue(), "ML_MODEL", "ONLINE", "v1", null),
+                new MlLearningPathResponse(learner.getId().intValue(), "RULE_ENGINE", "ONLINE", "v1", List.of()),
+                new MlLearningPathResponse(learner.getId().intValue(), "ML_MODEL", "UNAVAILABLE", "v1", List.of()),
+                new MlLearningPathResponse(learner.getId().intValue(), "ML_MODEL", "ONLINE", " ", List.of()));
+        for (MlLearningPathResponse response : invalidResponses) {
+            when(mlInferenceClient.recommendLearningPath(any())).thenReturn(response);
+            mockMvc.perform(post(ENDPOINT)
+                            .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(BODY))
+                    .andExpect(status().isServiceUnavailable())
+                    .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                    .andExpect(jsonPath("$.recommendations").doesNotExist());
+        }
+    }
+
+    @Test
+    void mlTimeoutReturns503() throws Exception {
+        givenAssessmentAt(2);
+        when(mlInferenceClient.recommendLearningPath(any()))
+                .thenThrow(new MlServiceUnavailableException(
+                        "ML service could not be reached for /recommend-learning-path",
+                        new java.net.SocketTimeoutException("Read timed out")));
+        String token = jwtTokenService.createToken(learner);
+
+        mockMvc.perform(post(ENDPOINT)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(BODY))
+                .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.status").value(503));
+    }
+
+    @Test
+    void unavailableResponseCarriesNoSubstituteRecommendationsOrProvenance() throws Exception {
+        givenAssessmentAt(2);
+        when(mlInferenceClient.recommendLearningPath(any()))
+                .thenThrow(new MlServiceUnavailableException("unreachable"));
+        String token = jwtTokenService.createToken(learner);
+
+        String body = mockMvc.perform(post(ENDPOINT)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(BODY))
+                .andExpect(status().isServiceUnavailable())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(body).doesNotContain("recommendations");
+        assertThat(body).doesNotContain("ML_MODEL");
+        assertThat(body).doesNotContain("RULE_ENGINE");
+        assertThat(body).doesNotContain("modelVersion");
+        assertThat(body).doesNotContain("confidenceScore");
+
+        // No personal data may escape through the problem detail, whichever message was raised.
+        assertThat(body).doesNotContain("learner@skillgap.io");
+        assertThat(body).doesNotContain(learner.getFullName());
+        assertThat(body).doesNotContain("secret-pass-1");
+        assertThat(body).doesNotContain(token);
+        assertThat(body).doesNotContain(String.valueOf(learner.getId()));
+    }
+
+    @Test
+    void unavailabilityDetailIsGenericAndLeaksNoPayload() throws Exception {
+        givenAssessmentAt(2);
+        when(mlInferenceClient.recommendLearningPath(any()))
+                .thenThrow(new MlServiceUnavailableException(
+                        "ML service returned HTTP 500 for /recommend-learning-path"));
+        String token = jwtTokenService.createToken(learner);
+
+        mockMvc.perform(post(ENDPOINT)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(BODY))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.detail").value(
+                        "The recommendation engine is currently unavailable. Please retry later."));
+    }
+
+    @Test
+    void missingAssessmentStillReturnsConflictNotServiceUnavailable() throws Exception {
+        when(skillLevelProvider.assessedLevels(learner.getId())).thenReturn(List.of());
+        String token = jwtTokenService.createToken(learner);
+
+        mockMvc.perform(post(ENDPOINT)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(BODY))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409));
+
+        verify(mlInferenceClient, never()).recommendLearningPath(any());
+    }
+
+    @Test
+    void unavailableServiceIsNeverMaskedByASuccessfulRetryPayload() throws Exception {
+        givenAssessmentAt(2);
+        when(mlInferenceClient.recommendLearningPath(any()))
+                .thenThrow(new MlServiceUnavailableException("unreachable"))
+                .thenReturn(okResponse(learner.getId()));
+        String token = jwtTokenService.createToken(learner);
+
+        mockMvc.perform(post(ENDPOINT)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(BODY))
+                .andExpect(status().isServiceUnavailable());
+
+        mockMvc.perform(post(ENDPOINT)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(BODY))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recommendationSource").value("ML_MODEL"));
     }
 
     @Test

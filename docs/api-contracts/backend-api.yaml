@@ -139,11 +139,27 @@ paths:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
         '503':
-          description: The machine learning service is unreachable or failing.
+          description: >-
+            The recommendation engine is unreachable, returning an error status, unhealthy, or
+            exceeding the configured timeout. The response is a fail-fast problem detail: no
+            rule-based, mock, cached-stale, or otherwise substitute recommendation is returned,
+            and no model provenance is claimed. The client should offer a retry and must not
+            present the failure as a successful recommendation.
+          headers:
+            Retry-After:
+              description: Optional hint in seconds before the client should retry.
+              schema:
+                type: integer
           content:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
+              example:
+                type: about:blank
+                title: Service Unavailable
+                status: 503
+                detail: The recommendation engine is currently unavailable. Please retry later.
+                instance: /api/v1/learners/me/learning-path
 
   /learners/me/learning-path/curriculum:
     post:
@@ -1219,9 +1235,11 @@ components:
         recommendationSource:
           type: string
           description: >-
-            Origin of the scores. ML_MODEL means an inference produced them. RULE_ENGINE is
-            reserved for US-09 and is never emitted by the current service.
-          enum: [ML_MODEL, RULE_ENGINE]
+            Origin of the scores. For this endpoint it is always ML_MODEL: a learning path is
+            only produced by a real model inference. RULE_ENGINE is not a valid value here and is
+            never emitted, because the recommendation service follows a fail-fast policy and
+            returns 503 instead of substituting a rule-based or cached result.
+          enum: [ML_MODEL]
           example: ML_MODEL
         modelStatus:
           type: string

@@ -174,4 +174,38 @@ describe('LearningPathComponent', () => {
     expect(compiled.textContent).toContain('No learning path yet');
     expect(compiled.textContent).toContain('Generate learning path');
   });
+
+  it('keeps the saved curriculum visible and retries generation after a 503', () => {
+    api.generate.and.returnValues(
+      throwError(() => new HttpErrorResponse({ status: 503, error: { status: 503, detail: 'Engine unavailable' } })),
+      of(createCurriculum())
+    );
+    render();
+    fixture.componentInstance.generate();
+    fixture.detectChanges();
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).toContain('Engine unavailable');
+    expect(compiled.textContent).toContain('CI/CD Pipelines');
+    const retry = Array.from(compiled.querySelectorAll('button')).find((button) =>
+      button.textContent?.includes('Try again')
+    );
+    expect(retry).toBeDefined();
+    retry?.click();
+    fixture.detectChanges();
+    expect(api.generate).toHaveBeenCalledTimes(2);
+    expect(compiled.textContent).not.toContain('Engine unavailable');
+    expect(compiled.textContent).toContain('CI/CD Pipelines');
+  });
+
+  it('shows the actual 409 detail without claiming an assessment is required', () => {
+    api.generate.and.returnValue(throwError(() => new HttpErrorResponse({
+      status: 409, error: { status: 409, detail: 'There is no skill gap to recommend against' },
+    })));
+    render();
+    fixture.componentInstance.generate();
+    fixture.detectChanges();
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).toContain('There is no skill gap to recommend against');
+    expect(compiled.textContent).not.toContain('Assessment Required');
+  });
 });

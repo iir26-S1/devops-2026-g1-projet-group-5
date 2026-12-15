@@ -23,6 +23,7 @@ export type LearningPathState =
   | { readonly status: 'ready'; readonly curriculum: LearningCurriculum };
 
 type MilestoneToggle = 'toggling' | 'failed';
+type GenerationError = { message: string; unavailable: boolean };
 
 @Component({
   selector: 'app-learning-path',
@@ -39,7 +40,7 @@ export class LearningPathComponent {
   readonly milestoneStates = signal<ReadonlyMap<number, MilestoneToggle>>(new Map());
   readonly toggleError = signal<string | null>(null);
   readonly generating = signal(false);
-  readonly generateError = signal<string | null>(null);
+  readonly generateError = signal<GenerationError | null>(null);
 
   readonly milestones = computed<readonly LearningMilestoneData[]>(() => {
     const current = this.state();
@@ -108,9 +109,10 @@ export class LearningPathComponent {
         },
         error: (error: unknown) => {
           this.generating.set(false);
-          this.generateError.set(
-            problemMessage(error, 'Your learning path could not be generated. Try again.')
-          );
+          this.generateError.set({
+            message: problemMessage(error, 'Your learning path could not be generated. Try again.'),
+            unavailable: error instanceof HttpErrorResponse && error.status === 503,
+          });
         },
       });
   }

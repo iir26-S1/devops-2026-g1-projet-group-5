@@ -44,10 +44,14 @@
         </p-button>
       </div>
 
-      @if (generateError()) {
-        <p class="m-0 border border-red-200 bg-surface-0 px-3 py-2 text-sm text-red-700" role="alert">
-          {{ generateError() }}
-        </p>
+      @if (generateError(); as error) {
+        <div class="border border-red-200 bg-surface-0 px-3 py-2 text-sm text-red-700" role="alert">
+          <p class="m-0">{{ error.message }}</p>
+          @if (error.unavailable) {
+            <p-button label="Try again" icon="pi pi-refresh" severity="secondary" [text]="true"
+              [disabled]="generating()" (onClick)="generate()"></p-button>
+          }
+        </div>
       }
     </main>
   } @else if (current.status === 'error') {
@@ -91,7 +95,7 @@
         <div class="flex flex-col gap-3">
           <span class="font-mono text-xs font-semibold uppercase tracking-wider text-primary">
             {{ curriculum.recommendationSource === 'ML_MODEL' ? 'Model ordered' : 'Rule ordered' }} ·
-            {{ curriculum.modelStatus === 'ONLINE' ? 'Live model' : 'Snapshot' }}
+            {{ curriculum.modelStatus === 'ONLINE' ? 'Model online at generation' : 'Snapshot' }}
           </span>
           <h1 class="m-0 text-3xl font-bold tracking-tight text-surface-900 sm:text-4xl">
             {{ curriculum.targetJobTitle }} learning path
@@ -189,10 +193,14 @@
         </div>
       </footer>
 
-      @if (generateError()) {
-        <p class="m-0 border border-red-200 bg-surface-0 px-3 py-2 text-sm text-red-700" role="alert">
-          {{ generateError() }}
-        </p>
+      @if (generateError(); as error) {
+        <div class="border border-red-200 bg-surface-0 px-3 py-2 text-sm text-red-700" role="alert">
+          <p class="m-0">{{ error.message }}</p>
+          @if (error.unavailable) {
+            <p-button label="Try again" icon="pi pi-refresh" severity="secondary" [text]="true"
+              [disabled]="generating() || milestoneStates().size > 0" (onClick)="generate()"></p-button>
+          }
+        </div>
       }
     </main>
   }
