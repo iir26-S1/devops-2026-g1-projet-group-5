@@ -310,12 +310,12 @@ class LearningPathServiceTest {
         when(skillLevelProvider.assessedLevels(LEARNER_ID))
                 .thenReturn(List.of(new AssessedSkillLevel(SKILL_IN_JOB, 2, 4)));
         when(mlInferenceClient.recommendLearningPath(any())).thenReturn(new MlLearningPathResponse(
-                Math.toIntExact(LEARNER_ID), "ML_MODEL", "UNAVAILABLE", "unavailable", List.of()));
+                Math.toIntExact(LEARNER_ID), "ML_MODEL", "ONLINE", "sha256:d0aed7c64e68", List.of()));
 
         LearningPathResponse response = service.recommend(String.valueOf(LEARNER_ID), request());
 
         assertThat(response.recommendations()).isEmpty();
-        assertThat(response.modelStatus()).isEqualTo("UNAVAILABLE");
+        assertThat(response.modelStatus()).isEqualTo("ONLINE");
     }
 
     @Test
