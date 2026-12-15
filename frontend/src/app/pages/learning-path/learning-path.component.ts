@@ -92,7 +92,7 @@ export class LearningPathComponent {
   }
 
   generate(): void {
-    if (this.generating()) {
+    if (this.generating() || this.milestoneStates().size > 0) {
       return;
     }
     this.generating.set(true);
@@ -116,7 +116,7 @@ export class LearningPathComponent {
   }
 
   toggleMilestone(milestoneId: number, completed: boolean): void {
-    if (this.milestoneStates().has(milestoneId)) {
+    if (this.generating() || this.milestoneStates().size > 0) {
       return;
     }
     this.markMilestone(milestoneId, 'toggling');

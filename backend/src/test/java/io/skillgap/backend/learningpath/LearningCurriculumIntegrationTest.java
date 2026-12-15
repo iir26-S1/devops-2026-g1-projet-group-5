@@ -195,7 +195,7 @@ class LearningCurriculumIntegrationTest {
                 List.of(
                         new MlCourseRecommendation(
                                 String.valueOf(kubernetesResource.getId()),
-                                "Kubernetes Advanced",
+                                kubernetesResource.getTitle(),
                                 "Udemy",
                                 Math.toIntExact(kubernetes.getId()),
                                 12,
@@ -204,7 +204,7 @@ class LearningCurriculumIntegrationTest {
                                 List.of(kubernetes.getName())),
                         new MlCourseRecommendation(
                                 String.valueOf(dockerResource.getId()),
-                                "Docker Getting Started",
+                                dockerResource.getTitle(),
                                 "Coursera",
                                 Math.toIntExact(docker.getId()),
                                 8,
@@ -371,6 +371,22 @@ class LearningCurriculumIntegrationTest {
     }
 
     @Test
+    void generate_whenRecommendationIdRefersToDifferentCourse_shouldRejectIt() throws Exception {
+        when(mlInferenceClient.recommendLearningPath(any())).thenReturn(new MlLearningPathResponse(
+                Math.toIntExact(learner.getId()), "ML_MODEL", "ONLINE", "sha256:curriculum",
+                List.of(new MlCourseRecommendation(String.valueOf(dockerResource.getId()),
+                        "Different course", "Another provider", Math.toIntExact(docker.getId()),
+                        8, "BEGINNER", 0.9, List.of(docker.getName())))));
+
+        mockMvc.perform(post(ENDPOINT)
+                        .header(HttpHeaders.AUTHORIZATION, token(learner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(GENERATE_BODY))
+                .andExpect(status().isConflict());
+        assertThat(learningCurriculumRepository.findAll()).isEmpty();
+    }
+
+    @Test
     void generate_whenRecommendationIsMissingFromCatalog_shouldReturn409InsteadOfInventingAMilestone()
             throws Exception {
         when(mlInferenceClient.recommendLearningPath(any())).thenReturn(new MlLearningPathResponse(
@@ -437,7 +453,7 @@ class LearningCurriculumIntegrationTest {
                 "sha256:curriculum",
                 List.of(new MlCourseRecommendation(
                         String.valueOf(dockerResource.getId()),
-                        "Docker Getting Started",
+                        dockerResource.getTitle(),
                         "Coursera",
                         Math.toIntExact(kubernetes.getId()),
                         8,
@@ -466,7 +482,7 @@ class LearningCurriculumIntegrationTest {
                 List.of(
                         new MlCourseRecommendation(
                                 String.valueOf(kubernetesResource.getId()),
-                                "Kubernetes Advanced",
+                                kubernetesResource.getTitle(),
                                 "Udemy",
                                 Math.toIntExact(kubernetes.getId()),
                                 12,
@@ -475,7 +491,7 @@ class LearningCurriculumIntegrationTest {
                                 List.of("Containers")),
                         new MlCourseRecommendation(
                                 String.valueOf(dockerResource.getId()),
-                                "Docker Getting Started",
+                                dockerResource.getTitle(),
                                 "Coursera",
                                 Math.toIntExact(docker.getId()),
                                 8,

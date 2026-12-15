@@ -52,7 +52,7 @@ public class LearningCurriculumService {
 
     @Transactional
     public LearningCurriculumResponse generate(String subject, LearningPathRequest request) {
-        UserAccount learner = resolveLearner(subject);
+        UserAccount learner = resolveLearnerForUpdate(subject);
         Long targetJobId = learner.getTargetJobId();
         if (targetJobId == null) {
             throw new LearnerProfileIncompleteException(
@@ -118,7 +118,7 @@ public class LearningCurriculumService {
             Long milestoneId,
             MilestoneCompletionRequest request
     ) {
-        UserAccount learner = resolveLearner(subject);
+        UserAccount learner = resolveLearnerForUpdate(subject);
         CurriculumMilestone milestone = curriculumMilestoneRepository.findWithCurriculumById(milestoneId)
                 .orElseThrow(() -> notFound(milestoneId));
         LearningCurriculum curriculum = milestone.getCurriculum();
@@ -211,6 +211,13 @@ public class LearningCurriculumService {
                         "The recommended course " + resourceId + " is archived in the learning resource catalog");
             }
         }
+        for (RecommendedCourseResponse candidate : candidates) {
+            LearningResource resource = resources.get(parseResourceId(candidate.courseId()));
+            if (!resource.getTitle().equals(candidate.title()) || !resource.getProvider().equals(candidate.provider())) {
+                throw new CurriculumUnavailableException(
+                        "Recommended course " + candidate.courseId() + " does not match the learning resource catalog");
+            }
+        }
         return resources;
     }
 
@@ -241,6 +248,17 @@ public class LearningCurriculumService {
     private static EntityNotFoundException notFound(Long milestoneId) {
         return new EntityNotFoundException(
                 "No active curriculum milestone exists with identifier " + milestoneId + " for this learner");
+    }
+
+    private UserAccount resolveLearnerForUpdate(String subject) {
+        long userId;
+        try {
+            userId = Long.parseLong(subject);
+        } catch (NumberFormatException exception) {
+            throw new AuthenticationFailedException();
+        }
+        return userAccountRepository.findForAssessmentStart(userId)
+                .orElseThrow(AuthenticationFailedException::new);
     }
 
     private UserAccount resolveLearner(String subject) {

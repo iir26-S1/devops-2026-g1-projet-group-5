@@ -22,8 +22,9 @@ final class MilestoneSelection {
     }
 
     static List<RecommendedCourseResponse> selectedCandidates(LearningPathResponse response) {
-        Comparator<RecommendedCourseResponse> roadmapOrder = ordering()
-                .thenComparing(Comparator.comparing(RecommendedCourseResponse::confidenceScore).reversed());
+        Comparator<RecommendedCourseResponse> roadmapOrder =
+                Comparator.comparing(RecommendedCourseResponse::confidenceScore).reversed()
+                        .thenComparing(ordering());
 
         Map<Long, RecommendedCourseResponse> byTargetSkill = new LinkedHashMap<>();
         response.recommendations().stream()

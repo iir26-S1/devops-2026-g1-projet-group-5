@@ -38,7 +38,7 @@
           icon="pi pi-compass"
           severity="primary"
           [loading]="generating()"
-          [disabled]="generating()"
+          [disabled]="generating() || milestoneStates().size > 0"
           (onClick)="generate()"
           styleClass="min-h-11 rounded-sm font-sans">
         </p-button>
@@ -61,6 +61,7 @@
             icon="pi pi-refresh"
             severity="secondary"
             [outlined]="true"
+            [disabled]="generating() || milestoneStates().size > 0"
             (onClick)="reload()"
             styleClass="min-h-11 rounded-sm font-sans">
           </p-button>
@@ -96,7 +97,7 @@
             {{ curriculum.targetJobTitle }} learning path
           </h1>
           <p class="m-0 max-w-2xl text-sm leading-6 text-surface-600">
-            Milestones are ordered by prerequisite relationships between competencies, then by difficulty.
+            Milestones are ordered by difficulty, competency and resource title.
             Mark a milestone complete to update your overall progress.
           </p>
         </div>
@@ -146,10 +147,11 @@
       }
 
       <ol class="m-0 flex list-none flex-col gap-4 p-0">
-        @for (milestone of milestones(); track milestone.resourceId) {
+        @for (milestone of milestones(); track milestone.competencyId) {
           <li class="flex flex-col gap-1">
             <app-learning-milestone
               [milestone]="milestone"
+              [disabled]="generating() || milestoneStates().size > 0"
               (resourceToggle)="toggleMilestone(milestone.competencyId, $event.completed)">
             </app-learning-milestone>
             @if (isToggling(milestone.competencyId)) {
@@ -171,6 +173,7 @@
             icon="pi pi-refresh"
             severity="secondary"
             [outlined]="true"
+            [disabled]="generating() || milestoneStates().size > 0"
             (onClick)="reload()"
             styleClass="min-h-11 rounded-sm font-sans">
           </p-button>
@@ -179,7 +182,7 @@
             icon="pi pi-compass"
             severity="primary"
             [loading]="generating()"
-            [disabled]="generating()"
+            [disabled]="generating() || milestoneStates().size > 0"
             (onClick)="generate()"
             styleClass="min-h-11 rounded-sm font-sans">
           </p-button>

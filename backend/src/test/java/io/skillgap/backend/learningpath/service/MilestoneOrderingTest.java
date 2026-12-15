@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
 import io.skillgap.backend.catalog.domain.ResourceDifficulty;
+import io.skillgap.backend.recommendation.web.dto.LearningPathResponse;
+import io.skillgap.backend.recommendation.web.dto.RecommendedCourseResponse;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -53,5 +55,13 @@ class MilestoneOrderingTest {
                         tuple("Docker", "Docker Part One"),
                         tuple("Docker", "Docker Part Two"),
                         tuple("Terraform", "Terraform Basics"));
+    }
+    @Test
+    void selection_prefersConfidenceBeforeDifficultyAndTitle() {
+        var low = new RecommendedCourseResponse("1", "A", "Provider", 1L, 2, "BEGINNER", 0.2, List.of());
+        var high = new RecommendedCourseResponse("2", "Z", "Provider", 1L, 2, "ADVANCED", 0.9, List.of());
+        var response = new LearningPathResponse(1L, "ML_MODEL", "ONLINE", "v1", List.of(low, high));
+
+        assertThat(MilestoneSelection.selectedCandidates(response)).containsExactly(high);
     }
 }

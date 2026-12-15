@@ -95,6 +95,7 @@ export interface LearningMilestoneData {
                     type="checkbox"
                     [id]="getResourceCheckboxId(resource.courseId)"
                     [checked]="resource.completed"
+                    [disabled]="disabled()"
                     (change)="onToggle(resource.courseId, $event)"
                     [attr.aria-label]="'Mark ' + resource.title + ' from ' + resource.provider + ' as completed'"
                     class="mt-0.5 shrink-0 rounded-xs border-surface-300 text-primary focus:ring-1 focus:ring-primary cursor-pointer" />
@@ -152,6 +153,7 @@ export interface LearningMilestoneData {
 })
 export class LearningMilestoneComponent {
   readonly milestone = input.required<LearningMilestoneData>();
+  readonly disabled = input(false);
   readonly resourceToggle = output<{ courseId: string; completed: boolean }>();
 
   getResourceCheckboxId(courseId: string): string {
@@ -160,9 +162,11 @@ export class LearningMilestoneComponent {
 
   onToggle(courseId: string, event: Event): void {
     const inputEl = event.target as HTMLInputElement;
+    const completed = inputEl.checked;
+    inputEl.checked = !completed;
     this.resourceToggle.emit({
       courseId,
-      completed: inputEl.checked
+      completed
     });
   }
 }

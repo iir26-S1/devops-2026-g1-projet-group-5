@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { LearningCurriculumApiService } from '../../shared/data-access/learning-curriculum-api.service';
 import { LearningCurriculum } from '../../shared/domain/learning-curriculum.models';
 import { LearningPathComponent } from './learning-path.component';
@@ -110,6 +110,21 @@ describe('LearningPathComponent', () => {
     expect(api.setMilestoneCompletion).toHaveBeenCalledWith(32, { completed: true });
     fixture.detectChanges();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('100%');
+  });
+
+  it('prevents another milestone save while one is in flight', () => {
+    const pending = new Subject<LearningCurriculum>();
+    api.setMilestoneCompletion.and.returnValue(pending);
+    const compiled = render();
+    const checkboxes = compiled.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
+    checkboxes[0].click();
+    fixture.detectChanges();
+    expect(checkboxes[1].disabled).toBeTrue();
+    fixture.componentInstance.toggleMilestone(32, true);
+    expect(api.setMilestoneCompletion).toHaveBeenCalledTimes(1);
+    pending.next(createCurriculum());
+    fixture.detectChanges();
+    expect(checkboxes[1].disabled).toBeFalse();
   });
 
   it('reports a failed milestone save without dropping the curriculum', () => {
