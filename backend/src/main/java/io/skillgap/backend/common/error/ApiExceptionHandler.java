@@ -3,6 +3,9 @@ package io.skillgap.backend.common.error;
 import io.skillgap.backend.account.service.RoleChangeConflictException;
 import io.skillgap.backend.assessment.service.AssessmentUnavailableException;
 import io.skillgap.backend.authentication.service.AuthenticationFailedException;
+import io.skillgap.backend.learningpath.service.CurriculumNotGeneratedException;
+import io.skillgap.backend.learningpath.service.CurriculumUnavailableException;
+import io.skillgap.backend.learningpath.service.MilestoneUnavailableException;
 import io.skillgap.backend.recommendation.client.MlRequestRejectedException;
 import io.skillgap.backend.recommendation.client.MlServiceUnavailableException;
 import io.skillgap.backend.recommendation.service.LearnerProfileIncompleteException;
@@ -307,6 +310,48 @@ public class ApiExceptionHandler {
         problem.setType(URI.create("about:blank"));
         problem.setTitle(HttpStatus.CONFLICT.getReasonPhrase());
         problem.setInstance(URI.create(request.getRequestURI()));
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(problem);
+    }
+
+    @ExceptionHandler(CurriculumNotGeneratedException.class)
+    public ResponseEntity<ProblemDetail> handleCurriculumNotGenerated(
+            CurriculumNotGeneratedException exception,
+            HttpServletRequest request
+    ) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, exception.getMessage());
+        problem.setType(URI.create("about:blank"));
+        problem.setTitle("Learning curriculum not generated");
+        if (request != null) {
+            problem.setInstance(URI.create(request.getRequestURI()));
+        }
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(problem);
+    }
+
+    @ExceptionHandler(MilestoneUnavailableException.class)
+    public ResponseEntity<ProblemDetail> handleMilestoneUnavailable(
+            MilestoneUnavailableException exception,
+            HttpServletRequest request
+    ) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
+        problem.setType(URI.create("about:blank"));
+        problem.setTitle("Curriculum milestone unavailable");
+        if (request != null) {
+            problem.setInstance(URI.create(request.getRequestURI()));
+        }
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(problem);
+    }
+
+    @ExceptionHandler(CurriculumUnavailableException.class)
+    public ResponseEntity<ProblemDetail> handleCurriculumUnavailable(
+            CurriculumUnavailableException exception,
+            HttpServletRequest request
+    ) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
+        problem.setType(URI.create("about:blank"));
+        problem.setTitle("Learning curriculum unavailable");
+        if (request != null) {
+            problem.setInstance(URI.create(request.getRequestURI()));
+        }
         return ResponseEntity.status(HttpStatus.CONFLICT).body(problem);
     }
 

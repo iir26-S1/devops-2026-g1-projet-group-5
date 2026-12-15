@@ -1,161 +1,211 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
-import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter } from '@angular/router';
+import { of, Subject, throwError } from 'rxjs';
+import { LearningCurriculumApiService } from '../../shared/data-access/learning-curriculum-api.service';
+import { LearningCurriculum } from '../../shared/domain/learning-curriculum.models';
 import { LearningPathComponent } from './learning-path.component';
-import { environment } from '../../../environments/environment';
-
-const ENDPOINT = `${environment.apiUrl}/learners/me/learning-path`;
-
-function readyPayload() {
-  return {
-    learnerId: 7,
-    recommendationSource: 'ML_MODEL',
-    modelStatus: 'ONLINE',
-    modelVersion: 'sha256:d0aed7c64e68',
-    recommendations: [
-      {
-        courseId: '2',
-        title: 'DevOps Fundamentals',
-        provider: 'Advancing Women in Tech',
-        targetSkillId: 1,
-        estimatedHours: 10,
-        difficulty: 'BEGINNER',
-        confidenceScore: 0.6471,
-      },
-    ],
-  };
-}
-
-function unavailable(): HttpErrorResponse {
-  return new HttpErrorResponse({
-    status: 503,
-    statusText: 'Service Unavailable',
-    error: {
-      type: 'about:blank',
-      title: 'Service Unavailable',
-      status: 503,
-      detail: 'The recommendation engine is currently unavailable. Please retry later.',
-      instance: '/api/v1/learners/me/learning-path',
-    },
-  });
-}
 
 describe('LearningPathComponent', () => {
   let fixture: ComponentFixture<LearningPathComponent>;
-  let httpMock: HttpTestingController;
+  let api: jasmine.SpyObj<LearningCurriculumApiService>;
 
-  beforeEach(async () => {
-    await TestBed.configureTestingModule({
+  function createCurriculum(): LearningCurriculum {
+  return {
+    curriculumId: 7,
+    targetJobId: 2,
+    targetJobTitle: 'DevOps Engineer',
+    generatedAt: '2026-12-08T09:14:22Z',
+    recommendationSource: 'ML_MODEL',
+    modelStatus: 'ONLINE',
+    modelVersion: 'sha256:d0aed7c64e68',
+    completedMilestones: 1,
+    totalMilestones: 2,
+    progressPercentage: 50,
+    milestones: [
+      {
+        milestoneId: 31,
+        order: 1,
+        resourceId: 4,
+        title: 'Jenkins - From Zero to Hero Specialization',
+        provider: 'Coursera',
+        resourceUrl: 'https://www.coursera.org/specializations/jenkins',
+        accessBadge: 'PAID',
+        estimatedHours: 14,
+        difficulty: 'BEGINNER',
+        targetSkillId: 3,
+        targetSkillName: 'CI/CD Pipelines',
+        observedLevel: 1,
+        targetLevel: 4,
+        completed: true,
+      },
+      {
+        milestoneId: 32,
+        order: 2,
+        resourceId: 9,
+        title: 'Kubernetes for Absolute Beginners',
+        provider: 'Udemy',
+        resourceUrl: 'https://www.udemy.com/course/kubernetes',
+        accessBadge: 'FREE',
+        estimatedHours: 6,
+        difficulty: 'INTERMEDIATE',
+        targetSkillId: 5,
+        targetSkillName: 'Container Orchestration',
+        observedLevel: null,
+        targetLevel: 3,
+        completed: false,
+      },
+    ],
+  };
+  }
+
+  beforeEach(() => {
+    api = jasmine.createSpyObj<LearningCurriculumApiService>('LearningCurriculumApiService', [
+      'generate',
+      'getActive',
+      'setMilestoneCompletion',
+    ]);
+    api.getActive.and.returnValue(of(createCurriculum()));
+
+    TestBed.configureTestingModule({
       imports: [LearningPathComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
-    }).compileComponents();
+      providers: [provideRouter([]), { provide: LearningCurriculumApiService, useValue: api }],
+    });
 
     fixture = TestBed.createComponent(LearningPathComponent);
-    httpMock = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => httpMock.verify());
-
-  function text(): string {
-    return (fixture.nativeElement as HTMLElement).textContent ?? '';
+  function render(): HTMLElement {
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
   }
 
-  function retryButton(): HTMLButtonElement | null {
-    const buttons = (fixture.nativeElement as HTMLElement).querySelectorAll('button');
-    return (
-      Array.from(buttons).find((button) =>
-        (button.textContent ?? '').toLowerCase().includes('try again')
-      ) ?? null
+  it('renders ordered milestones with provider, badges and progress', () => {
+    const compiled = render();
+
+    expect(compiled.textContent).toContain('DevOps Engineer learning path');
+    expect(compiled.textContent).toContain('STEP 1');
+    expect(compiled.textContent).toContain('CI/CD Pipelines');
+    expect(compiled.textContent).toContain('Coursera');
+    expect(compiled.textContent).toContain('PAID');
+    expect(compiled.textContent).toContain('14h est.');
+    expect(compiled.textContent).toContain('1 of 2 milestones completed');
+    expect(compiled.textContent).toContain('6h');
+
+    const progressbar = compiled.querySelector('[role="progressbar"]') as HTMLElement;
+    expect(progressbar.getAttribute('aria-valuenow')).toBe('50');
+  });
+
+  it('records milestone completion and refreshes the overall progress', () => {
+    api.setMilestoneCompletion.and.returnValue(
+      of({ ...createCurriculum(), completedMilestones: 2, progressPercentage: 100 })
     );
-  }
 
-  it('renders the unavailable state with a retry action', () => {
-    fixture.detectChanges();
-    httpMock.expectOne(ENDPOINT).flush(unavailable().error, { status: 503, statusText: 'Service Unavailable' });
-    fixture.detectChanges();
+    const compiled = render();
+    const checkboxes = compiled.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
+    const second = checkboxes[1];
+    second.checked = true;
+    second.dispatchEvent(new Event('change'));
 
-    expect(text()).toContain('Recommendation Engine Unavailable');
-    expect(retryButton()).not.toBeNull();
+    expect(api.setMilestoneCompletion).toHaveBeenCalledWith(32, { completed: true });
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('100%');
   });
 
-  it('never shows model provenance while unavailable', () => {
+  it('prevents another milestone save while one is in flight', () => {
+    const pending = new Subject<LearningCurriculum>();
+    api.setMilestoneCompletion.and.returnValue(pending);
+    const compiled = render();
+    const checkboxes = compiled.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
+    checkboxes[0].click();
     fixture.detectChanges();
-    httpMock.expectOne(ENDPOINT).flush(unavailable().error, { status: 503, statusText: 'Service Unavailable' });
+    expect(checkboxes[1].disabled).toBeTrue();
+    fixture.componentInstance.toggleMilestone(32, true);
+    expect(api.setMilestoneCompletion).toHaveBeenCalledTimes(1);
+    pending.next(createCurriculum());
     fixture.detectChanges();
-
-    const html = (fixture.nativeElement as HTMLElement).innerHTML;
-    expect(html).not.toContain('ML_MODEL');
-    expect(html).not.toContain('RULE_ENGINE');
-    expect(html).not.toContain('sha256:');
+    expect(checkboxes[1].disabled).toBeFalse();
   });
 
-  it('never renders substitute course content while unavailable', () => {
-    fixture.detectChanges();
-    httpMock.expectOne(ENDPOINT).flush(unavailable().error, { status: 503, statusText: 'Service Unavailable' });
-    fixture.detectChanges();
-
-    expect(text()).not.toContain('Recommended courses');
-    expect(fixture.componentInstance.courses().length).toBe(0);
-    expect(fixture.componentInstance.provenance()).toBeNull();
-  });
-
-  it('issues a fresh request when retry is clicked', () => {
-    fixture.detectChanges();
-    httpMock.expectOne(ENDPOINT).flush(unavailable().error, { status: 503, statusText: 'Service Unavailable' });
-    fixture.detectChanges();
-
-    retryButton()?.click();
-    fixture.detectChanges();
-
-    const retried = httpMock.expectOne(ENDPOINT);
-    expect(retried.request.method).toBe('POST');
-    retried.flush(readyPayload());
-    fixture.detectChanges();
-
-    expect(text()).toContain('DevOps Fundamentals');
-  });
-
-  it('returns to the normal display once the service recovers', () => {
-    fixture.detectChanges();
-    httpMock.expectOne(ENDPOINT).flush(unavailable().error, { status: 503, statusText: 'Service Unavailable' });
-    fixture.detectChanges();
-    expect(fixture.componentInstance.state().status).toBe('unavailable');
-
-    fixture.componentInstance.retry();
-    httpMock.expectOne(ENDPOINT).flush(readyPayload());
-    fixture.detectChanges();
-
-    expect(fixture.componentInstance.state().status).toBe('ready');
-    expect(text()).toContain('Advancing Women in Tech');
-    expect(text()).toContain('SKILL #1');
-  });
-
-  it('shows provenance only from a real successful response', () => {
-    fixture.detectChanges();
-    httpMock.expectOne(ENDPOINT).flush(readyPayload());
-    fixture.detectChanges();
-
-    expect(fixture.componentInstance.provenance()?.recommendationSource).toBe('ML_MODEL');
-    expect(text()).toContain('ML Recommendation Engine');
-    expect(text()).toContain('sha256:d0aed7c64e68');
-  });
-
-  it('keeps a missing assessment as a business conflict, not an outage', () => {
-    fixture.detectChanges();
-    httpMock.expectOne(ENDPOINT).flush(
-      {
-        status: 409,
-        title: 'Conflict',
-        detail: 'No assessed skill levels exist for learner 7',
-      },
-      { status: 409, statusText: 'Conflict' }
+  it('reports a failed milestone save without dropping the curriculum', () => {
+    api.setMilestoneCompletion.and.returnValue(
+      throwError(() => new HttpErrorResponse({ status: 409 }))
     );
+
+    const compiled = render();
+    const checkboxes = compiled.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
+    const second = checkboxes[1];
+    second.checked = true;
+    second.dispatchEvent(new Event('change'));
     fixture.detectChanges();
 
-    expect(fixture.componentInstance.state().status).toBe('conflict');
-    expect(text()).toContain('Assessment Required');
-    expect(text()).not.toContain('Recommendation Engine Unavailable');
+    const rendered = fixture.nativeElement as HTMLElement;
+    expect(rendered.textContent).toContain('The milestone state could not be saved. Try again.');
+    expect(rendered.textContent).toContain('Milestone state was not saved.');
+    expect(rendered.textContent).toContain('CI/CD Pipelines');
+  });
+
+  it('offers a generation action when no curriculum exists yet', () => {
+    api.generate.and.returnValue(of(createCurriculum()));
+    api.getActive.and.returnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+    fixture = TestBed.createComponent(LearningPathComponent);
+
+    const compiled = render();
+    const generateButton = Array.from(compiled.querySelectorAll('button')).find((button) =>
+      button.textContent?.includes('Generate learning path')
+    );
+    expect(generateButton).toBeDefined();
+
+    generateButton?.click();
+    fixture.detectChanges();
+
+    expect(api.generate).toHaveBeenCalledWith(10);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'DevOps Engineer learning path'
+    );
+  });
+
+  it('renders the empty state when the learner has no active curriculum', () => {
+    api.getActive.and.returnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
+    fixture = TestBed.createComponent(LearningPathComponent);
+
+    const compiled = render();
+
+    expect(compiled.textContent).toContain('No learning path yet');
+    expect(compiled.textContent).toContain('Generate learning path');
+  });
+
+  it('keeps the saved curriculum visible and retries generation after a 503', () => {
+    api.generate.and.returnValues(
+      throwError(() => new HttpErrorResponse({ status: 503, error: { status: 503, detail: 'Engine unavailable' } })),
+      of(createCurriculum())
+    );
+    render();
+    fixture.componentInstance.generate();
+    fixture.detectChanges();
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).toContain('Engine unavailable');
+    expect(compiled.textContent).toContain('CI/CD Pipelines');
+    const retry = Array.from(compiled.querySelectorAll('button')).find((button) =>
+      button.textContent?.includes('Try again')
+    );
+    expect(retry).toBeDefined();
+    retry?.click();
+    fixture.detectChanges();
+    expect(api.generate).toHaveBeenCalledTimes(2);
+    expect(compiled.textContent).not.toContain('Engine unavailable');
+    expect(compiled.textContent).toContain('CI/CD Pipelines');
+  });
+
+  it('shows the actual 409 detail without claiming an assessment is required', () => {
+    api.generate.and.returnValue(throwError(() => new HttpErrorResponse({
+      status: 409, error: { status: 409, detail: 'There is no skill gap to recommend against' },
+    })));
+    render();
+    fixture.componentInstance.generate();
+    fixture.detectChanges();
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).toContain('There is no skill gap to recommend against');
+    expect(compiled.textContent).not.toContain('Assessment Required');
   });
 });

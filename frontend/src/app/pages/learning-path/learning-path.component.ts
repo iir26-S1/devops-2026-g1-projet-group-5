@@ -1,102 +1,209 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
 import { Button } from 'primeng/button';
-import { Skeleton } from 'primeng/skeleton';
-import { Subscription } from 'rxjs';
-import { LearningPathApiService } from '../../shared/data-access/learning-path-api.service';
+import { LearningCurriculumApiService } from '../../shared/data-access/learning-curriculum-api.service';
 import { asProblemDetail } from '../../shared/data-access/problem-detail';
-import { LearningPathResponse, RecommendedCourse } from '../../shared/domain/learning-path.models';
-import { ProvenanceIndicatorComponent } from '../../shared/domain/provenance-indicator/provenance-indicator.component';
-import { EmptyStateComponent } from '../../shared/ui/empty-state/empty-state.component';
-import { ErrorStateComponent } from '../../shared/ui/error-state/error-state.component';
+import {
+  CurriculumMilestone,
+  LearningCurriculum,
+} from '../../shared/domain/learning-curriculum.models';
+import {
+  LearningMilestoneComponent,
+  LearningMilestoneData,
+  LearningResourceItem,
+} from '../../shared/domain/learning-milestone/learning-milestone.component';
 
 export type LearningPathState =
-  | { status: 'loading' }
-  | { status: 'ready'; path: LearningPathResponse }
-  | { status: 'unavailable'; message: string }
-  | { status: 'conflict'; message: string }
-  | { status: 'error'; message: string; statusCode?: number };
+  | { readonly status: 'loading' }
+  | { readonly status: 'empty' }
+  | { readonly status: 'forbidden' }
+  | { readonly status: 'error'; readonly message: string; readonly statusCode?: number }
+  | { readonly status: 'ready'; readonly curriculum: LearningCurriculum };
 
-const DEFAULT_MAX_RECOMMENDATIONS = 5;
+type MilestoneToggle = 'toggling' | 'failed';
+type GenerationError = { message: string; unavailable: boolean };
 
 @Component({
   selector: 'app-learning-path',
   standalone: true,
-  imports: [Button, Skeleton, EmptyStateComponent, ErrorStateComponent, ProvenanceIndicatorComponent],
+  imports: [RouterLink, Button, LearningMilestoneComponent],
   templateUrl: './learning-path.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LearningPathComponent {
-  private readonly api = inject(LearningPathApiService);
+  private readonly api = inject(LearningCurriculumApiService);
   private readonly destroyRef = inject(DestroyRef);
-  private activeLoad?: Subscription;
 
   readonly state = signal<LearningPathState>({ status: 'loading' });
+  readonly milestoneStates = signal<ReadonlyMap<number, MilestoneToggle>>(new Map());
+  readonly toggleError = signal<string | null>(null);
+  readonly generating = signal(false);
+  readonly generateError = signal<GenerationError | null>(null);
 
-  /**
-   * Provenance is derived only from a successful response. The unavailable state exposes nothing, so
-   * the UI can never display ML_MODEL or RULE_ENGINE while the service is down.
-   */
-  readonly provenance = computed(() => {
+  readonly milestones = computed<readonly LearningMilestoneData[]>(() => {
     const current = this.state();
-    return current.status === 'ready' ? current.path : null;
+    return current.status === 'ready' ? current.curriculum.milestones.map(toMilestoneData) : [];
   });
 
-  readonly courses = computed<readonly RecommendedCourse[]>(() => {
+  readonly completedMilestones = computed<number>(() => {
     const current = this.state();
-    return current.status === 'ready' ? current.path.recommendations : [];
+    return current.status === 'ready' ? current.curriculum.completedMilestones : 0;
+  });
+
+  readonly progressPercentage = computed<number>(() => {
+    const current = this.state();
+    return current.status === 'ready' ? current.curriculum.progressPercentage : 0;
+  });
+
+  readonly remainingHours = computed<number>(() => {
+    const current = this.state();
+    if (current.status !== 'ready') {
+      return 0;
+    }
+    return current.curriculum.milestones
+      .filter((milestone) => !milestone.completed)
+      .reduce((total, milestone) => total + milestone.estimatedHours, 0);
+  });
+
+  readonly progressLabel = computed<string>(() => {
+    const current = this.state();
+    if (current.status !== 'ready') {
+      return '';
+    }
+    const { completedMilestones: completed, totalMilestones: total } = current.curriculum;
+    return `${completed} of ${total} milestones completed`;
   });
 
   constructor() {
     this.load();
   }
 
-  load(): void {
-    this.activeLoad?.unsubscribe();
-    this.state.set({ status: 'loading' });
-
-    this.activeLoad = this.api
-      .requestLearningPath(DEFAULT_MAX_RECOMMENDATIONS)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (path) => this.state.set({ status: 'ready', path }),
-        error: (error: unknown) => this.state.set(this.toFailureState(error)),
-      });
+  isToggling(milestoneId: number): boolean {
+    return this.milestoneStates().get(milestoneId) === 'toggling';
   }
 
-  retry(): void {
+  hasFailed(milestoneId: number): boolean {
+    return this.milestoneStates().get(milestoneId) === 'failed';
+  }
+
+  reload(): void {
     this.load();
   }
 
-  private toFailureState(error: unknown): LearningPathState {
-    const problem = error instanceof HttpErrorResponse ? asProblemDetail(error.error) : null;
-
-    if (LearningPathApiService.isUnavailable(error)) {
-      return {
-        status: 'unavailable',
-        message:
-          problem?.detail ??
-          'The recommendation engine is currently unavailable. Please retry later.',
-      };
+  generate(): void {
+    if (this.generating() || this.milestoneStates().size > 0) {
+      return;
     }
-
-    if (error instanceof HttpErrorResponse && error.status === 409) {
-      return {
-        status: 'conflict',
-        message:
-          problem?.detail ??
-          'Complete an assessment for your target profession before requesting a learning path.',
-      };
-    }
-
-    const statusCode = error instanceof HttpErrorResponse ? error.status : undefined;
-    return {
-      status: 'error',
-      statusCode,
-      message:
-        problem?.detail ??
-        'The learning path could not be loaded. Verify your connection and try again.',
-    };
+    this.generating.set(true);
+    this.generateError.set(null);
+    this.api
+      .generate(10)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (curriculum) => {
+          this.generating.set(false);
+          this.milestoneStates.set(new Map());
+          this.state.set({ status: 'ready', curriculum });
+        },
+        error: (error: unknown) => {
+          this.generating.set(false);
+          this.generateError.set({
+            message: problemMessage(error, 'Your learning path could not be generated. Try again.'),
+            unavailable: error instanceof HttpErrorResponse && error.status === 503,
+          });
+        },
+      });
   }
+
+  toggleMilestone(milestoneId: number, completed: boolean): void {
+    if (this.generating() || this.milestoneStates().size > 0) {
+      return;
+    }
+    this.markMilestone(milestoneId, 'toggling');
+    this.api
+      .setMilestoneCompletion(milestoneId, { completed })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (curriculum) => {
+          this.milestoneStates.set(new Map());
+          this.toggleError.set(null);
+          this.state.set({ status: 'ready', curriculum });
+        },
+        error: (error: unknown) => {
+          this.markMilestone(milestoneId, 'failed');
+          this.toggleError.set(
+            problemMessage(error, 'The milestone state could not be saved. Try again.')
+          );
+        },
+      });
+  }
+
+  dismissToggleError(): void {
+    this.toggleError.set(null);
+    this.milestoneStates.set(new Map());
+  }
+
+  private load(): void {
+    this.state.set({ status: 'loading' });
+    this.toggleError.set(null);
+    this.api
+      .getActive()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (curriculum) => this.state.set({ status: 'ready', curriculum }),
+        error: (error: unknown) => {
+          if (error instanceof HttpErrorResponse && error.status === 404) {
+            this.state.set({ status: 'empty' });
+            return;
+          }
+          if (error instanceof HttpErrorResponse && error.status === 403) {
+            this.state.set({ status: 'forbidden' });
+            return;
+          }
+          this.state.set({
+            status: 'error',
+            statusCode: error instanceof HttpErrorResponse ? error.status : undefined,
+            message: problemMessage(
+              error,
+              'Your learning path could not be loaded. Check your connection and try again.'
+            ),
+          });
+        },
+      });
+  }
+
+  private markMilestone(milestoneId: number, kind: MilestoneToggle): void {
+    this.milestoneStates.update((states) => new Map(states).set(milestoneId, kind));
+  }
+}
+
+function toMilestoneData(milestone: CurriculumMilestone): LearningMilestoneData {
+  return {
+    competencyId: milestone.milestoneId,
+    competencyName: milestone.targetSkillName,
+    targetLevel: milestone.targetLevel,
+    observedLevel: milestone.observedLevel,
+    resources: [toResourceItem(milestone)],
+    step: milestone.order,
+  };
+}
+
+function toResourceItem(milestone: CurriculumMilestone): LearningResourceItem {
+  return {
+    courseId: String(milestone.milestoneId),
+    title: milestone.title,
+    provider: milestone.provider,
+    url: milestone.resourceUrl,
+    difficulty: milestone.difficulty,
+    access: milestone.accessBadge,
+    durationHours: milestone.estimatedHours,
+    completed: milestone.completed,
+  };
+}
+
+function problemMessage(error: unknown, fallback: string): string {
+  const problem = error instanceof HttpErrorResponse ? asProblemDetail(error.error) : null;
+  return problem?.detail ?? fallback;
 }

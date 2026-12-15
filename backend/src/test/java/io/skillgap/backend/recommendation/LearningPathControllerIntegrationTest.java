@@ -120,7 +120,8 @@ class LearningPathControllerIntegrationTest {
         return new MlLearningPathResponse(
                 Math.toIntExact(learnerId), "ML_MODEL", "ONLINE", "sha256:d0aed7c64e68",
                 List.of(new MlCourseRecommendation(
-                        "2", "DevOps Fundamentals", "Advancing Women in Tech", 1, 10, "BEGINNER", 0.6471)));
+                        "2", "DevOps Fundamentals", "Advancing Women in Tech", 1, 10, "BEGINNER", 0.6471,
+                        List.of("Docker"))));
     }
 
     private void givenAssessmentAt(int currentLevel) {
@@ -254,14 +255,16 @@ class LearningPathControllerIntegrationTest {
     }
 
     @Test
-    void adminHasNoTargetJobAndGetsConflict() throws Exception {
+    void adminWithoutLearnerRoleIsForbidden() throws Exception {
         String token = jwtTokenService.createToken(admin);
 
         mockMvc.perform(post(ENDPOINT)
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(BODY))
-                .andExpect(status().isConflict());
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(403));
 
         verifyNoInteractions(mlInferenceClient);
         verifyNoInteractions(skillLevelProvider);
@@ -282,6 +285,27 @@ class LearningPathControllerIntegrationTest {
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.status").value(503))
                 .andExpect(jsonPath("$.title").value("Service Unavailable"));
+    }
+
+    @Test
+    void invalidRecommendationPayloadReturns503InsteadOfSuccess() throws Exception {
+        givenAssessmentAt(2);
+        String token = jwtTokenService.createToken(learner);
+        List<MlLearningPathResponse> invalidResponses = List.of(
+                new MlLearningPathResponse(learner.getId().intValue(), "ML_MODEL", "ONLINE", "v1", null),
+                new MlLearningPathResponse(learner.getId().intValue(), "RULE_ENGINE", "ONLINE", "v1", List.of()),
+                new MlLearningPathResponse(learner.getId().intValue(), "ML_MODEL", "UNAVAILABLE", "v1", List.of()),
+                new MlLearningPathResponse(learner.getId().intValue(), "ML_MODEL", "ONLINE", " ", List.of()));
+        for (MlLearningPathResponse response : invalidResponses) {
+            when(mlInferenceClient.recommendLearningPath(any())).thenReturn(response);
+            mockMvc.perform(post(ENDPOINT)
+                            .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(BODY))
+                    .andExpect(status().isServiceUnavailable())
+                    .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                    .andExpect(jsonPath("$.recommendations").doesNotExist());
+        }
     }
 
     @Test

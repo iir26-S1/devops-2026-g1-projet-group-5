@@ -90,6 +90,12 @@ export const routes: Routes = [
       import('./pages/jobs/jobs-catalog.component').then((m) => m.JobsCatalogComponent),
   },
   {
+    path: 'learning-path',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./pages/learning-path/learning-path.component').then((m) => m.LearningPathComponent),
+  },
+  {
     path: 'jobs/:id',
     loadComponent: () =>
       import('./pages/jobs/job-detail.component').then((m) => m.JobDetailComponent),

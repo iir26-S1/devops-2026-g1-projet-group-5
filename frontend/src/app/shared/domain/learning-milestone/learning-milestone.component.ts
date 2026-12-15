@@ -10,7 +10,8 @@ export interface LearningResourceItem {
   readonly provider: string;
   readonly url: string;
   readonly difficulty: 'BEGINNER' | 'INTERMEDIATE' | 'ADVANCED';
-  readonly access?: 'FREE' | 'OPEN_ACCESS' | 'PAID';
+  readonly access?: 'FREE' | 'OPEN_ACCESS' | 'PAID' | 'SUBSCRIPTION';
+  readonly durationHours?: number;
   readonly completed: boolean;
 }
 
@@ -21,6 +22,8 @@ export interface LearningMilestoneData {
   readonly observedLevel?: ObservedLevel;
   readonly prerequisiteFor?: readonly string[];
   readonly resources: readonly LearningResourceItem[];
+  readonly step?: number;
+  readonly resourceId?: number;
 }
 
 @Component({
@@ -33,9 +36,16 @@ export interface LearningMilestoneData {
       <!-- Milestone Header -->
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3 border-b border-surface-200">
         <div class="flex flex-col gap-1">
-          <h3 class="text-sm font-semibold text-surface-900 leading-tight">
-            {{ milestone().competencyName }}
-          </h3>
+          <div class="flex flex-wrap items-baseline gap-2">
+            @if (milestone().step !== undefined) {
+              <span class="font-mono text-xs font-semibold text-surface-500">
+                STEP {{ milestone().step }}
+              </span>
+            }
+            <h3 class="text-sm font-semibold text-surface-900 leading-tight m-0">
+              {{ milestone().competencyName }}
+            </h3>
+          </div>
           @if (milestone().prerequisiteFor && milestone().prerequisiteFor!.length > 0) {
             <div class="flex items-center gap-1.5 flex-wrap">
               <span class="text-surface-500 font-mono text-xs">Prerequisite for:</span>
@@ -85,6 +95,7 @@ export interface LearningMilestoneData {
                     type="checkbox"
                     [id]="getResourceCheckboxId(resource.courseId)"
                     [checked]="resource.completed"
+                    [disabled]="disabled()"
                     (change)="onToggle(resource.courseId, $event)"
                     [attr.aria-label]="'Mark ' + resource.title + ' from ' + resource.provider + ' as completed'"
                     class="mt-0.5 shrink-0 rounded-xs border-surface-300 text-primary focus:ring-1 focus:ring-primary cursor-pointer" />
@@ -108,6 +119,12 @@ export interface LearningMilestoneData {
                   <span class="inline-flex items-center px-1.5 py-0.5 rounded-xs border border-surface-200 bg-surface-50 text-surface-600 font-mono text-xs">
                     {{ resource.difficulty }}
                   </span>
+
+                  @if (resource.durationHours !== undefined) {
+                    <span class="inline-flex items-center px-1.5 py-0.5 rounded-xs border border-surface-200 bg-surface-50 text-surface-600 font-mono text-xs">
+                      {{ resource.durationHours }}h est.
+                    </span>
+                  }
 
                   @if (resource.access) {
                     <span class="inline-flex items-center px-1.5 py-0.5 rounded-xs border border-surface-200 bg-surface-50 text-surface-600 font-mono text-xs">
@@ -136,6 +153,7 @@ export interface LearningMilestoneData {
 })
 export class LearningMilestoneComponent {
   readonly milestone = input.required<LearningMilestoneData>();
+  readonly disabled = input(false);
   readonly resourceToggle = output<{ courseId: string; completed: boolean }>();
 
   getResourceCheckboxId(courseId: string): string {
@@ -144,9 +162,11 @@ export class LearningMilestoneComponent {
 
   onToggle(courseId: string, event: Event): void {
     const inputEl = event.target as HTMLInputElement;
+    const completed = inputEl.checked;
+    inputEl.checked = !completed;
     this.resourceToggle.emit({
       courseId,
-      completed: inputEl.checked
+      completed
     });
   }
 }

@@ -10,6 +10,18 @@ from model_provenance import ModelProvenance, build_provenance
 from recommendation_features import FeatureConstructionError, SkillLevel, build_feature_vector
 from schemas import CourseRecommendation, LearningPathRequest, LearningPathResponse
 
+def _catalog_skill_names(course: dict[str, Any]) -> list[str]:
+    """Competency names the catalog declares for a course, in catalog order."""
+
+    raw = str(course.get("target_skills") or "")
+    names: list[str] = []
+    for part in raw.split(";"):
+        name = part.strip()
+        if name and name not in names:
+            names.append(name)
+    return names
+
+
 def _provenance_record() -> dict[str, str]:
     """Live provenance for this response, derived from the active session and artifact."""
 
@@ -154,6 +166,7 @@ async def recommend_learning_path(request: LearningPathRequest) -> LearningPathR
             estimatedHours=int(course.get("estimated_hours", 10)),
             difficulty=course.get("difficulty", "INTERMEDIATE"),
             confidenceScore=round(scores[idx], 4),
+            targetSkills=_catalog_skill_names(course),
         ))
 
     scored_courses.sort(key=lambda x: x.confidenceScore, reverse=True)

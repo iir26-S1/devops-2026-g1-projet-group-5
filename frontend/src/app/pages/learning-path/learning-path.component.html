@@ -1,129 +1,207 @@
-<section class="max-w-ledger mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 text-surface-900">
+<div class="min-h-[calc(100vh-140px)] bg-surface-50 text-surface-900">
   @let current = state();
 
-  <header class="mb-6 flex flex-col gap-1.5">
-    <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-surface-900 font-sans m-0">
-      Learning path
-    </h1>
-    <p class="text-[11px] font-mono font-medium uppercase tracking-wide text-surface-500 m-0">
-      PERSONALIZED RECOMMENDATIONS FOR YOUR TARGET PROFESSION
-    </p>
-  </header>
-
-  @if (current.status === 'loading') {
-    <div
-      class="border-y border-surface-200 bg-surface-0 px-4 sm:px-6 py-6 flex flex-col gap-4"
-      role="status"
-      aria-live="polite">
-      <span class="sr-only">Loading learning recommendations...</span>
-      <div class="flex flex-col gap-2" aria-hidden="true">
-        <p-skeleton width="16rem" height="1.5rem" borderRadius="3px"></p-skeleton>
-        <p-skeleton width="24rem" height="0.75rem" borderRadius="2px"></p-skeleton>
+  @if (current.status === 'forbidden') {
+    <main class="mx-auto flex max-w-3xl flex-col gap-5 px-5 py-12 sm:px-8 sm:py-16">
+      <section class="border border-surface-200 bg-surface-0 p-5" role="alert">
+        <h1 class="m-0 text-lg font-semibold text-surface-900">Learning path unavailable for this account</h1>
+        <p class="m-0 mt-2 text-sm leading-6 text-surface-700">
+          Learning curricula are reserved for learner accounts. Sign in with a learner profile to follow
+          an ordered roadmap.        </p>
+      </section>
+    </main>
+  } @else if (current.status === 'empty') {
+    <main class="mx-auto flex max-w-3xl flex-col gap-6 px-5 py-12 sm:px-8 sm:py-16" aria-labelledby="learning-path-heading">
+      <div class="flex flex-col gap-3 border-b border-surface-200 pb-6">
+        <span class="font-mono text-xs font-semibold uppercase tracking-wider text-primary">Learning Curriculum</span>
+        <h1 id="learning-path-heading" class="m-0 text-3xl font-bold tracking-tight text-surface-900">
+          No learning path yet
+        </h1>
+        <p class="m-0 max-w-2xl text-sm leading-6 text-surface-600">
+          Your curriculum is built from the competency gaps measured by your assessment. Complete an
+          assessment for your target profession, then generate the ordered roadmap of learning resources.
+        </p>
       </div>
-      @for (row of [1, 2, 3]; track row) {
-        <p-skeleton height="3rem" borderRadius="3px"></p-skeleton>
-      }
-    </div>
-  } @else if (current.status === 'unavailable') {
-    <app-error-state
-      title="Recommendation Engine Unavailable"
-      [message]="current.message"
-      actionLabel="Try again"
-      (retry)="retry()">
-    </app-error-state>
 
-    <p class="mt-4 text-[13px] text-surface-600 font-sans leading-relaxed max-w-2xl">
-      No recommendations are shown while the engine is unavailable, because displaying substitute
-      results would misrepresent them as model output. Retrying requests fresh recommendations as
-      soon as the engine recovers.
-    </p>
-  } @else if (current.status === 'conflict') {
-    <app-empty-state
-      title="Assessment Required"
-      [description]="current.message"
-      icon="pi pi-check-circle">
-      <div action>
+      <div class="flex flex-col gap-3 sm:flex-row">
+        <a routerLink="/assessments/start" class="no-underline">
+          <p-button
+            label="Start assessment"
+            icon="pi pi-check-circle"
+            severity="secondary"
+            [outlined]="true"
+            styleClass="min-h-11 rounded-sm font-sans">
+          </p-button>
+        </a>
         <p-button
-          label="Retry"
-          icon="pi pi-refresh"
-          severity="secondary"
-          size="small"
-          styleClass="rounded-sm font-sans"
-          (onClick)="retry()">
+          label="Generate learning path"
+          icon="pi pi-compass"
+          severity="primary"
+          [loading]="generating()"
+          [disabled]="generating() || milestoneStates().size > 0"
+          (onClick)="generate()"
+          styleClass="min-h-11 rounded-sm font-sans">
         </p-button>
       </div>
-    </app-empty-state>
-  } @else if (current.status === 'error') {
-    <app-error-state
-      title="Learning Path Unavailable"
-      [message]="current.message"
-      [statusCode]="current.statusCode"
-      actionLabel="Try again"
-      (retry)="retry()">
-    </app-error-state>
-  } @else if (current.status === 'ready') {
-    @let path = current.path;
 
-    <section
-      aria-label="Recommendation provenance"
-      class="border border-primary bg-surface-0 rounded-sm px-4 py-3.5 flex flex-col gap-2">
-      <app-provenance-indicator
-        [source]="path.recommendationSource"
-        [modelStatus]="path.modelStatus"
-        [modelVersion]="path.modelVersion">
-      </app-provenance-indicator>
-      <p class="text-[13px] text-surface-600 font-sans leading-relaxed m-0">
-        These courses were produced by the recommendation model for your assessed skill gaps.
-      </p>
-    </section>
-
-    <section aria-labelledby="courses-heading" class="mt-6 flex flex-col gap-4">
-      <div class="flex items-baseline justify-between gap-2 flex-wrap">
-        <h2 id="courses-heading" class="text-lg font-semibold tracking-tight text-surface-900 font-sans m-0">
-          Recommended courses
-        </h2>
-        <span class="text-xs font-mono text-surface-500">
-          Ordered by model confidence
-        </span>
-      </div>
-
-      @if (courses().length === 0) {
-        <app-empty-state
-          title="No Courses Available"
-          description="The model returned no recommendations for your current skill gaps."
-          icon="pi pi-compass">
-        </app-empty-state>
-      } @else {
-        <div class="border-y border-surface-200 divide-y divide-surface-200 bg-surface-0">
-          @for (course of courses(); track course.courseId) {
-            <article class="px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div class="flex flex-col gap-1 min-w-0">
-                <h3 class="text-sm sm:text-base font-semibold text-surface-900 font-sans m-0">
-                  {{ course.title }}
-                </h3>
-                <p class="text-xs text-surface-500 font-mono m-0">
-                  {{ course.provider }} · {{ course.difficulty }} · {{ course.estimatedHours }} h
-                </p>
-              </div>
-              <span class="text-[11px] font-mono font-medium uppercase tracking-wide text-surface-500 shrink-0">
-                SKILL #{{ course.targetSkillId }} · {{ (course.confidenceScore * 100).toFixed(0) }}% CONFIDENCE
-              </span>
-            </article>
+      @if (generateError(); as error) {
+        <div class="border border-red-200 bg-surface-0 px-3 py-2 text-sm text-red-700" role="alert">
+          <p class="m-0">{{ error.message }}</p>
+          @if (error.unavailable) {
+            <p-button label="Try again" icon="pi pi-refresh" severity="secondary" [text]="true"
+              [disabled]="generating()" (onClick)="generate()"></p-button>
           }
         </div>
       }
-    </section>
+    </main>
+  } @else if (current.status === 'error') {
+    <main class="mx-auto flex max-w-3xl flex-col gap-5 px-5 py-12 sm:px-8 sm:py-16">
+      <section class="border border-red-200 bg-surface-0 p-5" role="alert">
+        <h1 class="m-0 text-lg font-semibold text-surface-900">Learning path unavailable</h1>
+        <p class="mb-5 mt-2 text-sm leading-6 text-surface-700">{{ current.message }}</p>
+        <div class="flex flex-wrap gap-3">
+          <p-button
+            label="Try again"
+            icon="pi pi-refresh"
+            severity="secondary"
+            [outlined]="true"
+            [disabled]="generating() || milestoneStates().size > 0"
+            (onClick)="reload()"
+            styleClass="min-h-11 rounded-sm font-sans">
+          </p-button>
+          <a routerLink="/dashboard" class="no-underline">
+            <p-button
+              label="Return to dashboard"
+              severity="secondary"
+              styleClass="min-h-11 rounded-sm font-sans">
+            </p-button>
+          </a>
+        </div>
+      </section>
+    </main>
+  } @else if (current.status === 'loading') {
+    <main class="mx-auto flex max-w-3xl flex-col gap-5 px-5 py-12 sm:px-8 sm:py-16" role="status" aria-live="polite">
+      <h1 class="m-0 text-3xl font-bold tracking-tight text-surface-900">Loading your learning path</h1>
+      <p class="m-0 text-sm leading-6 text-surface-600">
+        Reading your curriculum snapshot and milestone completion.
+      </p>
+      <div class="h-20 animate-pulse border-y border-surface-200 bg-surface-0"></div>
+      <div class="h-32 animate-pulse border-y border-surface-200 bg-surface-0"></div>
+    </main>
+  } @else {
+    @let curriculum = current.curriculum;
+    <main class="mx-auto flex max-w-4xl flex-col gap-8 px-5 py-10 sm:px-8 sm:py-14">
+      <header class="grid gap-6 border-b border-surface-200 pb-8 lg:grid-cols-[1fr_18rem] lg:items-end">
+        <div class="flex flex-col gap-3">
+          <span class="font-mono text-xs font-semibold uppercase tracking-wider text-primary">
+            {{ curriculum.recommendationSource === 'ML_MODEL' ? 'Model ordered' : 'Rule ordered' }} ·
+            {{ curriculum.modelStatus === 'ONLINE' ? 'Model online at generation' : 'Snapshot' }}
+          </span>
+          <h1 class="m-0 text-3xl font-bold tracking-tight text-surface-900 sm:text-4xl">
+            {{ curriculum.targetJobTitle }} learning path
+          </h1>
+          <p class="m-0 max-w-2xl text-sm leading-6 text-surface-600">
+            Milestones are ordered by difficulty, competency and resource title.
+            Mark a milestone complete to update your overall progress.
+          </p>
+        </div>
 
-    <footer class="mt-6 flex items-center justify-end">
-      <p-button
-        label="Refresh recommendations"
-        icon="pi pi-refresh"
-        severity="secondary"
-        size="small"
-        [outlined]="true"
-        styleClass="rounded-sm font-sans"
-        (onClick)="retry()">
-      </p-button>
-    </footer>
+        <dl class="m-0 grid grid-cols-2 gap-4 font-mono text-xs">
+          <div class="flex flex-col gap-1 border-l border-surface-200 pl-3">
+            <dt class="uppercase tracking-wider text-surface-500">Progress</dt>
+            <dd class="m-0 text-2xl font-bold text-surface-900">{{ progressPercentage() }}%</dd>
+          </div>
+          <div class="flex flex-col gap-1 border-l border-surface-200 pl-3">
+            <dt class="uppercase tracking-wider text-surface-500">Hours left</dt>
+            <dd class="m-0 text-2xl font-bold text-surface-900">{{ remainingHours() }}h</dd>
+          </div>
+        </dl>
+      </header>
+
+      <section class="flex flex-col gap-2" aria-label="Curriculum progress">
+        <div class="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
+          <span class="font-mono text-xs font-medium text-surface-900">{{ progressLabel() }}</span>
+          <span class="font-mono text-xs text-surface-500">
+            Generated {{ curriculum.generatedAt }}
+          </span>
+        </div>
+        <div
+          role="progressbar"
+          [attr.aria-valuenow]="progressPercentage()"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          [attr.aria-valuetext]="progressLabel()"
+          class="h-1.5 w-full overflow-hidden rounded-xs bg-surface-100">
+          <div class="h-full bg-primary transition-all duration-300" [style.width.%]="progressPercentage()"></div>
+        </div>
+      </section>
+
+      @if (toggleError()) {
+        <div class="flex flex-wrap items-center justify-between gap-3 border border-red-200 bg-surface-0 px-3 py-2" role="alert">
+          <span class="text-sm text-red-700">{{ toggleError() }}</span>
+          <p-button
+            label="Dismiss"
+            severity="secondary"
+            size="small"
+            [text]="true"
+            (onClick)="dismissToggleError()"
+            styleClass="rounded-sm font-sans">
+          </p-button>
+        </div>
+      }
+
+      <ol class="m-0 flex list-none flex-col gap-4 p-0">
+        @for (milestone of milestones(); track milestone.competencyId) {
+          <li class="flex flex-col gap-1">
+            <app-learning-milestone
+              [milestone]="milestone"
+              [disabled]="generating() || milestoneStates().size > 0"
+              (resourceToggle)="toggleMilestone(milestone.competencyId, $event.completed)">
+            </app-learning-milestone>
+            @if (isToggling(milestone.competencyId)) {
+              <span class="font-mono text-xs text-surface-500" role="status">Saving milestone state...</span>
+            } @else if (hasFailed(milestone.competencyId)) {
+              <span class="font-mono text-xs text-red-700" role="alert">Milestone state was not saved.</span>
+            }
+          </li>
+        }
+      </ol>
+
+      <footer class="flex flex-col gap-3 border-t border-surface-200 pt-5 sm:flex-row sm:items-center sm:justify-between">
+        <p class="m-0 text-xs leading-5 text-surface-600">
+          Regenerating supersedes this curriculum and keeps completed milestones for the same profession.
+        </p>
+        <div class="flex flex-wrap gap-3">
+          <p-button
+            label="Refresh"
+            icon="pi pi-refresh"
+            severity="secondary"
+            [outlined]="true"
+            [disabled]="generating() || milestoneStates().size > 0"
+            (onClick)="reload()"
+            styleClass="min-h-11 rounded-sm font-sans">
+          </p-button>
+          <p-button
+            label="Regenerate path"
+            icon="pi pi-compass"
+            severity="primary"
+            [loading]="generating()"
+            [disabled]="generating() || milestoneStates().size > 0"
+            (onClick)="generate()"
+            styleClass="min-h-11 rounded-sm font-sans">
+          </p-button>
+        </div>
+      </footer>
+
+      @if (generateError(); as error) {
+        <div class="border border-red-200 bg-surface-0 px-3 py-2 text-sm text-red-700" role="alert">
+          <p class="m-0">{{ error.message }}</p>
+          @if (error.unavailable) {
+            <p-button label="Try again" icon="pi pi-refresh" severity="secondary" [text]="true"
+              [disabled]="generating() || milestoneStates().size > 0" (onClick)="generate()"></p-button>
+          }
+        </div>
+      }
+    </main>
   }
-</section>
+</div>

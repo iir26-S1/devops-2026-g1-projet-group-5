@@ -6,6 +6,7 @@ import io.skillgap.backend.authentication.service.AuthenticationFailedException;
 import io.skillgap.backend.framework.domain.JobSkillRequirement;
 import io.skillgap.backend.framework.repository.RequirementRepository;
 import io.skillgap.backend.recommendation.client.MlInferenceClient;
+import io.skillgap.backend.recommendation.client.MlServiceUnavailableException;
 import io.skillgap.backend.recommendation.client.dto.MlCourseRecommendation;
 import io.skillgap.backend.recommendation.client.dto.MlGapPredictionRequest;
 import io.skillgap.backend.recommendation.client.dto.MlGapPredictionResponse;
@@ -27,11 +28,9 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-@Slf4j
 @Service
 @RequiredArgsConstructor
 public class LearningPathService {
@@ -82,6 +81,12 @@ public class LearningPathService {
                 request.maxRecommendations());
 
         MlLearningPathResponse mlResponse = mlInferenceClient.recommendLearningPath(mlRequest);
+        if (mlResponse == null || !"ML_MODEL".equals(mlResponse.recommendationSource())
+                || !"ONLINE".equals(mlResponse.modelStatus())
+                || mlResponse.modelVersion() == null || mlResponse.modelVersion().isBlank()
+                || mlResponse.recommendations() == null) {
+            throw new MlServiceUnavailableException("ML service returned an invalid recommendation response");
+        }
 
         return new LearningPathResponse(
                 learner.getId(),
@@ -215,10 +220,6 @@ public class LearningPathService {
     }
 
     private List<RecommendedCourseResponse> toRecommendedCourses(List<MlCourseRecommendation> recommendations) {
-        if (recommendations == null) {
-            log.error("ML service returned a null recommendations list");
-            return List.of();
-        }
         return recommendations.stream()
                 .map(course -> new RecommendedCourseResponse(
                         course.courseId(),
@@ -227,7 +228,8 @@ public class LearningPathService {
                         course.targetSkillId() == null ? null : course.targetSkillId().longValue(),
                         course.estimatedHours(),
                         course.difficulty(),
-                        course.confidenceScore()))
+                        course.confidenceScore(),
+                        course.targetSkills() == null ? List.of() : List.copyOf(course.targetSkills())))
                 .toList();
     }
 }
