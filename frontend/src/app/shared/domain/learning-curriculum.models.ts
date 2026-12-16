@@ -23,6 +23,7 @@ export interface CurriculumMilestone {
   readonly observedLevel: CompetencyLevel | null;
   readonly targetLevel: CompetencyLevel;
   readonly completed: boolean;
+  readonly completedAt: string | null;
 }
 
 export interface LearningCurriculum {
