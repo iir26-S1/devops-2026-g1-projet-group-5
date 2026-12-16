@@ -38,6 +38,7 @@ describe('LearningPathComponent', () => {
         observedLevel: 1,
         targetLevel: 4,
         completed: true,
+        completedAt: '2026-12-15T18:42:07Z',
       },
       {
         milestoneId: 32,
@@ -54,6 +55,7 @@ describe('LearningPathComponent', () => {
         observedLevel: null,
         targetLevel: 3,
         completed: false,
+        completedAt: null,
       },
     ],
   };
@@ -94,6 +96,33 @@ describe('LearningPathComponent', () => {
 
     const progressbar = compiled.querySelector('[role="progressbar"]') as HTMLElement;
     expect(progressbar.getAttribute('aria-valuenow')).toBe('50');
+  });
+
+  it('shows the most recent completion date so progress survives a new session', () => {
+    const compiled = render();
+
+    expect(compiled.textContent).toContain('Last completed 2026-12-15');
+    expect(compiled.textContent).toContain('1 of 2 milestones completed');
+  });
+
+  it('omits the completion date when no milestone is completed', () => {
+    api.getActive.and.returnValue(
+      of({
+        ...createCurriculum(),
+        completedMilestones: 0,
+        progressPercentage: 0,
+        milestones: [
+          { ...createCurriculum().milestones[0], completed: false, completedAt: null },
+          createCurriculum().milestones[1],
+        ],
+      })
+    );
+    const localFixture = TestBed.createComponent(LearningPathComponent);
+    localFixture.detectChanges();
+    const compiled = localFixture.nativeElement as HTMLElement;
+
+    expect(compiled.textContent).not.toContain('Last completed');
+    expect(compiled.textContent).toContain('0 of 2 milestones completed');
   });
 
   it('records milestone completion and refreshes the overall progress', () => {

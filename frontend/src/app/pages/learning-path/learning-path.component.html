@@ -122,6 +122,9 @@
         <div class="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
           <span class="font-mono text-xs font-medium text-surface-900">{{ progressLabel() }}</span>
           <span class="font-mono text-xs text-surface-500">
+            @if (lastCompletionLabel(); as lastCompletion) {
+              Last completed {{ lastCompletion }} ·
+            }
             Generated {{ curriculum.generatedAt }}
           </span>
         </div>

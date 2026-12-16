@@ -76,6 +76,21 @@ export class LearningPathComponent {
     return `${completed} of ${total} milestones completed`;
   });
 
+  readonly lastCompletionLabel = computed<string | null>(() => {
+    const current = this.state();
+    if (current.status !== 'ready') {
+      return null;
+    }
+    const completions = current.curriculum.milestones
+      .map((milestone) => milestone.completedAt)
+      .filter((value): value is string => value !== null)
+      .sort();
+    if (completions.length === 0) {
+      return null;
+    }
+    return formatCompletionDate(completions[completions.length - 1]);
+  });
+
   constructor() {
     this.load();
   }
@@ -206,4 +221,12 @@ function toResourceItem(milestone: CurriculumMilestone): LearningResourceItem {
 function problemMessage(error: unknown, fallback: string): string {
   const problem = error instanceof HttpErrorResponse ? asProblemDetail(error.error) : null;
   return problem?.detail ?? fallback;
+}
+
+function formatCompletionDate(value: string): string {
+  const parsed = new Date(value);
+  if (!Number.isFinite(parsed.getTime())) {
+    return value;
+  }
+  return parsed.toISOString().slice(0, 10);
 }
