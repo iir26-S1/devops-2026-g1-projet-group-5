@@ -59,6 +59,21 @@ development only; production deployments should activate a production profile.
 
 See the README in [datasets](datasets/README.md) for dataset conventions.
 
+### CI test and coverage reports
+
+The GitHub Actions CI workflow uploads test reports for the components selected by
+its path filters. Open a CI run and download the corresponding `*-test-reports`
+artifact. Backend reports include Surefire results and JaCoCo coverage; frontend
+reports include JUnit results and HTML/LCOV coverage. ML service, MLOps and model
+evaluation reports include JUnit results and HTML/XML coverage. Upload steps run
+after test failures when report files were produced. A job skipped by its path
+filter does not produce an artifact.
+
+Backend SonarQube Cloud analysis uses the repository `SONAR_TOKEN` secret and
+the `SONAR_ORGANIZATION` and `SONAR_PROJECT_KEY` variables. The latest analysis
+can be inspected in the team's [SonarQube dashboard](https://sonarcloud.io/dashboard?id=skillgap-team-5_skillgap-team-5).
+The scanner analyzes the backend; the other component reports are CI artifacts.
+
 ### MLOps experiment tracking (US-16)
 
 Model training runs, hyperparameters, dataset digests, evaluation metrics and model
