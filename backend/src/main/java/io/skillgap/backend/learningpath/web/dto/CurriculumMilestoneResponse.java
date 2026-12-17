@@ -2,6 +2,7 @@ package io.skillgap.backend.learningpath.web.dto;
 
 import io.skillgap.backend.learningpath.domain.MilestoneAccessBadge;
 import io.skillgap.backend.catalog.domain.ResourceDifficulty;
+import java.time.Instant;
 
 public record CurriculumMilestoneResponse(
         Long milestoneId,
@@ -17,6 +18,7 @@ public record CurriculumMilestoneResponse(
         String targetSkillName,
         Integer observedLevel,
         int targetLevel,
-        boolean completed
+        boolean completed,
+        Instant completedAt
 ) {
 }

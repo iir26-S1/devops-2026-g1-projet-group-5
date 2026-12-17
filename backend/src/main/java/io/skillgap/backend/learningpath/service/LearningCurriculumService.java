@@ -26,10 +26,8 @@ import io.skillgap.backend.recommendation.web.dto.RecommendedCourseResponse;
 import jakarta.persistence.EntityNotFoundException;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -151,12 +149,13 @@ public class LearningCurriculumService {
                         (first, duplicate) -> first));
         Map<Long, String> competencyNames = requirements.entrySet().stream()
                 .collect(Collectors.toMap(Map.Entry::getKey, entry -> entry.getValue().getSkill().getName()));
-        Set<Long> completedResourceIds = learningCurriculumRepository.findActive(learner.getId(), targetJobId)
+        Map<Long, Instant> completionInstants = learningCurriculumRepository.findActive(learner.getId(), targetJobId)
                 .map(previous -> previous.getMilestones().stream()
                         .filter(CurriculumMilestone::isCompleted)
-                        .map(CurriculumMilestone::getResourceId)
-                        .collect(Collectors.toCollection(HashSet::new)))
-                .orElseGet(HashSet::new);
+                        .collect(Collectors.toMap(CurriculumMilestone::getResourceId,
+                                CurriculumMilestone::getCompletedAt,
+                                (first, second) -> first.isAfter(second) ? first : second)))
+                .orElseGet(Map::of);
 
         List<RecommendedCourseResponse> ordered = new ArrayList<>(candidates);
         ordered.sort(MilestoneSelection.ordering());
@@ -173,7 +172,7 @@ public class LearningCurriculumService {
                                 + " is not required by the learner's target profession");
             }
             int targetLevel = requirement.getTargetLevel();
-            boolean completed = completedResourceIds.contains(resource.getId());
+            Instant completedAt = completionInstants.get(resource.getId());
             milestones.add(CurriculumMilestone.create(
                     position++,
                     resource.getId(),
@@ -187,8 +186,8 @@ public class LearningCurriculumService {
                     MilestoneSelection.closedCompetencyName(candidate, competencyNames),
                     observedLevels.get(targetSkillId),
                     targetLevel,
-                    completed,
-                    completed ? Instant.now() : null));
+                    completedAt != null,
+                    completedAt));
         }
         return milestones;
     }

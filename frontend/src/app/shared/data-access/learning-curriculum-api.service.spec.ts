@@ -62,7 +62,7 @@ describe('LearningCurriculumApiService', () => {
       progressPercentage: 100,
       milestones: [
         { ...base.milestones[0], completed: true },
-        { ...base.milestones[1], completed: true },
+        { ...base.milestones[1], completed: true, completedAt: '2026-12-16T09:03:41Z' },
       ],
     });
 
@@ -96,6 +96,27 @@ describe('LearningCurriculumApiService', () => {
       });
 
     expect(error).toEqual(jasmine.any(Error));
+  });
+
+  it('rejects missing or inconsistent completion timestamps', () => {
+    const payload = curriculumResponse();
+    const { completedAt: ignored, ...withoutTimestamp } = payload.milestones[0];
+    const invalidMilestones = [
+      withoutTimestamp,
+      { ...payload.milestones[0], completedAt: null },
+      { ...payload.milestones[1], completedAt: '2026-12-16T09:03:41Z' },
+    ];
+
+    for (const milestone of invalidMilestones) {
+      let error: unknown;
+      service.getActive().subscribe({ error: (caught: unknown) => (error = caught) });
+      const milestones = milestone['completed']
+        ? [milestone, payload.milestones[1]]
+        : [payload.milestones[0], milestone];
+      http.expectOne(`${environment.apiUrl}/learners/me/learning-path/curriculum/active`)
+        .flush({ ...payload, milestones });
+      expect(error).toEqual(jasmine.any(Error));
+    }
   });
 });
 
@@ -145,6 +166,7 @@ function curriculumResponse(
         observedLevel: 1,
         targetLevel: 4,
         completed: true,
+        completedAt: '2026-12-15T18:42:07Z',
       },
       {
         milestoneId: 32,
@@ -161,6 +183,7 @@ function curriculumResponse(
         observedLevel: null,
         targetLevel: 3,
         completed: false,
+        completedAt: null,
       },
     ],
   };

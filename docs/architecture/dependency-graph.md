@@ -60,7 +60,7 @@ flowchart TD
 | **US-08** | #16 | US-07, US-17 | US-09, US-10 | ML Integration |
 | **US-09** | #17 | US-08 | None | Resilience |
 | **US-10** | #18 | US-08, US-14 | US-11 | Critical Path |
-| **US-11** | #19 | US-10 | US-13 | Learner Journey |
+| **US-11** | #19 | US-10 | US-13 | Learner Journey (Delivered) |
 | **US-12** | #20 | US-07 | US-13 | Analytics |
 | **US-13** | #21 | US-11, US-12 | None | Presentation |
 | **US-14** | #22 | US-04 | US-10 | Content Enabler |
@@ -110,3 +110,19 @@ To prevent developers from being blocked by upstream dependencies without pollut
    Both backend controllers and frontend services strictly adhere to schemas in `docs/api-contracts/backend-api.yaml` and `docs/api-contracts/ml-service-api.yaml`. Integration succeeds without changes once both sides implement the contract.
 3. **Short-Lived Incremental Pull Requests**:
    Upstream features are delivered in small, mergeable units (entities and migrations first), merged to `main`, unblocking downstream tracks within 24 to 48 hours.
+
+---
+
+## 6. Delivery Notes
+
+### US-11 — Learning progress and resource completion tracking (#19)
+
+Progress persistence builds on the curriculum endpoints delivered by US-10, so US-11 adds no new route:
+
+| Capability | Endpoint | Behaviour |
+| :--- | :--- | :--- |
+| Record module completion | `PUT /api/v1/learners/me/learning-path/curriculum/milestones/{milestoneId}` | Persists `completed` and stamps `completedAt` |
+| Reopen a module | same | Sets `completed` to `false` and clears `completedAt` |
+| Restore progress across sessions | `GET /api/v1/learners/me/learning-path/curriculum/active` | Returns the stored curriculum including `completedAt` per milestone |
+
+`CurriculumMilestoneResponse.completedAt` (nullable, ISO-8601) is the observable proof that progress survives logout and re-authentication. The overall completion percentage is recomputed server-side from the persisted milestone states and clamped to `[0, 100]`.

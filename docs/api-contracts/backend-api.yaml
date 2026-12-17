@@ -246,7 +246,9 @@ paths:
       description: >-
         Records whether the learner completed the milestone and returns the whole
         curriculum with its recomputed progress. Learning material is never captured
-        by the provider; only the learner's own completion state is stored.
+        by the provider; only the learner's own completion state is stored. Marking
+        the milestone completed stamps completedAt so the completion survives a new
+        session; opening it again clears completedAt.
       operationId: updateMilestoneCompletion
       security:
         - BearerAuth: []
@@ -1392,6 +1394,7 @@ components:
         - observedLevel
         - targetLevel
         - completed
+        - completedAt
       properties:
         milestoneId:
           type: integer
@@ -1453,6 +1456,14 @@ components:
         completed:
           type: boolean
           example: false
+        completedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: >-
+            Instant the learner recorded the completion. Null while the milestone is
+            not completed, so reopening a milestone clears the timestamp.
+          example: '2026-12-15T18:42:07Z'
 
     MilestoneCompletionRequest:
       type: object

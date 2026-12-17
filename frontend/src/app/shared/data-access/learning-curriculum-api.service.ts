@@ -101,7 +101,9 @@ function validateMilestone(value: unknown): CurriculumMilestone {
     !isNonBlankString(value['targetSkillName']) ||
     !isOptionalCompetencyLevel(value['observedLevel']) ||
     !isCompetencyLevel(value['targetLevel']) ||
-    typeof value['completed'] !== 'boolean'
+    typeof value['completed'] !== 'boolean' ||
+    !(value['completedAt'] === null || isDateTime(value['completedAt'])) ||
+    (value['completed'] !== (value['completedAt'] !== null))
   ) {
     throw contractViolation();
   }
@@ -121,6 +123,7 @@ function validateMilestone(value: unknown): CurriculumMilestone {
     observedLevel: (value['observedLevel'] ?? null) as CompetencyLevel | null,
     targetLevel: value['targetLevel'],
     completed: value['completed'],
+    completedAt: (value['completedAt'] ?? null) as string | null,
   };
 }
 

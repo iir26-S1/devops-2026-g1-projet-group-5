@@ -302,12 +302,42 @@ class LearningCurriculumIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.completedMilestones").value(1))
                 .andExpect(jsonPath("$.progressPercentage").value(50))
-                .andExpect(jsonPath("$.milestones[0].completed").value(true));
+                .andExpect(jsonPath("$.milestones[0].completed").value(true))
+                .andExpect(jsonPath("$.milestones[0].completedAt").isNotEmpty());
 
         mockMvc.perform(get(ENDPOINT + "/active")
                         .header(HttpHeaders.AUTHORIZATION, token(learner)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.progressPercentage").value(50));
+                .andExpect(jsonPath("$.progressPercentage").value(50))
+                .andExpect(jsonPath("$.milestones[0].completedAt").isNotEmpty());
+    }
+
+    @Test
+    void updateMilestone_whenCompletionIsReopened_shouldClearTheCompletionInstant() throws Exception {
+        mockMvc.perform(post(ENDPOINT)
+                        .header(HttpHeaders.AUTHORIZATION, token(learner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(GENERATE_BODY))
+                .andExpect(status().isOk());
+
+        Long milestoneId = storedCurriculum().getMilestones().get(0).getId();
+
+        mockMvc.perform(put(ENDPOINT + "/milestones/" + milestoneId)
+                        .header(HttpHeaders.AUTHORIZATION, token(learner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"completed\":true}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(put(ENDPOINT + "/milestones/" + milestoneId)
+                        .header(HttpHeaders.AUTHORIZATION, token(learner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"completed\":false}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.progressPercentage").value(0))
+                .andExpect(jsonPath("$.milestones[0].completed").value(false))
+                .andExpect(jsonPath("$.milestones[0].completedAt").doesNotExist());
+
+        assertThat(storedCurriculum().getMilestones().get(0).getCompletedAt()).isNull();
     }
 
     @Test
@@ -430,13 +460,19 @@ class LearningCurriculumIntegrationTest {
                         .content("{\"completed\":true}"))
                 .andExpect(status().isOk());
 
+        var completedAt = storedCurriculum().getMilestones().get(0).getCompletedAt();
+        assertThat(completedAt).isNotNull();
+
         mockMvc.perform(post(ENDPOINT)
                         .header(HttpHeaders.AUTHORIZATION, token(learner))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(GENERATE_BODY))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.completedMilestones").value(1))
-                .andExpect(jsonPath("$.milestones[0].completed").value(true));
+                .andExpect(jsonPath("$.milestones[0].completed").value(true))
+                .andExpect(jsonPath("$.milestones[0].completedAt").value(completedAt.toString()));
+
+        assertThat(storedCurriculum().getMilestones().get(0).getCompletedAt()).isEqualTo(completedAt);
 
         assertThat(storedCurriculaByStatus(CurriculumStatus.ACTIVE)).hasSize(1);
         assertThat(storedCurriculaByStatus(CurriculumStatus.SUPERSEDED)).hasSize(1);
