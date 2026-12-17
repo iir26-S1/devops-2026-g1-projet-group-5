@@ -1,111 +1,167 @@
 # SkillGap
 
-SkillGap is organized as a full-stack application with an Angular frontend, a
-Spring Boot backend, and a FastAPI/scikit-learn machine-learning service.
+SkillGap est une application web qui aide un apprenant à évaluer ses compétences
+par rapport à un métier cible. Après une évaluation par QCM, il peut consulter
+ses écarts de compétences, recevoir des recommandations de ressources et suivre
+un parcours d'apprentissage. Un administrateur gère les métiers, compétences,
+questions, ressources et accès.
 
-## Repository layout
+Le projet est développé par le groupe 5 du cours DevOps 2026 (IIR26-S1).
+
+## Architecture
+
+| Composant | Rôle |
+| --- | --- |
+| Angular | Interface de l'apprenant et de l'administrateur, servie par Nginx |
+| Spring Boot 3 / Java 21 | API métier, authentification, évaluations et parcours |
+| PostgreSQL | Persistance des données de l'application |
+| FastAPI / Python | Service de recommandation utilisant un modèle ONNX |
+| Redis | Cache des recommandations |
+| MLflow | Suivi des expériences et des versions de modèles dans les workflows MLOps |
+
+Dans la pile locale, Nginx relaie les requêtes `/api/` vers le backend. Le backend
+communique avec le service ML, qui utilise Redis et le catalogue de ressources.
+Les contrats sont disponibles dans [`docs/api-contracts/`](docs/api-contracts/).
+
+## Prérequis
+
+- Accès au dépôt privé de l'équipe et Git.
+- Docker Engine ou Docker Desktop, avec le plugin Docker Compose, et un démon Docker démarré.
+- OpenSSL pour générer le secret JWT local.
+- Les ports locaux `4200`, `8080`, `8000`, `5432` et `6379` disponibles.
+- Une connexion Internet pour récupérer les images et dépendances lors de la première construction.
+
+Java, Node.js et Python ne sont pas nécessaires sur la machine hôte pour utiliser
+Docker Compose : les images de construction et d'exécution les fournissent.
+
+## Construire et lancer localement
+
+1. Cloner le dépôt et entrer dans son répertoire :
+
+   ```bash
+   git clone https://github.com/iir26-S1/devops-2026-g1-projet-group-5.git
+   cd devops-2026-g1-projet-group-5
+   ```
+
+2. Créer le fichier de configuration locale. Si `.env` existe déjà, le conserver
+   et vérifier sa valeur au lieu de l'écraser :
+
+   ```bash
+   cp .env.example .env
+   openssl rand -base64 32
+   ```
+
+   Copier la valeur générée dans `.env` après `SKILLGAP_JWT_SECRET=`. Le secret
+   doit être encodé en Base64 et représenter au moins 32 octets. Ne pas partager
+   ce fichier ni le committer.
+
+3. Construire les images et démarrer les services :
+
+   ```bash
+   docker compose up --build -d
+   docker compose ps
+   ```
+
+   Au premier démarrage, la construction et l'initialisation peuvent prendre
+   plusieurs minutes. Compose attend que PostgreSQL, Redis, le service ML et le
+   backend passent leurs contrôles de santé avant de démarrer leurs dépendants.
+
+4. Ouvrir l'application : [http://localhost:4200](http://localhost:4200).
+   Créer un compte, se connecter, choisir un métier et suivre le parcours
+   d'évaluation et de recommandation.
+
+Le profil Spring `local` est activé par défaut dans Compose : il charge des
+questions de démonstration pour les compétences actives. Le catalogue et le
+modèle ONNX fournis au service ML sont copiés dans son image. Cette configuration
+et les identifiants de base de données de Compose sont destinés au développement
+local.
+
+### Vérifier les services
+
+| Service | Adresse locale |
+| --- | --- |
+| Application | [http://localhost:4200](http://localhost:4200) |
+| Santé du backend | [http://localhost:8080/api/v1/health](http://localhost:8080/api/v1/health) |
+| Santé du service ML | [http://localhost:8000/api/v1/health](http://localhost:8000/api/v1/health) |
+| PostgreSQL | `localhost:5432` |
+| Redis | `localhost:6379` |
+
+Le backend doit répondre avec un statut `UP` ; le service ML indique son état
+et la version du modèle chargé. Pour consulter les journaux ou arrêter la pile :
+
+```bash
+docker compose logs -f
+docker compose down
+```
+
+La commande `down` arrête les conteneurs sans supprimer le volume PostgreSQL.
+En cas de problème, vérifier les ports, le secret dans `.env`, l'état des services
+avec `docker compose ps` et les journaux avec `docker compose logs`.
+
+## Tests et qualité
+
+GitHub Actions exécute les contrôles des composants modifiés pour les push sur
+`main` et les pull requests vers `main`. Les scans de sécurité utilisent Gitleaks
+et Semgrep ; le backend est également analysé par SonarQube Cloud.
+
+Pour exécuter les tests du backend sur l'hôte, installer Java 21 et Maven, puis :
+
+```bash
+cd backend
+mvn -B test
+```
+
+Le test d'intégration de concurrence utilise Testcontainers et nécessite un
+démon Docker accessible. Pour le frontend, installer Node.js 20, pnpm et Chrome
+ou Chromium, puis :
+
+```bash
+cd frontend
+pnpm install --frozen-lockfile
+pnpm test --watch=false --browsers=ChromeHeadlessCI --code-coverage
+pnpm run build
+```
+
+Depuis une exécution CI, télécharger les artefacts `*-test-reports` pour consulter
+les résultats et les rapports de couverture des composants exécutés. L'analyse
+du backend est consultable sur le [tableau de bord SonarQube](https://sonarcloud.io/dashboard?id=skillgap-team-5_skillgap-team-5).
+Un composant ignoré par les filtres de chemins ne produit pas d'artefact pour
+cette exécution. Les guides [MLOps](mlops/README.md) et [évaluation](mlops/evaluation/README.md)
+détaillent les tests et commandes Python. Le contrôle d'évaluation CI utilise des
+fixtures synthétiques ; il ne certifie pas les performances du modèle métier.
+
+## Structure du dépôt
 
 ```text
-frontend/                 Angular application
-backend/                  Spring Boot application
-ml-service/               FastAPI and scikit-learn service
-mlops/
-├── skillgap_mlops/       Reusable MLflow experiment tracking library (US-16)
-├── training/             Model training workflows and reference pipeline (US-16)
-├── evaluation/           Candidate evaluation and baseline gatekeeping (US-17)
-├── experiments/          Reproducible experiments
-└── README.md             MLOps setup, tracking, registry and reproduction guide
-datasets/
-├── README.md             Dataset documentation and usage
-└── schemas/              Dataset schemas
-infrastructure/
-├── docker/               Container-related files
-├── kubernetes/           Kubernetes manifests
-└── monitoring/           Monitoring configuration
-docs/
-├── specifications/      Functional and technical specifications (Cahier des charges)
-├── backlog/             Product backlog and user stories
-├── architecture/        Architecture documentation, including [UML diagrams](docs/architecture/uml.md)
-├── api-contracts/       OpenAPI 3.0 service contracts
-└── decisions/           Architecture decision records (ADRs)
-compose.yaml              Local service orchestration
+frontend/        Interface Angular et configuration Nginx
+backend/         API Spring Boot, tests et migration SQL
+ml-service/      API FastAPI et modèle de recommandation
+mlops/           Entraînement, suivi des expériences et évaluation des modèles
+datasets/        Catalogue, jeux de données et schémas
+infrastructure/  Emplacements prévus pour l'infrastructure et la supervision
+docs/            Spécifications, backlog, architecture, contrats API et décisions
+compose.yaml     Pile locale Docker Compose
 ```
 
-## Getting started
+Les répertoires d'orchestration et de supervision ne constituent pas à eux
+seuls un déploiement opérationnel. Les travaux d'infrastructure, de déploiement
+continu et de monitoring sont suivis dans les issues du dépôt.
 
-Copy the environment template and replace the JWT secret with a Base64-encoded
-value that decodes to at least 32 bytes:
+## Documentation et suivi
 
-```bash
-cp .env.example .env
-openssl rand -base64 32
-```
+- [Cahier des charges](docs/specifications/cahier-des-charges.md)
+- [Backlog et user stories](docs/backlog/user-stories.md)
+- [Tableau de suivi de l'équipe](https://github.com/orgs/iir26-S1/projects/1)
+- [Architecture et diagrammes UML](docs/architecture/uml.md)
+- [Maquettes Figma](https://www.figma.com/design/OdYsbo7wm7Ui7jj5Mryc0y)
+- [Guide MLOps](mlops/README.md) et [guide d'évaluation des modèles](mlops/evaluation/README.md)
+- [Documentation des données](datasets/README.md)
 
-Set the generated value as `SKILLGAP_JWT_SECRET` in `.env`, then start the
-local stack:
+Le dépôt et le tableau GitHub sont privés : leur consultation nécessite les
+autorisations de l'équipe.
 
-```bash
-docker compose up --build
-```
+### Migration pour une ancienne installation
 
-The ML service requires `REDIS_URL`, `CATALOG_PATH`, and `MODEL_ONNX_PATH`.
-Docker Compose supplies these for the local stack. When running the service
-directly, set them to the Redis URL and the paths of the catalog CSV and ONNX
-model in your environment before starting it.
-
-The local Compose stack activates the `local` Spring profile and seeds demo
-assessment questions for each active competency. These questions are for local
-development only; production deployments should activate a production profile.
-
-See the README in [datasets](datasets/README.md) for dataset conventions.
-
-### CI test and coverage reports
-
-The GitHub Actions CI workflow uploads test reports for the components selected by
-its path filters. Open a CI run and download the corresponding `*-test-reports`
-artifact. Backend reports include Surefire results and JaCoCo coverage; frontend
-reports include JUnit results and HTML/LCOV coverage. ML service, MLOps and model
-evaluation reports include JUnit results and HTML/XML coverage. Upload steps run
-after test failures when report files were produced. A job skipped by its path
-filter does not produce an artifact.
-
-Backend SonarQube Cloud analysis uses the repository `SONAR_TOKEN` secret and
-the `SONAR_ORGANIZATION` and `SONAR_PROJECT_KEY` variables. The latest analysis
-can be inspected in the team's [SonarQube dashboard](https://sonarcloud.io/dashboard?id=skillgap-team-5_skillgap-team-5).
-The scanner analyzes the backend; the other component reports are CI artifacts.
-
-### MLOps experiment tracking (US-16)
-
-Model training runs, hyperparameters, dataset digests, evaluation metrics and model
-versions are tracked with MLflow. See the [MLOps guide](mlops/README.md) for setup,
-environment variables, the reference training command and the reproduction procedure.
-
-```bash
-pip install -r mlops/requirements.txt
-python mlops/training/run_reference_training.py --semantic-version v1.0.0
-python mlops/training/run_reference_training.py --reproduce <run_id>
-```
-
-### Verify saved question answers (US-05)
-
-If you used an earlier US-05 build, stop the backend and run the [migration SQL](backend/migrations/001-question-option-correctness.sql) against `skillgap` before restarting. Hibernate creates the schema on fresh databases.
-
-Run this query in VS Code on `skillgap`. Replace `2` with the question ID and compare the true flags with the editor.
-
-```sql
-SELECT option_index, chr(65 + option_index) AS choice, option_text, is_correct
-FROM public.assessment_question_options WHERE question_id = 2 ORDER BY option_index;
-```
-
-### Model evaluation gate (US-17)
-
-Candidate models are evaluated against a baseline before packaging. See the
-[evaluation guide](mlops/evaluation/README.md) for the acceptance rule, exit codes and
-US-16 integration status.
-
-```bash
-cd mlops/evaluation
-python -m pytest
-python run_candidate_evaluation.py --candidate fixtures/candidate_approved.joblib \
-  --baseline fixtures/baseline.joblib --training-data fixtures/synthetic_training_split.csv
-```
+Pour une base utilisée avec une ancienne version de la banque de questions
+US-05, arrêter le backend et appliquer le [script de migration](backend/migrations/001-question-option-correctness.sql)
+avant de le redémarrer. Sur une nouvelle base, Hibernate crée le schéma.
