@@ -35,6 +35,7 @@ jobs:
             ml:
               - 'ml-service/**'
               - 'datasets/**'
+              - '.coveragerc'
               - '.github/workflows/ci.yml'
             mlops:
               - 'mlops/**'
@@ -63,7 +64,7 @@ jobs:
           echo "$RUNNER_TEMP/python-$GITHUB_JOB/bin" >> "$GITHUB_PATH"
       - name: Install evaluation dependencies
         working-directory: mlops/evaluation
-        run: python -m pip install --disable-pip-version-check -r requirements.txt
+        run: python -m pip install --disable-pip-version-check -r requirements.txt pytest-cov==7.0.0
       - name: Audit evaluation dependencies
         working-directory: mlops/evaluation
         run: |
@@ -76,7 +77,14 @@ jobs:
           python -m ruff check --select E,F,W,I,UP,B,SIM,ARG,RET,PIE,C4 --line-length 110 .
       - name: Run evaluation tests
         working-directory: mlops/evaluation
-        run: python -m pytest -v
+        run: python -m pytest -v --junitxml=test-results/junit.xml --cov=skillgap_evaluation --cov-report=xml:test-results/coverage.xml --cov-report=html:test-results/coverage
+      - name: Upload evaluation test reports
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: evaluation-test-reports
+          path: mlops/evaluation/test-results/
+          if-no-files-found: warn
       - name: Enforce candidate acceptance gate (synthetic self-test)
         working-directory: mlops/evaluation
         run: |
@@ -155,8 +163,17 @@ jobs:
           if grep -q '"lint":' package.json; then
             pnpm run lint
           fi
-          pnpm test --watch=false --browsers=ChromeHeadlessCI
+          pnpm test --watch=false --browsers=ChromeHeadlessCI --code-coverage
           pnpm run build
+      - name: Upload frontend test reports
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-test-reports
+          path: |
+            frontend/test-results/
+            frontend/coverage/
+          if-no-files-found: warn
 
   backend-check:
     needs: changes
@@ -207,6 +224,15 @@ jobs:
               mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar "${SONAR_ARGS[@]}"
             fi
           fi
+      - name: Upload backend test reports
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-test-reports
+          path: |
+            backend/target/surefire-reports/
+            backend/target/site/jacoco/
+          if-no-files-found: warn
 
   ml-check:
     needs: changes
@@ -227,8 +253,8 @@ jobs:
           if [ -f requirements.txt ]; then
             python -m pip install --disable-pip-version-check "pip-audit==2.10.1"
             python -m pip_audit -r requirements.txt
-            python -m pip install --disable-pip-version-check -r requirements.txt
-            python -m pytest
+            python -m pip install --disable-pip-version-check -r requirements.txt pytest-cov==7.0.0
+            python -m pytest --junitxml=test-results/junit.xml --cov=. --cov-config=../.coveragerc --cov-report=xml:test-results/coverage.xml --cov-report=html:test-results/coverage
           elif [ -f pyproject.toml ]; then
             python -m pip install --disable-pip-version-check "poetry==2.5.1"
             poetry install --no-interaction
@@ -238,6 +264,13 @@ jobs:
           else
             echo "ML service not yet initialized. Skipping checks."
           fi
+      - name: Upload ML service test reports
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ml-service-test-reports
+          path: ml-service/test-results/
+          if-no-files-found: warn
 
   mlops-check:
     needs: changes
@@ -254,7 +287,7 @@ jobs:
           echo "$RUNNER_TEMP/python-$GITHUB_JOB/bin" >> "$GITHUB_PATH"
       - name: Install MLOps dependencies
         working-directory: mlops
-        run: python -m pip install --disable-pip-version-check -r requirements.txt
+        run: python -m pip install --disable-pip-version-check -r requirements.txt pytest-cov==7.0.0
       - name: Audit MLOps dependencies
         working-directory: mlops
         run: |
@@ -267,7 +300,14 @@ jobs:
           python -m ruff check --select E,F,W,I,UP,B,SIM,ARG,RET,PIE,C4 --line-length 110 .
       - name: Run MLOps tests
         working-directory: mlops
-        run: python -m pytest
+        run: python -m pytest --junitxml=test-results/junit.xml --cov=skillgap_mlops --cov=training --cov-report=xml:test-results/coverage.xml --cov-report=html:test-results/coverage
+      - name: Upload MLOps test reports
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: mlops-test-reports
+          path: mlops/test-results/
+          if-no-files-found: warn
 
   infra-check:
     needs: changes
