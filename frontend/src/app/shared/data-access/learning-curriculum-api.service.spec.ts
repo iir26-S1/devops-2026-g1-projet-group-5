@@ -97,6 +97,27 @@ describe('LearningCurriculumApiService', () => {
 
     expect(error).toEqual(jasmine.any(Error));
   });
+
+  it('rejects missing or inconsistent completion timestamps', () => {
+    const payload = curriculumResponse();
+    const { completedAt: ignored, ...withoutTimestamp } = payload.milestones[0];
+    const invalidMilestones = [
+      withoutTimestamp,
+      { ...payload.milestones[0], completedAt: null },
+      { ...payload.milestones[1], completedAt: '2026-12-16T09:03:41Z' },
+    ];
+
+    for (const milestone of invalidMilestones) {
+      let error: unknown;
+      service.getActive().subscribe({ error: (caught: unknown) => (error = caught) });
+      const milestones = milestone['completed']
+        ? [milestone, payload.milestones[1]]
+        : [payload.milestones[0], milestone];
+      http.expectOne(`${environment.apiUrl}/learners/me/learning-path/curriculum/active`)
+        .flush({ ...payload, milestones });
+      expect(error).toEqual(jasmine.any(Error));
+    }
+  });
 });
 
 function curriculumResponse(

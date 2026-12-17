@@ -460,13 +460,19 @@ class LearningCurriculumIntegrationTest {
                         .content("{\"completed\":true}"))
                 .andExpect(status().isOk());
 
+        var completedAt = storedCurriculum().getMilestones().get(0).getCompletedAt();
+        assertThat(completedAt).isNotNull();
+
         mockMvc.perform(post(ENDPOINT)
                         .header(HttpHeaders.AUTHORIZATION, token(learner))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(GENERATE_BODY))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.completedMilestones").value(1))
-                .andExpect(jsonPath("$.milestones[0].completed").value(true));
+                .andExpect(jsonPath("$.milestones[0].completed").value(true))
+                .andExpect(jsonPath("$.milestones[0].completedAt").value(completedAt.toString()));
+
+        assertThat(storedCurriculum().getMilestones().get(0).getCompletedAt()).isEqualTo(completedAt);
 
         assertThat(storedCurriculaByStatus(CurriculumStatus.ACTIVE)).hasSize(1);
         assertThat(storedCurriculaByStatus(CurriculumStatus.SUPERSEDED)).hasSize(1);
