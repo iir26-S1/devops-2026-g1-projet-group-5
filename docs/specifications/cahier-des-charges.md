@@ -6,14 +6,15 @@
 - **Sous-titre** : Plateforme intelligente d'évaluation et de comblement des écarts de compétences professionnelles
 - **Équipe** : Groupe 5 - DevOps 2026 (IIR26-S1)
 - **Dépôt officiel** : `https://github.com/iir26-S1/devops-2026-g1-projet-group-5`
+- **État de référence** : `main` au 17 décembre 2026. Ce document distingue les éléments présents dans le dépôt des objectifs à réaliser ou à vérifier.
 
 ---
 
 ## 2. Description Synthétique
 
-SkillGap est une application web full-stack conçue pour mesurer objectivement les compétences techniques d'un apprenant par rapport aux exigences réelles d'un métier cible (notamment DevOps Engineer, Cloud Architect, Full-Stack Developer). 
+SkillGap est une application web conçue pour évaluer les compétences techniques d'un apprenant par rapport aux exigences d'un métier cible, notamment DevOps Engineer, Cloud Architect ou Full-Stack Developer.
 
-À l'issue d'un questionnaire d'évaluation adaptatif (QCM), la plateforme calcule les écarts de compétences (skill gaps) et sollicite un service de Machine Learning dédié pour recommander un parcours d'apprentissage personnalisé et ordonné, adapté au profil et aux lacunes constatées. L'ensemble de la solution est déployé, supervisé et maintenu selon une chaîne DevOps industrielle automatisée.
+À l'issue d'une évaluation par QCM, la plateforme calcule les écarts de compétences (skill gaps) et sollicite un service de Machine Learning pour recommander un parcours adapté au profil et aux lacunes constatées. Le projet vise une chaîne DevOps couvrant l'intégration, le déploiement et la supervision ; son état et les travaux restants sont précisés dans la section 8.
 
 ---
 
@@ -24,7 +25,7 @@ Dans les métiers de l'ingénierie logicielle et des infrastructures cloud, l'é
 
 ### 3.2 Problématique
 - Comment évaluer de manière fiable, granulaire et objective les compétences réelles d'un candidat ou apprenant sur un rôle technique ?
-- Comment transformer un diagnostic d'échec en un plan d'action d'apprentissage individualisé, structuré selon les dépendances et prérequis entre compétences ?
+- Comment transformer un diagnostic en un parcours d'apprentissage individualisé et organisé ?
 - Comment concevoir cette solution selon les standards modernes du génie logiciel et du DevOps (haute disponibilité, résilience, livraison continue et observabilité) ?
 
 ---
@@ -33,9 +34,9 @@ Dans les métiers de l'ingénierie logicielle et des infrastructures cloud, l'é
 
 ### 4.1 Objectifs Fonctionnels
 1. **Référentiel dynamique** : Structurer une taxonomie métier-compétences avec des niveaux de maîtrise cibles (niveaux 1 à 5).
-2. **Diagnostic objectif** : Fournir une évaluation par QCM ciblée permettant d'estimer avec précision le niveau observé par compétence.
+2. **Diagnostic** : Fournir une évaluation par QCM ciblée permettant d'estimer un niveau observé par compétence selon le barème défini.
 3. **Moteur d'inférence ML** : Calculer les priorités de comblement et générer un curriculum d'apprentissage personnalisé.
-4. **Suivi d'avancement** : Permettre à l'apprenant de marquer sa progression et de comparer ses résultats lors de réévaluations périodiques (radar charts).
+4. **Suivi d'avancement** : Permettre à l'apprenant de marquer sa progression. La comparaison des résultats et les visualisations d'évolution constituent des évolutions prévues.
 
 ### 4.2 Objectifs Techniques et DevOps
 1. **Architecture micro-modulaire** : Découpler le frontend, le backend métier et le service d'inférence ML.
@@ -70,14 +71,15 @@ Dans les métiers de l'ingénierie logicielle et des infrastructures cloud, l'é
 - **Gestion des comptes** : Inscription, authentification sécurisée par JWT, gestion du profil.
 - **Référentiel métiers & compétences** : Consultation et sélection d'un métier cible (US-03, US-04).
 - **Moteur d'évaluation (QCM)** : Génération de session d'évaluation, soumission des réponses, scoring par compétence (US-05, US-06, US-07).
-- **Moteur de recommandation ML** : Inférence des lacunes prioritaires et génération du parcours personnalisé (US-08, US-10).
-- **Résilience** : Mécanisme de repli déterministe en cas d'indisponibilité du service ML (US-09).
-- **Suivi basique** : Validation de l'avancement des modules recommandés (US-11).
-- **Socle MLOps** : Traçabilité des versions de modèles et validation automatique avant mise en service (US-16, US-17).
+- **Moteur de recommandation ML** : Recommandations à partir des résultats et génération du parcours personnalisé (US-08, US-10). Les étapes sont ordonnées par difficulté, puis par nom de compétence et titre ; le catalogue ne définit pas de graphe de dépendances entre compétences.
+- **Disponibilité** : En cas d'indisponibilité du service ML, une erreur explicite permet à l'apprenant de réessayer ; aucune recommandation de substitution n'est produite (US-09).
+- **Suivi basique** : Validation de l'avancement des modules recommandés et restitution de leur date de complétion (US-11). La PR associée est intégrée à `main`.
+- **Socle MLOps** : Traçabilité des expériences et des versions de modèles, et mécanisme d'évaluation (US-16, US-17). Le contrôle CI existant utilise des données synthétiques et ne certifie pas un modèle de production.
+- **Gouvernance des accès** : Attribution des rôles fixes `LEARNER` et `ADMIN`, invalidation des sessions obsolètes après un changement de rôle et journal d'audit (US-15).
 
 ### 6.2 Évolutions Futures (Priorité P1 / P2)
 - Tableau de bord analytique avancé avec historique comparatif (US-12, US-13).
-- Gouvernance des utilisateurs par attribution des rôles fixes `LEARNER` et `ADMIN`, invalidation des sessions obsolètes et journal d'audit immuable (US-15); les rôles dynamiques et matrices de permissions sont hors périmètre.
+- Les rôles dynamiques et matrices de permissions ne font pas partie du périmètre actuel.
 - Exportation de rapports de compétences certifiés en format PDF.
 
 ---
@@ -88,12 +90,14 @@ Dans les métiers de l'ingénierie logicielle et des infrastructures cloud, l'é
 - **Frontend** : Angular (TypeScript strict, composants autonomes, responsive design).
 - **Backend Métier** : Spring Boot 3 (Java 21, Spring Security JWT, Spring Data JPA).
 - **Base de données relationnelle** : PostgreSQL pour la persistance des utilisateurs, questions, évaluations et historiques.
-- **Service Machine Learning** : FastAPI (Python 3.11, scikit-learn, Pydantic) pour l'inférence des recommandations et le calcul des scores de lacunes.
+- **Service Machine Learning** : FastAPI (Python 3.11, Pydantic et modèle ONNX) pour l'inférence des recommandations ; les workflows MLOps couvrent l'entraînement et l'évaluation.
+- **Redis** : Cache utilisé par le service de recommandation.
 
 ### 7.2 Flux de Données et Communication
-- Le frontend communique exclusivement avec le backend Spring Boot via des requêtes REST/JSON préfixées par `/api/v1/`.
+- Le frontend communique avec le backend Spring Boot via des requêtes REST/JSON préfixées par `/api/v1/` ; dans Compose, Nginx sert l'interface et relaie ces requêtes vers le backend.
 - Le backend Spring Boot interroge le service ML FastAPI via HTTP REST interne pour le calcul des prédictions.
 - Toutes les signatures d'API sont régies par les contrats OpenAPI dans `docs/api-contracts/`.
+- Les diagrammes de conception sont disponibles dans [`docs/architecture/`](../architecture/) et les maquettes principales dans le [fichier Figma de l'équipe](https://www.figma.com/design/OdYsbo7wm7Ui7jj5Mryc0y). Les documents de conception peuvent contenir des éléments cibles ; leur état doit être vérifié par rapport au code.
 
 ---
 
@@ -107,28 +111,28 @@ Dans les métiers de l'ingénierie logicielle et des infrastructures cloud, l'é
 
 ### 8.2 Intégration Continue (CI)
 - Outil : GitHub Actions.
-- Déclenchement automatique à chaque push et pull request vers `main`.
+- Déclenchement automatique pour les push sur `main` et les pull requests ciblant `main`.
 - Étapes :
   - Validation sémantique du titre de la PR et liaison avec une issue GitHub.
   - Détection sélective des composants modifiés via filtre de chemins.
   - Exécution des tests unitaires et d'intégration (Spring Boot, Angular, FastAPI).
-  - Génération des rapports de couverture de tests.
-  - Analyse de la qualité et de la sécurité du code avec SonarQube.
+  - Tests et rapport JaCoCo côté backend ; la collecte et la publication des rapports de tests et de couverture pour les composants restent à compléter et à vérifier.
+  - Scans de sécurité Gitleaks et Semgrep. Une étape Sonar est prévue sous condition de configuration ; son exécution et ses résultats restent à vérifier.
 
 ### 8.3 Conteneurisation et Orchestration
-- Dockerfiles multi-stage pour chaque service (optimisation de taille et sécurité).
-- Publication des images sur GitHub Container Registry (GHCR).
-- Fichier `compose.yaml` pour l'exécution complète de l'application en environnement local (frontend, backend, ml-service, base de données).
-- Manifestes Kubernetes pour le déploiement sur cluster (Deployments, Services, ConfigMaps, Secrets, Ingress, probes liveness/readiness).
+- Le dépôt contient un Dockerfile par service applicatif et un fichier `compose.yaml` pour l'environnement local : frontend, backend, service ML, PostgreSQL et Redis.
+- L'exécution de la pile complète dans un environnement propre reste à vérifier.
+- **À réaliser** : construction et publication automatisées des images versionnées sur un registre tel que GHCR.
+- **À réaliser** : configuration Kubernetes pour le déploiement (workloads, services, configuration, secrets et sondes de santé).
 
 ### 8.4 Infrastructure as Code (IaC) et Déploiement Continu (CD)
-- Terraform pour le provisionnement de l'infrastructure cloud et réseau.
-- Pipeline CD automatisé déployant l'application conteneurisée sur environnement de test/production suite à la validation de la branche principale.
+- **À réaliser** : infrastructure décrite en code, par exemple avec Terraform, pour provisionner l'environnement retenu.
+- **À réaliser** : pipeline CD et scripts déployant l'application dans un environnement de test ou de production, avec documentation de la procédure et de l'accès.
 
 ### 8.5 Observabilité et Monitoring
-- **Métriques** : Prometheus pour la collecte des métriques système et applicatives (latence, taux d'erreurs, requêtes/sec).
-- **Visualisation** : Dashboards Grafana pour le suivi en temps réel des indicateurs clés de performance (KPIs).
-- **Logging** : Centralisation et indexation des journaux d'événements avec la stack ELK (Elasticsearch, Logstash, Kibana).
+- **À réaliser - métriques** : collecte des métriques système et applicatives, par exemple avec Prometheus.
+- **À réaliser - visualisation** : tableaux de bord des indicateurs clés, par exemple avec Grafana.
+- **À réaliser - journaux** : accès aux logs applicatifs et configuration de leur centralisation, par exemple avec la stack ELK.
 
 ---
 
