@@ -1,0 +1,94 @@
+name: Container images
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'frontend/**'
+      - 'backend/**'
+      - 'ml-service/**'
+      - 'datasets/**'
+      - 'scripts/ci/**'
+      - '.github/workflows/container-images.yml'
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build-pr:
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: [self-hosted, Linux, X64, group5-azure]
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test image build and tagging commands
+        run: python3 -m unittest discover -s scripts/ci/tests -v
+      - name: Build application images
+        env:
+          IMAGE_PREFIX: skillgap-ci
+          IMAGE_TAG: ${{ github.sha }}
+        run: bash scripts/ci/container-images.sh build
+
+  publish-main:
+    if: >-
+      ${{ github.event_name == 'workflow_run' &&
+          github.event.workflow_run.event == 'push' &&
+          github.event.workflow_run.head_branch == 'main' &&
+          github.event.workflow_run.head_repository.full_name == github.repository &&
+          github.event.workflow_run.conclusion == 'success' &&
+          vars.ACR_PUBLISH_ENABLED == 'true' }}
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: [self-hosted, Linux, X64, group5-azure]
+    timeout-minutes: 45
+    env:
+      ACR_NAME: ${{ vars.ACR_NAME }}
+      IMAGE_TAG: ${{ github.event.workflow_run.head_sha }}
+      DOCKER_CONFIG: ${{ runner.temp }}/skillgap-acr-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - name: Validate registry configuration
+        run: |
+          if [[ ! "$ACR_NAME" =~ ^[a-zA-Z0-9]{5,50}$ ]]; then
+            echo 'ACR_NAME must be an Azure Container Registry resource name.' >&2
+            exit 1
+          fi
+          command -v az >/dev/null || { echo 'Azure CLI is required on the runner.' >&2; exit 1; }
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - name: Authenticate to Azure
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Build and publish application images
+        run: |
+          set -euo pipefail
+          login_server="$(az acr show --name "$ACR_NAME" --query loginServer --output tsv)"
+          if [[ ! "$login_server" =~ ^[a-zA-Z0-9.-]+$ ]]; then
+            echo 'Could not resolve the ACR login server.' >&2
+            exit 1
+          fi
+          export IMAGE_PREFIX="$login_server/skillgap"
+          bash scripts/ci/container-images.sh build
+          az acr login --name "$ACR_NAME"
+          bash scripts/ci/container-images.sh push
+          {
+            echo '## Published images'
+            echo "Commit: $IMAGE_TAG"
+            for image in frontend backend ml-service; do
+              echo "- \`$IMAGE_PREFIX/$image:$IMAGE_TAG\`"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Log out of registry
+        if: ${{ always() }}
+        run: |
+          if [[ -f "$DOCKER_CONFIG/config.json" ]]; then
+            docker logout "$(az acr show --name "$ACR_NAME" --query loginServer --output tsv)"
+          fi

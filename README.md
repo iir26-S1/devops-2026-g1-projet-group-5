@@ -155,6 +155,7 @@ continu et de monitoring sont suivis dans les issues du dépôt.
 - [Architecture et diagrammes UML](docs/architecture/uml.md)
 - [Maquettes Figma](https://www.figma.com/design/OdYsbo7wm7Ui7jj5Mryc0y)
 - [Guide MLOps](mlops/README.md) et [guide d'évaluation des modèles](mlops/evaluation/README.md)
+- [Construction et publication des images](docs/deployment/container-registry.md)
 - [Documentation des données](datasets/README.md)
 
 Le dépôt et le tableau GitHub sont privés : leur consultation nécessite les
