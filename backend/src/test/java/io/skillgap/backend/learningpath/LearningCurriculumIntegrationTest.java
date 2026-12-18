@@ -164,7 +164,7 @@ class LearningCurriculumIntegrationTest {
             int estimatedHours,
             Skill skill
     ) {
-        return new LearningResource(
+        LearningResource resource = new LearningResource(
                 title,
                 url,
                 provider,
@@ -175,6 +175,8 @@ class LearningCurriculumIntegrationTest {
                 accessType,
                 estimatedHours,
                 new LinkedHashSet<>(List.of(skill)));
+        resource.setCatalogCourseId(UUID.randomUUID().toString());
+        return resource;
     }
 
     private void givenAssessmentAt(int currentLevel) {
@@ -194,7 +196,7 @@ class LearningCurriculumIntegrationTest {
                 "sha256:curriculum",
                 List.of(
                         new MlCourseRecommendation(
-                                String.valueOf(kubernetesResource.getId()),
+                                kubernetesResource.getCatalogCourseId(),
                                 kubernetesResource.getTitle(),
                                 "Udemy",
                                 Math.toIntExact(kubernetes.getId()),
@@ -203,7 +205,7 @@ class LearningCurriculumIntegrationTest {
                                 0.71,
                                 List.of(kubernetes.getName())),
                         new MlCourseRecommendation(
-                                String.valueOf(dockerResource.getId()),
+                                dockerResource.getCatalogCourseId(),
                                 dockerResource.getTitle(),
                                 "Coursera",
                                 Math.toIntExact(docker.getId()),
@@ -401,10 +403,37 @@ class LearningCurriculumIntegrationTest {
     }
 
     @Test
+    void generate_whenCatalogIdDiffersFromDatabaseId_shouldPersistCourse80() throws Exception {
+        LearningResource course = learningResourceRepository.findByUrlIgnoreCase(
+                "https://www.coursera.org/learn/c-programming-using-linux-tools-and-libraries").orElseThrow();
+        assertThat(course.getId()).isNotEqualTo(80L);
+        Skill linux = skillRepository.findByNameIgnoreCase("Linux Administration").orElseThrow();
+        job.getSkills().add(new JobSkillRequirement(job, linux, 3));
+        jobRepository.saveAndFlush(job);
+        when(skillLevelProvider.assessedLevels(learner.getId())).thenReturn(List.of(
+                new AssessedSkillLevel(docker.getId(), 1, 5),
+                new AssessedSkillLevel(kubernetes.getId(), 1, 5),
+                new AssessedSkillLevel(linux.getId(), 1, 5)));
+        when(mlInferenceClient.recommendLearningPath(any())).thenReturn(new MlLearningPathResponse(
+                Math.toIntExact(learner.getId()), "ML_MODEL", "ONLINE", "sha256:curriculum",
+                List.of(new MlCourseRecommendation("80", "C Programming: Using Linux Tools and Libraries - 7",
+                        "Dartmouth College", Math.toIntExact(linux.getId()),
+                        9, "BEGINNER", 0.9, List.of(linux.getName())))));
+
+        mockMvc.perform(post(ENDPOINT)
+                        .header(HttpHeaders.AUTHORIZATION, token(learner))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(GENERATE_BODY))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.milestones[0].resourceId").value(course.getId()));
+        assertThat(storedCurriculum().getMilestones().getFirst().getResourceId()).isEqualTo(course.getId());
+    }
+
+    @Test
     void generate_whenRecommendationIdRefersToDifferentCourse_shouldRejectIt() throws Exception {
         when(mlInferenceClient.recommendLearningPath(any())).thenReturn(new MlLearningPathResponse(
                 Math.toIntExact(learner.getId()), "ML_MODEL", "ONLINE", "sha256:curriculum",
-                List.of(new MlCourseRecommendation(String.valueOf(dockerResource.getId()),
+                List.of(new MlCourseRecommendation(dockerResource.getCatalogCourseId(),
                         "Different course", "Another provider", Math.toIntExact(docker.getId()),
                         8, "BEGINNER", 0.9, List.of(docker.getName())))));
 
@@ -488,7 +517,7 @@ class LearningCurriculumIntegrationTest {
                 "ONLINE",
                 "sha256:curriculum",
                 List.of(new MlCourseRecommendation(
-                        String.valueOf(dockerResource.getId()),
+                        dockerResource.getCatalogCourseId(),
                         dockerResource.getTitle(),
                         "Coursera",
                         Math.toIntExact(kubernetes.getId()),
@@ -517,7 +546,7 @@ class LearningCurriculumIntegrationTest {
                 "sha256:curriculum",
                 List.of(
                         new MlCourseRecommendation(
-                                String.valueOf(kubernetesResource.getId()),
+                                kubernetesResource.getCatalogCourseId(),
                                 kubernetesResource.getTitle(),
                                 "Udemy",
                                 Math.toIntExact(kubernetes.getId()),
@@ -526,7 +555,7 @@ class LearningCurriculumIntegrationTest {
                                 0.71,
                                 List.of("Containers")),
                         new MlCourseRecommendation(
-                                String.valueOf(dockerResource.getId()),
+                                dockerResource.getCatalogCourseId(),
                                 dockerResource.getTitle(),
                                 "Coursera",
                                 Math.toIntExact(docker.getId()),
@@ -580,7 +609,7 @@ class LearningCurriculumIntegrationTest {
                 "ONLINE",
                 "sha256:curriculum",
                 List.of(new MlCourseRecommendation(
-                        String.valueOf(sameTitleOtherResource.getId()),
+                        sameTitleOtherResource.getCatalogCourseId(),
                         sameTitleOtherResource.getTitle(),
                         "Internal",
                         Math.toIntExact(docker.getId()),

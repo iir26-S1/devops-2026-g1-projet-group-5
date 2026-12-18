@@ -14,6 +14,10 @@ import org.springframework.data.repository.query.Param;
 
 public interface LearningResourceRepository extends JpaRepository<LearningResource, Long> {
 
+    List<LearningResource> findByCatalogCourseIdIn(Collection<String> courseIds);
+
+    List<LearningResource> findByCatalogCourseIdInOrUrlIn(Collection<String> courseIds, Collection<String> urls);
+
     boolean existsByUrlIgnoreCase(String url);
 
     boolean existsByUrlIgnoreCaseAndIdNot(String url, Long id);

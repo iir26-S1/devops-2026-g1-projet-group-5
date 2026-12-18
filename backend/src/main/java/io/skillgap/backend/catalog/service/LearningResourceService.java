@@ -13,6 +13,7 @@ import jakarta.persistence.EntityNotFoundException;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.List;
+import java.util.Optional;
 import java.util.Locale;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
@@ -31,6 +32,16 @@ public class LearningResourceService {
     private final LearningResourceRepository resources;
     private final FrameworkService framework;
     private final LearningResourceMapper mapper;
+
+    @Transactional(readOnly = true)
+    public List<LearningResource> recommendedResources(List<String> courseIds) {
+        return resources.findByCatalogCourseIdIn(courseIds);
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<LearningResource> findResource(Long id) {
+        return resources.findById(id);
+    }
 
     @Transactional(readOnly = true)
     public Page<ResourceResponse> publicResources(Pageable pageable) {
