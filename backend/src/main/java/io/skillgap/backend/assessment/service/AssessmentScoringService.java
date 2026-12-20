@@ -72,6 +72,11 @@ public class AssessmentScoringService {
                 .orElseThrow(() -> new EntityNotFoundException("Assessment diagnostic report not found"));
     }
 
+    @Transactional(readOnly = true)
+    public List<AssessmentDiagnosticReport> getReportHistory(Long learnerId) {
+        return reportRepository.findByLearnerIdOrderByCompletedAtDesc(learnerId);
+    }
+
     @Transactional
     public AssessmentDiagnosticReport attachProvenance(
             Long assessmentId,
