@@ -12,46 +12,125 @@
             Welcome back, {{ user.fullName }}.
           </h1>
           <p class="mb-0 mt-3 max-w-2xl text-sm leading-6 text-surface-600 sm:text-base">
-            Your authenticated workspace is active. Manage your target engineering profession to define your baseline competency expectations for upcoming assessments.
+            @if (user.role === 'LEARNER') {
+              Your learner dashboard brings your target profession and competency expectations together.
+            } @else {
+              View your account profile and target profession.
+            }
           </p>
         </div>
         <span class="font-mono text-xs font-semibold text-primary uppercase">{{ user.role }}</span>
       </header>
 
-      <div class="grid gap-12 py-10 lg:grid-cols-12">
-        <section class="lg:col-span-5" aria-labelledby="profile-heading">
-          <h2 id="profile-heading" class="m-0 text-lg font-semibold text-surface-900 font-sans">
-            Account Profile
-          </h2>
-          <dl class="mb-0 mt-5 border-y border-surface-200 divide-y divide-surface-200 font-sans">
-            <div class="grid gap-1 py-4 sm:grid-cols-[8rem_1fr] sm:items-center">
-              <dt class="text-xs font-semibold uppercase tracking-wide text-surface-500">Full name</dt>
-              <dd class="m-0 text-sm font-medium text-surface-900">{{ user.fullName }}</dd>
+      @let history = historyState();
+      @if (user.role === 'LEARNER' && history.status === 'ready' && history.latest; as report) {
+        <section class="border-b border-surface-200 py-6" aria-labelledby="readiness-heading">
+          <h2 id="readiness-heading" class="m-0 text-lg font-semibold text-surface-900">Assessment readiness</h2>
+          <div class="mt-3 flex flex-wrap items-center gap-4">
+            <span class="text-3xl font-bold text-primary">{{ report.overallReadinessIndex | percent:'1.0-0' }}</span>
+            <div>
+              <p class="m-0 text-sm font-medium text-surface-900">Assessed profession: {{ report.targetJobTitle }}</p>
+              <p class="m-0 mt-1 text-sm text-surface-600">Assessment score: {{ report.overallScorePercent }}%</p>
+              @if (user.targetJobId !== report.targetJobId) {
+                <p class="m-0 mt-1 text-sm text-surface-600">Your current target differs from this assessment.</p>
+              }
             </div>
-            <div class="grid gap-1 py-4 sm:grid-cols-[8rem_1fr] sm:items-center">
-              <dt class="text-xs font-semibold uppercase tracking-wide text-surface-500">Email</dt>
-              <dd class="m-0 text-sm text-surface-700 font-mono text-xs">{{ user.email }}</dd>
-            </div>
-            <div class="grid gap-1 py-4 sm:grid-cols-[8rem_1fr] sm:items-center">
-              <dt class="text-xs font-semibold uppercase tracking-wide text-surface-500">Account role</dt>
-              <dd class="m-0 text-sm text-surface-700">{{ user.role === 'LEARNER' ? 'Learner' : 'Administrator' }}</dd>
-            </div>
-            <div class="grid gap-1 py-4 sm:grid-cols-[8rem_1fr] sm:items-center">
-              <dt class="text-xs font-semibold uppercase tracking-wide text-surface-500">Target Role</dt>
-              <dd class="m-0 text-sm">
-                @if (target.status === 'active') {
-                  <span class="font-semibold text-surface-900">{{ target.job.title }}</span>
-                } @else if (target.status === 'archived') {
-                  <span class="text-amber-700 font-medium">Archived role</span>
-                } @else {
-                  <span class="text-surface-500 italic">None selected</span>
-                }
-              </dd>
-            </div>
-          </dl>
+            <a pButton [routerLink]="['/assessments', report.assessmentId, 'results']" class="no-underline" label="View assessment report" severity="secondary" size="small" [outlined]="true"></a>
+          </div>
         </section>
+        @if (report.skillScores.length) {
+          <app-skill-radar [skills]="report.skillScores"></app-skill-radar>
+        }
+        <section class="border-b border-surface-200 py-6" aria-labelledby="priority-skills-heading">
+          <h2 id="priority-skills-heading" class="m-0 text-lg font-semibold text-surface-900">Priority skills</h2>
+          @if (prioritySkills().length) {
+            <p class="mb-2 mt-1 text-sm text-surface-600">Largest gaps against the assessed profession's target levels appear first.</p>
+            @for (skill of prioritySkills(); track skill.skillId) {
+              <app-competency-result-row
+                class="block border-b border-surface-200"
+                [skillName]="skill.skillName"
+                [observedLevel]="skill.currentLevel"
+                [targetLevel]="skill.targetLevel"
+                [rationale]="skill.rationale">
+              </app-competency-result-row>
+            }
+          } @else {
+            <p class="mb-0 mt-2 text-sm text-surface-600">No skill gaps were found in the latest assessment.</p>
+          }
+        </section>
+      }
 
-        <section class="lg:col-span-7 lg:border-l lg:border-surface-200 lg:pl-10" aria-labelledby="target-heading">
+      @if (user.role === 'LEARNER') {
+        @let path = curriculumState();
+        <section class="border-b border-surface-200 py-6" aria-labelledby="learning-path-heading">
+          <h2 id="learning-path-heading" class="m-0 text-lg font-semibold text-surface-900">Learning path</h2>
+          @if (path.status === 'ready') {
+            <p class="mb-3 mt-2 text-sm text-surface-600">Active path for {{ path.curriculum.targetJobTitle }}</p>
+            @if (user.targetJobId !== path.curriculum.targetJobId) {
+              <p class="mb-3 text-sm text-surface-600">This path belongs to a different target profession.</p>
+            }
+            <div class="mb-6 max-w-xl">
+              <div class="mb-2 flex flex-wrap items-center justify-between gap-2 text-sm">
+                <span id="path-progress-label" class="font-semibold text-surface-900">Learning progress</span>
+                <span class="text-surface-700">{{ path.curriculum.progressPercentage }}% · {{ path.curriculum.completedMilestones }} of {{ path.curriculum.totalMilestones }} milestones completed</span>
+              </div>
+              <div
+                role="progressbar"
+                aria-labelledby="path-progress-label"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                [attr.aria-valuenow]="path.curriculum.progressPercentage">
+                <p-progressbar
+                  aria-hidden="true"
+                  [value]="path.curriculum.progressPercentage"
+                  [showValue]="false"
+                  styleClass="h-2">
+                </p-progressbar>
+              </div>
+            </div>
+            <h3 class="m-0 text-base font-semibold text-surface-900">Active modules and upcoming milestones</h3>
+            @if (upcomingMilestones().length) {
+              <ol class="mb-4 mt-2 divide-y divide-surface-200 pl-0 list-none">
+                @for (resource of upcomingMilestones(); track resource.milestoneId; let first = $first) {
+                  <li class="flex flex-wrap items-center justify-between gap-2 py-3 text-sm text-surface-700">
+                    <div>
+                      <p class="m-0 font-medium text-surface-900">{{ resource.title }}</p>
+                      <p class="m-0 mt-1 text-surface-600">{{ resource.targetSkillName }} · {{ resource.provider }} · {{ resource.estimatedHours }} hours</p>
+                    </div>
+                    <p-tag [value]="first ? 'Next milestone' : 'Upcoming'" severity="secondary"></p-tag>
+                  </li>
+                }
+              </ol>
+            } @else {
+              <p class="mb-4 mt-2 text-sm text-surface-600">All milestones in this path are completed.</p>
+            }
+            <a pButton routerLink="/learning-path" class="no-underline" label="View learning path" size="small" severity="secondary" [outlined]="true"></a>
+          } @else if (path.status === 'profile-incomplete') {
+            <p class="mb-3 mt-2 text-sm text-surface-600">Select a target profession to access your learning path.</p>
+          } @else if (path.status === 'empty') {
+            <p class="mb-3 mt-2 text-sm text-surface-600">@if (history.status === 'ready' && history.latest && history.latest.targetJobId === user.targetJobId) {
+              No active learning path yet. Open your learning path to generate your roadmap.
+            } @else if (history.status === 'ready' && history.latest) {
+              No active learning path yet. Complete an assessment for your current target profession.
+            } @else if (history.status !== 'ready') {
+              No active learning path yet. Open your learning path to check the next steps.
+            } @else {
+              No active learning path yet. Complete an assessment to generate your roadmap.
+            }</p>
+            <a pButton routerLink="/learning-path" class="no-underline" label="Open learning path" size="small" severity="secondary" [outlined]="true"></a>
+          } @else if (path.status === 'loading') {
+            <p class="text-sm text-surface-600" role="status">Loading learning path...</p>
+          } @else {
+            <div class="mt-2 flex flex-wrap items-center gap-3 text-sm text-red-700" role="alert">
+              <span>Learning path could not be loaded.</span>
+              <p-button label="Retry" size="small" severity="secondary" [outlined]="true" (onClick)="retryCurriculum()"></p-button>
+            </div>
+          }
+        </section>
+      }
+
+      <div class="grid gap-12 py-10 lg:grid-cols-12">
+        <section class="lg:col-span-7 lg:border-r lg:border-surface-200 lg:pr-10" aria-labelledby="target-heading">
           <h2 id="target-heading" class="m-0 text-lg font-semibold text-surface-900 font-sans">
             Target Profession
           </h2>
@@ -63,18 +142,14 @@
                 description="Selecting a target engineering profession establishes baseline competency expectations and prepares your workspace for diagnostic skill assessments."
                 icon="pi pi-briefcase">
                 <div action>
-                  <a routerLink="/jobs" class="no-underline">
-                    <p-button
-                      label="Choose target profession"
-                      icon="pi pi-arrow-right"
-                      iconPos="right"
-                      severity="primary"
-                      size="small"
-                      styleClass="rounded-sm font-sans">
-                    </p-button>
-                  </a>
+                  <a pButton routerLink="/jobs" class="no-underline rounded-sm font-sans" label="Choose target profession" icon="pi pi-arrow-right" iconPos="right" severity="primary" size="small"></a>
                 </div>
               </app-empty-state>
+              @if (user.role === 'LEARNER') {
+                <p class="mt-4 text-sm text-surface-600">
+                  Choose a profession to unlock your diagnostic assessment.
+                </p>
+              }
             </div>
           } @else if (target.status === 'active') {
             @let job = target.job;
@@ -112,30 +187,35 @@
                   @let assessment = activeAssessmentState();
                   @if (assessment.status === 'active') {
                     <a
+                      pButton
                       [routerLink]="['/assessments/sessions', assessment.session.assessmentId]"
-                      class="no-underline">
-                      <p-button
-                        [label]="'Resume ' + assessment.session.targetJobTitle"
-                        icon="pi pi-play"
-                        severity="primary"
-                        size="small"
-                        styleClass="min-h-11 rounded-sm font-sans">
-                      </p-button>
+                      class="no-underline min-h-11 rounded-sm font-sans"
+                      [label]="'Resume ' + assessment.session.targetJobTitle"
+                      icon="pi pi-play"
+                      severity="primary"
+                      size="small">
                     </a>
                     <span class="font-mono text-xs text-surface-600">
                       {{ assessment.session.answeredQuestionCount }}/{{ assessment.session.questionBudget }} answered
                     </span>
                   } @else if (assessment.status === 'none') {
-                    <a routerLink="/assessments/start" class="no-underline">
-                      <p-button
-                        label="Start assessment"
-                        icon="pi pi-arrow-right"
-                        iconPos="right"
-                        severity="primary"
-                        size="small"
-                        styleClass="min-h-11 rounded-sm font-sans">
-                      </p-button>
-                    </a>
+                    @if (history.status === 'ready') {
+                      <a pButton routerLink="/assessments/start" class="no-underline min-h-11 rounded-sm font-sans" [label]="history.latest ? 'Start assessment' : 'Start first assessment'" icon="pi pi-arrow-right" iconPos="right" severity="primary" size="small"></a>
+                    } @else if (history.status === 'loading') {
+                      <span class="text-sm text-surface-600" role="status">Checking assessment history...</span>
+                    } @else {
+                      <div class="flex flex-wrap items-center gap-2 text-sm text-red-700" role="alert">
+                        <span>Assessment history could not be loaded.</span>
+                        <p-button
+                          label="Retry"
+                          severity="secondary"
+                          size="small"
+                          [outlined]="true"
+                          (onClick)="retryHistory()">
+                        </p-button>
+                      </div>
+                      <a pButton routerLink="/assessments/start" class="no-underline" label="Start assessment" size="small" [outlined]="true"></a>
+                    }
                   } @else if (assessment.status === 'loading') {
                     <span class="text-sm text-surface-600" role="status">Checking saved assessment...</span>
                   } @else {
@@ -152,25 +232,8 @@
                     </div>
                   }
                 }
-                <a [routerLink]="['/jobs', job.id]" class="no-underline">
-                  <p-button
-                    label="View competency expectations"
-                    icon="pi pi-list"
-                    severity="primary"
-                    size="small"
-                    styleClass="rounded-sm font-sans">
-                  </p-button>
-                </a>
-                <a routerLink="/jobs" class="no-underline">
-                  <p-button
-                    label="Change target profession"
-                    icon="pi pi-refresh"
-                    severity="secondary"
-                    size="small"
-                    [outlined]="true"
-                    styleClass="rounded-sm font-sans">
-                  </p-button>
-                </a>
+                <a pButton [routerLink]="['/jobs', job.id]" class="no-underline rounded-sm font-sans" label="View competency expectations" icon="pi pi-list" severity="primary" size="small"></a>
+                <a pButton routerLink="/jobs" class="no-underline rounded-sm font-sans" label="Change target profession" icon="pi pi-refresh" severity="secondary" size="small" [outlined]="true"></a>
               </div>
             </div>
           } @else if (target.status === 'archived') {
@@ -187,16 +250,7 @@
                 Your previously selected target profession is archived or no longer available in the platform catalog. Please choose an active engineering profession to establish your diagnostic baseline.
               </p>
               <div class="pt-1">
-                <a routerLink="/jobs" class="no-underline">
-                  <p-button
-                    label="Choose active profession"
-                    icon="pi pi-arrow-right"
-                    iconPos="right"
-                    severity="warn"
-                    size="small"
-                    styleClass="rounded-sm font-sans">
-                  </p-button>
-                </a>
+                <a pButton routerLink="/jobs" class="no-underline rounded-sm font-sans" label="Choose active profession" icon="pi pi-arrow-right" iconPos="right" severity="warn" size="small"></a>
               </div>
             </div>
           } @else if (target.status === 'error') {
@@ -214,7 +268,71 @@
             </div>
           }
         </section>
+        <section class="lg:col-span-5" aria-labelledby="profile-heading">
+          <h2 id="profile-heading" class="m-0 text-lg font-semibold text-surface-900 font-sans">
+            Account Profile
+          </h2>
+          <dl class="mb-0 mt-5 border-y border-surface-200 divide-y divide-surface-200 font-sans">
+            <div class="grid gap-1 py-4 sm:grid-cols-[8rem_1fr] sm:items-center">
+              <dt class="text-xs font-semibold uppercase tracking-wide text-surface-500">Full name</dt>
+              <dd class="m-0 text-sm font-medium text-surface-900">{{ user.fullName }}</dd>
+            </div>
+            <div class="grid gap-1 py-4 sm:grid-cols-[8rem_1fr] sm:items-center">
+              <dt class="text-xs font-semibold uppercase tracking-wide text-surface-500">Email</dt>
+              <dd class="m-0 text-sm text-surface-700 font-mono text-xs">{{ user.email }}</dd>
+            </div>
+            <div class="grid gap-1 py-4 sm:grid-cols-[8rem_1fr] sm:items-center">
+              <dt class="text-xs font-semibold uppercase tracking-wide text-surface-500">Account role</dt>
+              <dd class="m-0 text-sm text-surface-700">{{ user.role === 'LEARNER' ? 'Learner' : 'Administrator' }}</dd>
+            </div>
+            <div class="grid gap-1 py-4 sm:grid-cols-[8rem_1fr] sm:items-center">
+              <dt class="text-xs font-semibold uppercase tracking-wide text-surface-500">Target Role</dt>
+              <dd class="m-0 text-sm">
+                @if (target.status === 'active') {
+                  <span class="font-semibold text-surface-900">{{ target.job.title }}</span>
+                } @else if (target.status === 'archived') {
+                  <span class="text-amber-700 font-medium">Archived role</span>
+                } @else {
+                  <span class="text-surface-500 italic">None selected</span>
+                }
+              </dd>
+            </div>
+          </dl>
+        </section>
       </div>
+
+      @if (
+        target.status === 'active' &&
+        activeAssessmentState().status !== 'none' &&
+        user.role === 'LEARNER' &&
+        history.status === 'loading'
+      ) {
+        <p class="text-sm text-surface-600" role="status">Checking assessment history...</p>
+      }
+
+      @if (
+        (target.status !== 'active' || activeAssessmentState().status !== 'none') &&
+        user.role === 'LEARNER' &&
+        history.status === 'error'
+      ) {
+        <div class="flex flex-wrap items-center gap-3 py-4 text-sm text-red-700" role="alert">
+          <span>Assessment history could not be loaded.</span>
+          <p-button label="Retry history" size="small" severity="secondary" [outlined]="true" (onClick)="retryHistory()"></p-button>
+        </div>
+      }
+
+      @if (
+        target.status !== 'active' &&
+        user.role === 'LEARNER' &&
+        activeAssessmentState(); as assessment
+      ) {
+        @if (assessment.status === 'error') {
+          <div class="flex flex-wrap items-center gap-3 py-4 text-sm text-red-700" role="alert">
+            <span>{{ assessment.message }}</span>
+            <p-button label="Retry saved assessment" size="small" severity="secondary" [outlined]="true" (onClick)="retryActiveAssessment()"></p-button>
+          </div>
+        }
+      }
 
       @if (
         target.status !== 'active' &&
@@ -231,15 +349,7 @@
               {{ active.session.targetJobTitle }} · {{ active.session.answeredQuestionCount }} of
               {{ active.session.questionBudget }} questions answered. Your progress is saved.
             </p>
-            <a [routerLink]="['/assessments/sessions', active.session.assessmentId]" class="no-underline">
-              <p-button
-                label="Resume assessment"
-                icon="pi pi-play"
-                severity="primary"
-                size="small"
-                styleClass="min-h-11 rounded-sm font-sans">
-              </p-button>
-            </a>
+            <a pButton [routerLink]="['/assessments/sessions', active.session.assessmentId]" class="no-underline min-h-11 rounded-sm font-sans" label="Resume assessment" icon="pi pi-play" severity="primary" size="small"></a>
           </section>
         }
       }
