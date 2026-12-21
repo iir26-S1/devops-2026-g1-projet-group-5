@@ -246,6 +246,8 @@ describe('DashboardComponent', () => {
     expect(content).toContain('Start assessment');
     expect(content).not.toContain('Start first assessment');
     expect(content).toContain('100%');
+    expect(content).toContain('Assessment score: 100%');
+    expect(content).toContain('Complete an assessment for your current target profession.');
     expect(content).toContain('Assessed profession: DevOps Engineer');
     expect(content).toContain('Your current target differs from this assessment.');
     expect(dashboard.querySelector('a[href="/assessments/12/results"]')).not.toBeNull();
@@ -321,6 +323,31 @@ describe('DashboardComponent', () => {
     expect(modules[0].textContent).toContain('Next milestone');
     expect(modules[1].textContent).toContain('Kubernetes for Absolute Beginners');
     expect(dashboard.textContent).not.toContain('Linux basics');
+  });
+
+  it('shows history errors while an assessment can be resumed', () => {
+    const fixture = TestBed.createComponent(DashboardComponent);
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne(`${environment.apiUrl}/learners/me/learning-path/curriculum/active`)
+      .flush(null, { status: 404, statusText: 'Not Found' });
+    http.expectOne(`${environment.apiUrl}/assessments/history`)
+      .flush(null, { status: 503, statusText: 'Unavailable' });
+    http.expectOne(`${environment.apiUrl}/assessments/sessions/active`).flush({
+      assessmentId: 77, jobId: 1, targetJobTitle: 'DevOps Engineer',
+      startedAt: '2026-12-01T10:00:00Z', questionBudget: 12, answeredQuestionCount: 5,
+    });
+    http.expectOne(`${environment.apiUrl}/users/me`).flush({
+      id: 42, email: 'candidate@engineering.org', fullName: 'Candidate User',
+      role: 'LEARNER', targetJobId: 1,
+    });
+    http.expectOne(`${environment.apiUrl}/jobs/1`).flush({
+      id: 1, title: 'DevOps Engineer', category: 'Platform', skills: [], active: true,
+    });
+    fixture.detectChanges();
+    const dashboard = fixture.nativeElement as HTMLElement;
+    expect(dashboard.querySelector('a[href="/assessments/sessions/77"]')?.textContent).toContain('Resume');
+    expect(dashboard.textContent).toContain('Assessment history could not be loaded.');
   });
 
   it('allows starting an assessment and retrying when history fails', () => {

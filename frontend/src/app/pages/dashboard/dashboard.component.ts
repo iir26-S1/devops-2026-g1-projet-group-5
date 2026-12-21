@@ -3,7 +3,7 @@ import { PercentPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { Button } from 'primeng/button';
+import { Button, ButtonDirective } from 'primeng/button';
 import { Tag } from 'primeng/tag';
 import { ProgressBar } from 'primeng/progressbar';
 import { Observable, Subject, catchError, map, of, startWith, switchMap, tap } from 'rxjs';
@@ -55,7 +55,7 @@ export type CurriculumState =
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [RouterLink, Button, Tag, ProgressBar, PercentPipe, CompetencyResultRowComponent, EmptyStateComponent, ErrorStateComponent],
+  imports: [RouterLink, Button, ButtonDirective, Tag, ProgressBar, PercentPipe, CompetencyResultRowComponent, EmptyStateComponent, ErrorStateComponent],
   templateUrl: './dashboard.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

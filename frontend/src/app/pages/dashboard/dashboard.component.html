@@ -30,13 +30,12 @@
             <span class="text-3xl font-bold text-primary">{{ report.overallReadinessIndex | percent:'1.0-0' }}</span>
             <div>
               <p class="m-0 text-sm font-medium text-surface-900">Assessed profession: {{ report.targetJobTitle }}</p>
+              <p class="m-0 mt-1 text-sm text-surface-600">Assessment score: {{ report.overallScorePercent }}%</p>
               @if (user.targetJobId !== report.targetJobId) {
                 <p class="m-0 mt-1 text-sm text-surface-600">Your current target differs from this assessment.</p>
               }
             </div>
-            <a [routerLink]="['/assessments', report.assessmentId, 'results']" class="no-underline">
-              <p-button label="View assessment report" severity="secondary" size="small" [outlined]="true"></p-button>
-            </a>
+            <a pButton [routerLink]="['/assessments', report.assessmentId, 'results']" class="no-underline" label="View assessment report" severity="secondary" size="small" [outlined]="true"></a>
           </div>
         </section>
         <section class="border-b border-surface-200 py-6" aria-labelledby="priority-skills-heading">
@@ -102,16 +101,20 @@
             } @else {
               <p class="mb-4 mt-2 text-sm text-surface-600">All milestones in this path are completed.</p>
             }
-            <a routerLink="/learning-path" class="no-underline">
-              <p-button label="View learning path" size="small" severity="secondary" [outlined]="true"></p-button>
-            </a>
+            <a pButton routerLink="/learning-path" class="no-underline" label="View learning path" size="small" severity="secondary" [outlined]="true"></a>
           } @else if (path.status === 'profile-incomplete') {
             <p class="mb-3 mt-2 text-sm text-surface-600">Select a target profession to access your learning path.</p>
           } @else if (path.status === 'empty') {
-            <p class="mb-3 mt-2 text-sm text-surface-600">No active learning path yet. Complete an assessment to generate your roadmap.</p>
-            <a routerLink="/learning-path" class="no-underline">
-              <p-button label="Open learning path" size="small" severity="secondary" [outlined]="true"></p-button>
-            </a>
+            <p class="mb-3 mt-2 text-sm text-surface-600">@if (history.status === 'ready' && history.latest && history.latest.targetJobId === user.targetJobId) {
+              No active learning path yet. Open your learning path to generate your roadmap.
+            } @else if (history.status === 'ready' && history.latest) {
+              No active learning path yet. Complete an assessment for your current target profession.
+            } @else if (history.status !== 'ready') {
+              No active learning path yet. Open your learning path to check the next steps.
+            } @else {
+              No active learning path yet. Complete an assessment to generate your roadmap.
+            }</p>
+            <a pButton routerLink="/learning-path" class="no-underline" label="Open learning path" size="small" severity="secondary" [outlined]="true"></a>
           } @else if (path.status === 'loading') {
             <p class="text-sm text-surface-600" role="status">Loading learning path...</p>
           } @else {
@@ -136,16 +139,7 @@
                 description="Selecting a target engineering profession establishes baseline competency expectations and prepares your workspace for diagnostic skill assessments."
                 icon="pi pi-briefcase">
                 <div action>
-                  <a routerLink="/jobs" class="no-underline">
-                    <p-button
-                      label="Choose target profession"
-                      icon="pi pi-arrow-right"
-                      iconPos="right"
-                      severity="primary"
-                      size="small"
-                      styleClass="rounded-sm font-sans">
-                    </p-button>
-                  </a>
+                  <a pButton routerLink="/jobs" class="no-underline rounded-sm font-sans" label="Choose target profession" icon="pi pi-arrow-right" iconPos="right" severity="primary" size="small"></a>
                 </div>
               </app-empty-state>
               @if (user.role === 'LEARNER') {
@@ -190,31 +184,20 @@
                   @let assessment = activeAssessmentState();
                   @if (assessment.status === 'active') {
                     <a
+                      pButton
                       [routerLink]="['/assessments/sessions', assessment.session.assessmentId]"
-                      class="no-underline">
-                      <p-button
-                        [label]="'Resume ' + assessment.session.targetJobTitle"
-                        icon="pi pi-play"
-                        severity="primary"
-                        size="small"
-                        styleClass="min-h-11 rounded-sm font-sans">
-                      </p-button>
+                      class="no-underline min-h-11 rounded-sm font-sans"
+                      [label]="'Resume ' + assessment.session.targetJobTitle"
+                      icon="pi pi-play"
+                      severity="primary"
+                      size="small">
                     </a>
                     <span class="font-mono text-xs text-surface-600">
                       {{ assessment.session.answeredQuestionCount }}/{{ assessment.session.questionBudget }} answered
                     </span>
                   } @else if (assessment.status === 'none') {
                     @if (history.status === 'ready') {
-                      <a routerLink="/assessments/start" class="no-underline">
-                        <p-button
-                          [label]="history.latest ? 'Start assessment' : 'Start first assessment'"
-                          icon="pi pi-arrow-right"
-                          iconPos="right"
-                          severity="primary"
-                          size="small"
-                          styleClass="min-h-11 rounded-sm font-sans">
-                        </p-button>
-                      </a>
+                      <a pButton routerLink="/assessments/start" class="no-underline min-h-11 rounded-sm font-sans" [label]="history.latest ? 'Start assessment' : 'Start first assessment'" icon="pi pi-arrow-right" iconPos="right" severity="primary" size="small"></a>
                     } @else if (history.status === 'loading') {
                       <span class="text-sm text-surface-600" role="status">Checking assessment history...</span>
                     } @else {
@@ -228,9 +211,7 @@
                           (onClick)="retryHistory()">
                         </p-button>
                       </div>
-                      <a routerLink="/assessments/start" class="no-underline">
-                        <p-button label="Start assessment" size="small" [outlined]="true"></p-button>
-                      </a>
+                      <a pButton routerLink="/assessments/start" class="no-underline" label="Start assessment" size="small" [outlined]="true"></a>
                     }
                   } @else if (assessment.status === 'loading') {
                     <span class="text-sm text-surface-600" role="status">Checking saved assessment...</span>
@@ -248,25 +229,8 @@
                     </div>
                   }
                 }
-                <a [routerLink]="['/jobs', job.id]" class="no-underline">
-                  <p-button
-                    label="View competency expectations"
-                    icon="pi pi-list"
-                    severity="primary"
-                    size="small"
-                    styleClass="rounded-sm font-sans">
-                  </p-button>
-                </a>
-                <a routerLink="/jobs" class="no-underline">
-                  <p-button
-                    label="Change target profession"
-                    icon="pi pi-refresh"
-                    severity="secondary"
-                    size="small"
-                    [outlined]="true"
-                    styleClass="rounded-sm font-sans">
-                  </p-button>
-                </a>
+                <a pButton [routerLink]="['/jobs', job.id]" class="no-underline rounded-sm font-sans" label="View competency expectations" icon="pi pi-list" severity="primary" size="small"></a>
+                <a pButton routerLink="/jobs" class="no-underline rounded-sm font-sans" label="Change target profession" icon="pi pi-refresh" severity="secondary" size="small" [outlined]="true"></a>
               </div>
             </div>
           } @else if (target.status === 'archived') {
@@ -283,16 +247,7 @@
                 Your previously selected target profession is archived or no longer available in the platform catalog. Please choose an active engineering profession to establish your diagnostic baseline.
               </p>
               <div class="pt-1">
-                <a routerLink="/jobs" class="no-underline">
-                  <p-button
-                    label="Choose active profession"
-                    icon="pi pi-arrow-right"
-                    iconPos="right"
-                    severity="warn"
-                    size="small"
-                    styleClass="rounded-sm font-sans">
-                  </p-button>
-                </a>
+                <a pButton routerLink="/jobs" class="no-underline rounded-sm font-sans" label="Choose active profession" icon="pi pi-arrow-right" iconPos="right" severity="warn" size="small"></a>
               </div>
             </div>
           } @else if (target.status === 'error') {
@@ -344,7 +299,16 @@
       </div>
 
       @if (
-        target.status !== 'active' &&
+        target.status === 'active' &&
+        activeAssessmentState().status !== 'none' &&
+        user.role === 'LEARNER' &&
+        history.status === 'loading'
+      ) {
+        <p class="text-sm text-surface-600" role="status">Checking assessment history...</p>
+      }
+
+      @if (
+        (target.status !== 'active' || activeAssessmentState().status !== 'none') &&
         user.role === 'LEARNER' &&
         history.status === 'error'
       ) {
@@ -382,15 +346,7 @@
               {{ active.session.targetJobTitle }} · {{ active.session.answeredQuestionCount }} of
               {{ active.session.questionBudget }} questions answered. Your progress is saved.
             </p>
-            <a [routerLink]="['/assessments/sessions', active.session.assessmentId]" class="no-underline">
-              <p-button
-                label="Resume assessment"
-                icon="pi pi-play"
-                severity="primary"
-                size="small"
-                styleClass="min-h-11 rounded-sm font-sans">
-              </p-button>
-            </a>
+            <a pButton [routerLink]="['/assessments/sessions', active.session.assessmentId]" class="no-underline min-h-11 rounded-sm font-sans" label="Resume assessment" icon="pi pi-play" severity="primary" size="small"></a>
           </section>
         }
       }
