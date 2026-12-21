@@ -87,6 +87,10 @@ describe('DashboardComponent', () => {
     expect(content).toContain('2 Competencies');
     expect(content).toContain('View competency expectations');
     expect(content).toContain('Change target profession');
+    const dashboard = fixture.nativeElement as HTMLElement;
+    expect(dashboard.querySelector('a[href="/jobs/1"]')).not.toBeNull();
+    expect(dashboard.querySelector('a[href="/jobs"]')).not.toBeNull();
+    expect(dashboard.querySelector('a[href="/assessments/start"]')).not.toBeNull();
   });
 
   it('displays archived state when selected profession returns 404', () => {

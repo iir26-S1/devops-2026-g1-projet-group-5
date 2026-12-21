@@ -12,46 +12,18 @@
             Welcome back, {{ user.fullName }}.
           </h1>
           <p class="mb-0 mt-3 max-w-2xl text-sm leading-6 text-surface-600 sm:text-base">
-            Your authenticated workspace is active. Manage your target engineering profession to define your baseline competency expectations for upcoming assessments.
+            @if (user.role === 'LEARNER') {
+              Your learner dashboard brings your target profession and competency expectations together.
+            } @else {
+              View your account profile and target profession.
+            }
           </p>
         </div>
         <span class="font-mono text-xs font-semibold text-primary uppercase">{{ user.role }}</span>
       </header>
 
       <div class="grid gap-12 py-10 lg:grid-cols-12">
-        <section class="lg:col-span-5" aria-labelledby="profile-heading">
-          <h2 id="profile-heading" class="m-0 text-lg font-semibold text-surface-900 font-sans">
-            Account Profile
-          </h2>
-          <dl class="mb-0 mt-5 border-y border-surface-200 divide-y divide-surface-200 font-sans">
-            <div class="grid gap-1 py-4 sm:grid-cols-[8rem_1fr] sm:items-center">
-              <dt class="text-xs font-semibold uppercase tracking-wide text-surface-500">Full name</dt>
-              <dd class="m-0 text-sm font-medium text-surface-900">{{ user.fullName }}</dd>
-            </div>
-            <div class="grid gap-1 py-4 sm:grid-cols-[8rem_1fr] sm:items-center">
-              <dt class="text-xs font-semibold uppercase tracking-wide text-surface-500">Email</dt>
-              <dd class="m-0 text-sm text-surface-700 font-mono text-xs">{{ user.email }}</dd>
-            </div>
-            <div class="grid gap-1 py-4 sm:grid-cols-[8rem_1fr] sm:items-center">
-              <dt class="text-xs font-semibold uppercase tracking-wide text-surface-500">Account role</dt>
-              <dd class="m-0 text-sm text-surface-700">{{ user.role === 'LEARNER' ? 'Learner' : 'Administrator' }}</dd>
-            </div>
-            <div class="grid gap-1 py-4 sm:grid-cols-[8rem_1fr] sm:items-center">
-              <dt class="text-xs font-semibold uppercase tracking-wide text-surface-500">Target Role</dt>
-              <dd class="m-0 text-sm">
-                @if (target.status === 'active') {
-                  <span class="font-semibold text-surface-900">{{ target.job.title }}</span>
-                } @else if (target.status === 'archived') {
-                  <span class="text-amber-700 font-medium">Archived role</span>
-                } @else {
-                  <span class="text-surface-500 italic">None selected</span>
-                }
-              </dd>
-            </div>
-          </dl>
-        </section>
-
-        <section class="lg:col-span-7 lg:border-l lg:border-surface-200 lg:pl-10" aria-labelledby="target-heading">
+        <section class="lg:col-span-7 lg:border-r lg:border-surface-200 lg:pr-10" aria-labelledby="target-heading">
           <h2 id="target-heading" class="m-0 text-lg font-semibold text-surface-900 font-sans">
             Target Profession
           </h2>
@@ -213,6 +185,37 @@
               Loading target profession baseline...
             </div>
           }
+        </section>
+        <section class="lg:col-span-5" aria-labelledby="profile-heading">
+          <h2 id="profile-heading" class="m-0 text-lg font-semibold text-surface-900 font-sans">
+            Account Profile
+          </h2>
+          <dl class="mb-0 mt-5 border-y border-surface-200 divide-y divide-surface-200 font-sans">
+            <div class="grid gap-1 py-4 sm:grid-cols-[8rem_1fr] sm:items-center">
+              <dt class="text-xs font-semibold uppercase tracking-wide text-surface-500">Full name</dt>
+              <dd class="m-0 text-sm font-medium text-surface-900">{{ user.fullName }}</dd>
+            </div>
+            <div class="grid gap-1 py-4 sm:grid-cols-[8rem_1fr] sm:items-center">
+              <dt class="text-xs font-semibold uppercase tracking-wide text-surface-500">Email</dt>
+              <dd class="m-0 text-sm text-surface-700 font-mono text-xs">{{ user.email }}</dd>
+            </div>
+            <div class="grid gap-1 py-4 sm:grid-cols-[8rem_1fr] sm:items-center">
+              <dt class="text-xs font-semibold uppercase tracking-wide text-surface-500">Account role</dt>
+              <dd class="m-0 text-sm text-surface-700">{{ user.role === 'LEARNER' ? 'Learner' : 'Administrator' }}</dd>
+            </div>
+            <div class="grid gap-1 py-4 sm:grid-cols-[8rem_1fr] sm:items-center">
+              <dt class="text-xs font-semibold uppercase tracking-wide text-surface-500">Target Role</dt>
+              <dd class="m-0 text-sm">
+                @if (target.status === 'active') {
+                  <span class="font-semibold text-surface-900">{{ target.job.title }}</span>
+                } @else if (target.status === 'archived') {
+                  <span class="text-amber-700 font-medium">Archived role</span>
+                } @else {
+                  <span class="text-surface-500 italic">None selected</span>
+                }
+              </dd>
+            </div>
+          </dl>
         </section>
       </div>
 
