@@ -256,6 +256,23 @@ describe('DashboardComponent', () => {
     expect(skills[0].textContent).toContain('Review orchestration.');
   });
 
+  it('guides learners without a target when the curriculum profile is incomplete', () => {
+    const fixture = TestBed.createComponent(DashboardComponent);
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne(`${environment.apiUrl}/learners/me/learning-path/curriculum/active`)
+      .flush(null, { status: 409, statusText: 'Conflict' });
+    flushNoActiveSession(http);
+    http.expectOne(`${environment.apiUrl}/users/me`).flush({
+      id: 42, email: 'candidate@engineering.org', fullName: 'Candidate User',
+      role: 'LEARNER', targetJobId: null,
+    });
+    fixture.detectChanges();
+    const dashboard = fixture.nativeElement as HTMLElement;
+    expect(dashboard.textContent).toContain('Select a target profession to access your learning path.');
+    expect(dashboard.textContent).not.toContain('Learning path could not be loaded.');
+  });
+
   it('shows recommendations from the active curriculum and retries path errors', () => {
     const fixture = TestBed.createComponent(DashboardComponent);
     fixture.detectChanges();

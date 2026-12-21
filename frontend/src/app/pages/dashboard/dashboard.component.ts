@@ -48,6 +48,7 @@ export type AssessmentHistoryState =
 export type CurriculumState =
   | { status: 'loading' }
   | { status: 'empty' }
+  | { status: 'profile-incomplete' }
   | { status: 'ready'; curriculum: LearningCurriculum }
   | { status: 'error' };
 
@@ -80,11 +81,15 @@ export class DashboardComponent {
         return this.curriculumApi.getActive().pipe(
           map((curriculum): CurriculumState => ({ status: 'ready', curriculum })),
           startWith({ status: 'loading' } as CurriculumState),
-          catchError((error: unknown) => of<CurriculumState>(
-            error instanceof HttpErrorResponse && error.status === 404
-              ? { status: 'empty' }
-              : { status: 'error' }
-          ))
+          catchError((error: unknown) => {
+            if (error instanceof HttpErrorResponse && error.status === 404) {
+              return of<CurriculumState>({ status: 'empty' });
+            }
+            if (error instanceof HttpErrorResponse && error.status === 409) {
+              return of<CurriculumState>({ status: 'profile-incomplete' });
+            }
+            return of<CurriculumState>({ status: 'error' });
+          })
         );
       })
     ),

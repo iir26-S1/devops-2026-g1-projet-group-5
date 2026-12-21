@@ -105,6 +105,8 @@
             <a routerLink="/learning-path" class="no-underline">
               <p-button label="View learning path" size="small" severity="secondary" [outlined]="true"></p-button>
             </a>
+          } @else if (path.status === 'profile-incomplete') {
+            <p class="mb-3 mt-2 text-sm text-surface-600">Select a target profession to access your learning path.</p>
           } @else if (path.status === 'empty') {
             <p class="mb-3 mt-2 text-sm text-surface-600">No active learning path yet. Complete an assessment to generate your roadmap.</p>
             <a routerLink="/learning-path" class="no-underline">
