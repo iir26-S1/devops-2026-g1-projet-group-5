@@ -292,6 +292,8 @@ describe('DashboardComponent', () => {
     });
     fixture.detectChanges();
     expect(dashboard.textContent).toContain('Active path for DevOps Engineer');
+    expect(dashboard.textContent).toContain('33% · 1 of 3 milestones completed');
+    expect(dashboard.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('33');
     expect(dashboard.textContent).toContain('This path belongs to a different target profession.');
     expect(dashboard.textContent).toContain('Kubernetes for Absolute Beginners');
     expect(dashboard.textContent).toContain('Container Orchestration');

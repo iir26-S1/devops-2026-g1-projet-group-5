@@ -67,6 +67,25 @@
             @if (user.targetJobId !== path.curriculum.targetJobId) {
               <p class="mb-3 text-sm text-surface-600">This path belongs to a different target profession.</p>
             }
+            <div class="mb-6 max-w-xl">
+              <div class="mb-2 flex flex-wrap items-center justify-between gap-2 text-sm">
+                <span id="path-progress-label" class="font-semibold text-surface-900">Learning progress</span>
+                <span class="text-surface-700">{{ path.curriculum.progressPercentage }}% · {{ path.curriculum.completedMilestones }} of {{ path.curriculum.totalMilestones }} milestones completed</span>
+              </div>
+              <div
+                role="progressbar"
+                aria-labelledby="path-progress-label"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                [attr.aria-valuenow]="path.curriculum.progressPercentage">
+                <p-progressbar
+                  aria-hidden="true"
+                  [value]="path.curriculum.progressPercentage"
+                  [showValue]="false"
+                  styleClass="h-2">
+                </p-progressbar>
+              </div>
+            </div>
             <h3 class="m-0 text-base font-semibold text-surface-900">Active modules and upcoming milestones</h3>
             @if (upcomingMilestones().length) {
               <ol class="mb-4 mt-2 divide-y divide-surface-200 pl-0 list-none">

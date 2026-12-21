@@ -5,6 +5,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { Button } from 'primeng/button';
 import { Tag } from 'primeng/tag';
+import { ProgressBar } from 'primeng/progressbar';
 import { Observable, Subject, catchError, map, of, startWith, switchMap, tap } from 'rxjs';
 import { AuthApiService } from '../../features/auth/data-access/auth-api.service';
 import { UserResponse } from '../../features/auth/data-access/auth.models';
@@ -53,7 +54,7 @@ export type CurriculumState =
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [RouterLink, Button, Tag, PercentPipe, CompetencyResultRowComponent, EmptyStateComponent, ErrorStateComponent],
+  imports: [RouterLink, Button, Tag, ProgressBar, PercentPipe, CompetencyResultRowComponent, EmptyStateComponent, ErrorStateComponent],
   templateUrl: './dashboard.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
