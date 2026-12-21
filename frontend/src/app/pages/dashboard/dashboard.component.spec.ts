@@ -91,6 +91,7 @@ describe('DashboardComponent', () => {
     expect(dashboard.querySelector('a[href="/jobs/1"]')).not.toBeNull();
     expect(dashboard.querySelector('a[href="/jobs"]')).not.toBeNull();
     expect(dashboard.querySelector('a[href="/assessments/start"]')).not.toBeNull();
+    expect(content).toContain('Start first assessment');
   });
 
   it('displays archived state when selected profession returns 404', () => {
@@ -174,6 +175,7 @@ describe('DashboardComponent', () => {
     const fixture = TestBed.createComponent(DashboardComponent);
     fixture.detectChanges();
     const http = TestBed.inject(HttpTestingController);
+    http.expectOne(`${environment.apiUrl}/assessments/history`).flush([]);
 
     http.expectOne(`${environment.apiUrl}/assessments/sessions/active`).flush({
       assessmentId: 77,
@@ -197,9 +199,67 @@ describe('DashboardComponent', () => {
     expect(compiled.textContent).toContain('5 of 12 questions answered');
     expect(compiled.querySelector('a[href="/assessments/sessions/77"]')).not.toBeNull();
   });
+
+  it('offers another assessment when a completed report exists', () => {
+    const fixture = TestBed.createComponent(DashboardComponent);
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne(`${environment.apiUrl}/assessments/history`).flush([{
+      assessmentId: 12,
+      targetJobId: 1,
+      targetJobTitle: 'DevOps Engineer',
+      completedAt: '2026-12-01T10:00:00Z',
+      questionCount: 8,
+      overallScorePercent: 100,
+      overallReadinessIndex: 1,
+      atTargetCount: 0,
+      criticalGapsCount: 0,
+      moderateGapsCount: 0,
+      metBenchmarksCount: 0,
+      skillScores: [],
+    }]);
+    http.expectOne(`${environment.apiUrl}/assessments/sessions/active`).flush(null);
+    http.expectOne(`${environment.apiUrl}/users/me`).flush({
+      id: 42, email: 'candidate@engineering.org', fullName: 'Candidate User',
+      role: 'LEARNER', targetJobId: 1,
+    });
+    http.expectOne(`${environment.apiUrl}/jobs/1`).flush({
+      id: 1, title: 'DevOps Engineer', category: 'Platform', skills: [], active: true,
+    });
+    fixture.detectChanges();
+    const content = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(content).toContain('Start assessment');
+    expect(content).not.toContain('Start first assessment');
+  });
+
+  it('allows starting an assessment and retrying when history fails', () => {
+    const fixture = TestBed.createComponent(DashboardComponent);
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne(`${environment.apiUrl}/assessments/history`).flush(null, {
+      status: 503, statusText: 'Service Unavailable',
+    });
+    http.expectOne(`${environment.apiUrl}/assessments/sessions/active`).flush(null);
+    http.expectOne(`${environment.apiUrl}/users/me`).flush({
+      id: 42, email: 'candidate@engineering.org', fullName: 'Candidate User',
+      role: 'LEARNER', targetJobId: 1,
+    });
+    http.expectOne(`${environment.apiUrl}/jobs/1`).flush({
+      id: 1, title: 'DevOps Engineer', category: 'Platform', skills: [], active: true,
+    });
+    fixture.detectChanges();
+    const dashboard = fixture.nativeElement as HTMLElement;
+    expect(dashboard.textContent).toContain('Assessment history could not be loaded.');
+    expect(dashboard.querySelector('a[href="/assessments/start"]')).not.toBeNull();
+    fixture.componentInstance.retryHistory();
+    http.expectOne(`${environment.apiUrl}/assessments/history`).flush([]);
+    fixture.detectChanges();
+    expect(dashboard.textContent).toContain('Start first assessment');
+  });
 });
 
 function flushNoActiveSession(http: HttpTestingController): void {
+  http.expectOne(`${environment.apiUrl}/assessments/history`).flush([]);
   http.expectOne(`${environment.apiUrl}/assessments/sessions/active`).flush(
     null,
     { status: 204, statusText: 'No Content' }

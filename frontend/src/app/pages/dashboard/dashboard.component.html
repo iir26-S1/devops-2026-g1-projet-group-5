@@ -47,6 +47,11 @@
                   </a>
                 </div>
               </app-empty-state>
+              @if (user.role === 'LEARNER') {
+                <p class="mt-4 text-sm text-surface-600">
+                  Choose a profession to unlock your diagnostic assessment.
+                </p>
+              }
             </div>
           } @else if (target.status === 'active') {
             @let job = target.job;
@@ -98,16 +103,35 @@
                       {{ assessment.session.answeredQuestionCount }}/{{ assessment.session.questionBudget }} answered
                     </span>
                   } @else if (assessment.status === 'none') {
-                    <a routerLink="/assessments/start" class="no-underline">
-                      <p-button
-                        label="Start assessment"
-                        icon="pi pi-arrow-right"
-                        iconPos="right"
-                        severity="primary"
-                        size="small"
-                        styleClass="min-h-11 rounded-sm font-sans">
-                      </p-button>
-                    </a>
+                    @let history = historyState();
+                    @if (history.status === 'ready') {
+                      <a routerLink="/assessments/start" class="no-underline">
+                        <p-button
+                          [label]="history.hasCompletedAssessment ? 'Start assessment' : 'Start first assessment'"
+                          icon="pi pi-arrow-right"
+                          iconPos="right"
+                          severity="primary"
+                          size="small"
+                          styleClass="min-h-11 rounded-sm font-sans">
+                        </p-button>
+                      </a>
+                    } @else if (history.status === 'loading') {
+                      <span class="text-sm text-surface-600" role="status">Checking assessment history...</span>
+                    } @else {
+                      <div class="flex flex-wrap items-center gap-2 text-sm text-red-700" role="alert">
+                        <span>Assessment history could not be loaded.</span>
+                        <p-button
+                          label="Retry"
+                          severity="secondary"
+                          size="small"
+                          [outlined]="true"
+                          (onClick)="retryHistory()">
+                        </p-button>
+                      </div>
+                      <a routerLink="/assessments/start" class="no-underline">
+                        <p-button label="Start assessment" size="small" [outlined]="true"></p-button>
+                      </a>
+                    }
                   } @else if (assessment.status === 'loading') {
                     <span class="text-sm text-surface-600" role="status">Checking saved assessment...</span>
                   } @else {

@@ -9,6 +9,7 @@ import { AuthApiService } from '../../features/auth/data-access/auth-api.service
 import { UserResponse } from '../../features/auth/data-access/auth.models';
 import { AuthSessionService } from '../../features/auth/data-access/auth-session.service';
 import { AssessmentSessionApiService } from '../../shared/data-access/assessment-session-api.service';
+import { AssessmentResultsApiService } from '../../shared/data-access/assessment-results-api.service';
 import { ActiveAssessmentSessionResponse } from '../../shared/domain/assessment-session.models';
 import { FrameworkApiService } from '../../shared/data-access/framework-api.service';
 import { JobDetail } from '../../shared/domain/framework.models';
@@ -33,6 +34,11 @@ export type ActiveAssessmentState =
   | { status: 'active'; session: ActiveAssessmentSessionResponse }
   | { status: 'error'; message: string };
 
+export type AssessmentHistoryState =
+  | { status: 'loading' }
+  | { status: 'ready'; hasCompletedAssessment: boolean }
+  | { status: 'error' };
+
 @Component({
   selector: 'app-dashboard',
   standalone: true,
@@ -44,9 +50,30 @@ export class DashboardComponent {
   private readonly authApi = inject(AuthApiService);
   private readonly frameworkApi = inject(FrameworkApiService);
   private readonly assessmentApi = inject(AssessmentSessionApiService);
+  private readonly resultsApi = inject(AssessmentResultsApiService);
   private readonly session = inject(AuthSessionService);
   private readonly refreshProfile = new Subject<void>();
   private readonly refreshActiveAssessment = new Subject<void>();
+  private readonly refreshHistory = new Subject<void>();
+
+  readonly historyState = toSignal(
+    this.refreshHistory.pipe(
+      startWith(undefined),
+      switchMap(() => {
+        if (this.session.role() !== 'LEARNER') {
+          return of<AssessmentHistoryState>({ status: 'loading' });
+        }
+        return this.resultsApi.getHistory().pipe(
+          map((reports): AssessmentHistoryState => ({
+            status: 'ready',
+            hasCompletedAssessment: reports.length > 0,
+          })),
+          catchError(() => of<AssessmentHistoryState>({ status: 'error' }))
+        );
+      })
+    ),
+    { initialValue: { status: 'loading' } as AssessmentHistoryState }
+  );
 
   readonly profileState = toSignal(
     this.refreshProfile.pipe(
@@ -134,5 +161,9 @@ export class DashboardComponent {
 
   retryActiveAssessment(): void {
     this.refreshActiveAssessment.next();
+  }
+
+  retryHistory(): void {
+    this.refreshHistory.next();
   }
 }
