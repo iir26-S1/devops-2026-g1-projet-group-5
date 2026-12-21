@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { PercentPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
@@ -11,6 +12,7 @@ import { AuthSessionService } from '../../features/auth/data-access/auth-session
 import { AssessmentSessionApiService } from '../../shared/data-access/assessment-session-api.service';
 import { AssessmentResultsApiService } from '../../shared/data-access/assessment-results-api.service';
 import { ActiveAssessmentSessionResponse } from '../../shared/domain/assessment-session.models';
+import { AssessmentResultResponse } from '../../shared/domain/assessment-results.models';
 import { FrameworkApiService } from '../../shared/data-access/framework-api.service';
 import { JobDetail } from '../../shared/domain/framework.models';
 import { EmptyStateComponent } from '../../shared/ui/empty-state/empty-state.component';
@@ -36,13 +38,13 @@ export type ActiveAssessmentState =
 
 export type AssessmentHistoryState =
   | { status: 'loading' }
-  | { status: 'ready'; hasCompletedAssessment: boolean }
+  | { status: 'ready'; latest: AssessmentResultResponse | null }
   | { status: 'error' };
 
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [RouterLink, Button, Tag, EmptyStateComponent, ErrorStateComponent],
+  imports: [RouterLink, Button, Tag, PercentPipe, EmptyStateComponent, ErrorStateComponent],
   templateUrl: './dashboard.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -66,7 +68,7 @@ export class DashboardComponent {
         return this.resultsApi.getHistory().pipe(
           map((reports): AssessmentHistoryState => ({
             status: 'ready',
-            hasCompletedAssessment: reports.length > 0,
+            latest: reports[0] ?? null,
           })),
           catchError(() => of<AssessmentHistoryState>({ status: 'error' }))
         );

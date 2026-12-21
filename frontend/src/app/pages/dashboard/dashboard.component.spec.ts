@@ -200,7 +200,7 @@ describe('DashboardComponent', () => {
     expect(compiled.querySelector('a[href="/assessments/sessions/77"]')).not.toBeNull();
   });
 
-  it('offers another assessment when a completed report exists', () => {
+  it('shows readiness for the assessed profession when the current target has changed', () => {
     const fixture = TestBed.createComponent(DashboardComponent);
     fixture.detectChanges();
     const http = TestBed.inject(HttpTestingController);
@@ -221,15 +221,20 @@ describe('DashboardComponent', () => {
     http.expectOne(`${environment.apiUrl}/assessments/sessions/active`).flush(null);
     http.expectOne(`${environment.apiUrl}/users/me`).flush({
       id: 42, email: 'candidate@engineering.org', fullName: 'Candidate User',
-      role: 'LEARNER', targetJobId: 1,
+      role: 'LEARNER', targetJobId: 2,
     });
-    http.expectOne(`${environment.apiUrl}/jobs/1`).flush({
-      id: 1, title: 'DevOps Engineer', category: 'Platform', skills: [], active: true,
+    http.expectOne(`${environment.apiUrl}/jobs/2`).flush({
+      id: 2, title: 'Platform Engineer', category: 'Platform', skills: [], active: true,
     });
     fixture.detectChanges();
-    const content = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    const dashboard = fixture.nativeElement as HTMLElement;
+    const content = dashboard.textContent ?? '';
     expect(content).toContain('Start assessment');
     expect(content).not.toContain('Start first assessment');
+    expect(content).toContain('100%');
+    expect(content).toContain('Assessed profession: DevOps Engineer');
+    expect(content).toContain('Your current target differs from this assessment.');
+    expect(dashboard.querySelector('a[href="/assessments/12/results"]')).not.toBeNull();
   });
 
   it('allows starting an assessment and retrying when history fails', () => {
