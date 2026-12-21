@@ -1,0 +1,17 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: skillgap-staging
+resources:
+  - namespace.yaml
+  - postgres.yaml
+  - redis.yaml
+  - ml-service.yaml
+  - backend.yaml
+  - frontend.yaml
+images:
+  - name: ghcr.io/iir26-s1/skillgap-frontend
+    newTag: 4d0cd09272266271aebe8f3fa87ab5aa8281027d
+  - name: ghcr.io/iir26-s1/skillgap-backend
+    newTag: 4d0cd09272266271aebe8f3fa87ab5aa8281027d
+  - name: ghcr.io/iir26-s1/skillgap-ml-service
+    newTag: 4d0cd09272266271aebe8f3fa87ab5aa8281027d

@@ -112,6 +112,8 @@ jobs:
               - 'mlops/**'
               - '.github/workflows/ci.yml'
             infra:
+              - 'infra/**'
+              - '.github/workflows/staging-*.yml'
               - 'infrastructure/**'
               - 'compose.yaml'
               - '.github/workflows/ci.yml'
@@ -387,4 +389,23 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Validate Docker Compose
-        run: docker compose config
+        run: docker compose config --quiet
+      - name: Validate staging scripts
+        run: |
+          bash -n infra/scripts/*.sh
+          python3 -m unittest discover -s infra/scripts/tests -v
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.10.5
+      - name: Validate Terraform
+        run: |
+          terraform -chdir=infra/staging fmt -check
+          terraform -chdir=infra/staging init -backend=false -input=false
+          terraform -chdir=infra/staging validate -no-color
+      - name: Set up kubectl
+        uses: azure/setup-kubectl@v4
+        with:
+          version: v1.35.0
+      - name: Render staging manifests
+        run: kubectl kustomize infra/kubernetes/staging >/dev/null
