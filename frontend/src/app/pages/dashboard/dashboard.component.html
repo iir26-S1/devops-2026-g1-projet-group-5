@@ -344,6 +344,30 @@
       @if (
         target.status !== 'active' &&
         user.role === 'LEARNER' &&
+        history.status === 'error'
+      ) {
+        <div class="flex flex-wrap items-center gap-3 py-4 text-sm text-red-700" role="alert">
+          <span>Assessment history could not be loaded.</span>
+          <p-button label="Retry history" size="small" severity="secondary" [outlined]="true" (onClick)="retryHistory()"></p-button>
+        </div>
+      }
+
+      @if (
+        target.status !== 'active' &&
+        user.role === 'LEARNER' &&
+        activeAssessmentState(); as assessment
+      ) {
+        @if (assessment.status === 'error') {
+          <div class="flex flex-wrap items-center gap-3 py-4 text-sm text-red-700" role="alert">
+            <span>{{ assessment.message }}</span>
+            <p-button label="Retry saved assessment" size="small" severity="secondary" [outlined]="true" (onClick)="retryActiveAssessment()"></p-button>
+          </div>
+        }
+      }
+
+      @if (
+        target.status !== 'active' &&
+        user.role === 'LEARNER' &&
         activeAssessmentState().status === 'active'
       ) {
         @let active = activeAssessmentState();

@@ -79,6 +79,7 @@ export class DashboardComponent {
         }
         return this.curriculumApi.getActive().pipe(
           map((curriculum): CurriculumState => ({ status: 'ready', curriculum })),
+          startWith({ status: 'loading' } as CurriculumState),
           catchError((error: unknown) => of<CurriculumState>(
             error instanceof HttpErrorResponse && error.status === 404
               ? { status: 'empty' }
@@ -112,6 +113,7 @@ export class DashboardComponent {
             status: 'ready',
             latest: reports[0] ?? null,
           })),
+          startWith({ status: 'loading' } as AssessmentHistoryState),
           catchError(() => of<AssessmentHistoryState>({ status: 'error' }))
         );
       })
@@ -136,6 +138,7 @@ export class DashboardComponent {
         this.authApi.getCurrentUser().pipe(
           tap((user) => this.session.updateUser(user)),
           switchMap((user) => this.loadTargetJobState(user)),
+          startWith({ status: 'loading' } as DashboardProfileState),
           catchError(() =>
             of<DashboardProfileState>({
               status: 'error',
@@ -160,6 +163,7 @@ export class DashboardComponent {
           map((session): ActiveAssessmentState =>
             session ? { status: 'active', session } : { status: 'none' }
           ),
+          startWith({ status: 'loading' } as ActiveAssessmentState),
           catchError(() =>
             of<ActiveAssessmentState>({
               status: 'error',

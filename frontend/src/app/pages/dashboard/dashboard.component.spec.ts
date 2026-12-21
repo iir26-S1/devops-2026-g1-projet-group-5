@@ -327,9 +327,39 @@ describe('DashboardComponent', () => {
     expect(dashboard.textContent).toContain('Assessment history could not be loaded.');
     expect(dashboard.querySelector('a[href="/assessments/start"]')).not.toBeNull();
     fixture.componentInstance.retryHistory();
+    fixture.detectChanges();
+    expect(dashboard.textContent).toContain('Checking assessment history...');
+    expect(dashboard.textContent).not.toContain('Assessment history could not be loaded.');
     http.expectOne(`${environment.apiUrl}/assessments/history`).flush([]);
     fixture.detectChanges();
     expect(dashboard.textContent).toContain('Start first assessment');
+  });
+
+  it('shows assessment and history errors without a selected profession and retries independently', () => {
+    const fixture = TestBed.createComponent(DashboardComponent);
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne(`${environment.apiUrl}/learners/me/learning-path/curriculum/active`)
+      .flush(null, { status: 404, statusText: 'Not Found' });
+    http.expectOne(`${environment.apiUrl}/assessments/history`)
+      .flush(null, { status: 503, statusText: 'Unavailable' });
+    http.expectOne(`${environment.apiUrl}/assessments/sessions/active`)
+      .flush(null, { status: 503, statusText: 'Unavailable' });
+    http.expectOne(`${environment.apiUrl}/users/me`).flush({
+      id: 42, email: 'candidate@engineering.org', fullName: 'Candidate User',
+      role: 'LEARNER', targetJobId: null,
+    });
+    fixture.detectChanges();
+    const dashboard = fixture.nativeElement as HTMLElement;
+    expect(dashboard.textContent).toContain('Assessment history could not be loaded.');
+    expect(dashboard.textContent).toContain('Your saved assessment could not be checked.');
+    fixture.componentInstance.retryActiveAssessment();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.activeAssessmentState().status).toBe('loading');
+    http.expectOne(`${environment.apiUrl}/assessments/sessions/active`).flush(null);
+    fixture.detectChanges();
+    expect(dashboard.textContent).not.toContain('Your saved assessment could not be checked.');
+    expect(dashboard.textContent).toContain('Assessment history could not be loaded.');
   });
 });
 
