@@ -212,11 +212,18 @@ describe('DashboardComponent', () => {
       questionCount: 8,
       overallScorePercent: 100,
       overallReadinessIndex: 1,
-      atTargetCount: 0,
-      criticalGapsCount: 0,
-      moderateGapsCount: 0,
-      metBenchmarksCount: 0,
-      skillScores: [],
+      atTargetCount: 1,
+      criticalGapsCount: 1,
+      moderateGapsCount: 1,
+      metBenchmarksCount: 1,
+      skillScores: [
+        { skillId: 1, skillName: 'Docker', currentLevel: 3, targetLevel: 4, gap: -1,
+          severity: 'MODERATE_GAP', rationale: 'Review container networking.' },
+        { skillId: 2, skillName: 'Kubernetes', currentLevel: 2, targetLevel: 4, gap: -2,
+          severity: 'CRITICAL_GAP', rationale: 'Review orchestration.' },
+        { skillId: 3, skillName: 'Linux', currentLevel: 3, targetLevel: 3, gap: 0,
+          severity: 'BENCHMARK_MET', rationale: 'Target met.' },
+      ],
     }]);
     http.expectOne(`${environment.apiUrl}/assessments/sessions/active`).flush(null);
     http.expectOne(`${environment.apiUrl}/users/me`).flush({
@@ -235,6 +242,11 @@ describe('DashboardComponent', () => {
     expect(content).toContain('Assessed profession: DevOps Engineer');
     expect(content).toContain('Your current target differs from this assessment.');
     expect(dashboard.querySelector('a[href="/assessments/12/results"]')).not.toBeNull();
+    const skills = Array.from(dashboard.querySelectorAll('app-competency-result-row'));
+    expect(skills.length).toBe(2);
+    expect(skills[0].textContent).toContain('Kubernetes');
+    expect(skills[1].textContent).toContain('Docker');
+    expect(skills[0].textContent).toContain('Review orchestration.');
   });
 
   it('allows starting an assessment and retrying when history fails', () => {

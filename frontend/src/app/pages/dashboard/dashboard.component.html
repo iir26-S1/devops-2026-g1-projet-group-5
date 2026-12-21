@@ -39,6 +39,23 @@
             </a>
           </div>
         </section>
+        <section class="border-b border-surface-200 py-6" aria-labelledby="priority-skills-heading">
+          <h2 id="priority-skills-heading" class="m-0 text-lg font-semibold text-surface-900">Priority skills</h2>
+          @if (prioritySkills().length) {
+            <p class="mb-2 mt-1 text-sm text-surface-600">Largest gaps against the assessed profession's target levels appear first.</p>
+            @for (skill of prioritySkills(); track skill.skillId) {
+              <app-competency-result-row
+                class="block border-b border-surface-200"
+                [skillName]="skill.skillName"
+                [observedLevel]="skill.currentLevel"
+                [targetLevel]="skill.targetLevel"
+                [rationale]="skill.rationale">
+              </app-competency-result-row>
+            }
+          } @else {
+            <p class="mb-0 mt-2 text-sm text-surface-600">No skill gaps were found in the latest assessment.</p>
+          }
+        </section>
       }
 
       <div class="grid gap-12 py-10 lg:grid-cols-12">

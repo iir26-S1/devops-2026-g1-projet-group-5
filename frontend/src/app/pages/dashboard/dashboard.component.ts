@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { PercentPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { Button } from 'primeng/button';
@@ -12,7 +12,8 @@ import { AuthSessionService } from '../../features/auth/data-access/auth-session
 import { AssessmentSessionApiService } from '../../shared/data-access/assessment-session-api.service';
 import { AssessmentResultsApiService } from '../../shared/data-access/assessment-results-api.service';
 import { ActiveAssessmentSessionResponse } from '../../shared/domain/assessment-session.models';
-import { AssessmentResultResponse } from '../../shared/domain/assessment-results.models';
+import { AssessmentResultResponse, SkillScore } from '../../shared/domain/assessment-results.models';
+import { CompetencyResultRowComponent } from '../../shared/domain/competency-result-row/competency-result-row.component';
 import { FrameworkApiService } from '../../shared/data-access/framework-api.service';
 import { JobDetail } from '../../shared/domain/framework.models';
 import { EmptyStateComponent } from '../../shared/ui/empty-state/empty-state.component';
@@ -44,7 +45,7 @@ export type AssessmentHistoryState =
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [RouterLink, Button, Tag, PercentPipe, EmptyStateComponent, ErrorStateComponent],
+  imports: [RouterLink, Button, Tag, PercentPipe, CompetencyResultRowComponent, EmptyStateComponent, ErrorStateComponent],
   templateUrl: './dashboard.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -76,6 +77,16 @@ export class DashboardComponent {
     ),
     { initialValue: { status: 'loading' } as AssessmentHistoryState }
   );
+
+  readonly prioritySkills = computed<readonly SkillScore[]>(() => {
+    const history = this.historyState();
+    if (history.status !== 'ready' || !history.latest) {
+      return [];
+    }
+    return history.latest.skillScores
+      .filter((skill) => skill.severity !== 'BENCHMARK_MET')
+      .sort((a, b) => a.gap - b.gap || a.skillName.localeCompare(b.skillName));
+  });
 
   readonly profileState = toSignal(
     this.refreshProfile.pipe(
