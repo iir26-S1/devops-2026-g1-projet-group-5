@@ -388,6 +388,9 @@ jobs:
     runs-on: [self-hosted, Linux, X64, group5-azure]
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
       - name: Validate Docker Compose
         run: docker compose config --quiet
       - name: Validate staging scripts

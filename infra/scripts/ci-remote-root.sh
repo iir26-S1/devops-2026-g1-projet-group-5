@@ -17,6 +17,7 @@ case "${1:-}" in
     for app in ml-service backend frontend; do
       /usr/local/bin/k3s kubectl -n skillgap-staging set image "deployment/$app" "$app=ghcr.io/iir26-s1/skillgap-$app:$sha"
     done
+    /usr/local/bin/k3s kubectl -n skillgap-staging set image deployment/frontend "wait-for-backend-dns=ghcr.io/iir26-s1/skillgap-frontend:$sha"
     for app in postgres redis ml-service backend frontend; do
       /usr/local/bin/k3s kubectl -n skillgap-staging rollout status "deployment/$app" --timeout=300s
     done
