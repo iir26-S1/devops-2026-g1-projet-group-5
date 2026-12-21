@@ -1,13 +1,10 @@
 package io.skillgap.backend.catalog;
 
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.not;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -73,8 +70,26 @@ class ResourceCatalogIntegrationTests {
         mvc.perform(get("/api/v1/resources"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.content").isArray())
-            .andExpect(jsonPath("$.totalElements").isNumber())
-            .andExpect(content().string(containsString("Docker Getting Started Guide")));
+            .andExpect(jsonPath("$.totalElements").isNumber());
+        assertThat(catalogContains("/api/v1/resources", "https://docs.docker.com/get-started")).isTrue();
+    }
+
+    private boolean catalogContains(String endpoint, String url) throws Exception {
+        int page = 0;
+        while (true) {
+            String body = mvc.perform(get(endpoint).param("page", Integer.toString(page)).param("size", "100"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.content").isArray())
+                    .andReturn().getResponse().getContentAsString();
+            JsonNode result = objectMapper.readTree(body);
+            for (JsonNode resource : result.get("content")) {
+                if (url.equals(resource.get("url").asText())) {
+                    return true;
+                }
+            }
+            if (++page >= result.get("totalPages").asInt()) {
+                return false;
+            }
+        }
     }
 
     @Test
@@ -116,15 +131,8 @@ class ResourceCatalogIntegrationTests {
             .andExpect(jsonPath("$.skills[0].skillId").value(skillId))
             .andExpect(jsonPath("$.skills[0].name").value("Docker"));
 
-        mvc.perform(get("/api/v1/resources"))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.content").isArray())
-            .andExpect(content().string(containsString(CREATED_URL)));
-
-        mvc.perform(get("/api/v1/admin/resources"))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.content").isArray())
-            .andExpect(content().string(containsString(CREATED_URL)));
+        assertThat(catalogContains("/api/v1/resources", CREATED_URL)).isTrue();
+        assertThat(catalogContains("/api/v1/admin/resources", CREATED_URL)).isTrue();
     }
 
     @Test
@@ -210,13 +218,8 @@ class ResourceCatalogIntegrationTests {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.active").value(false));
 
-        mvc.perform(get("/api/v1/resources"))
-            .andExpect(status().isOk())
-            .andExpect(content().string(not(containsString("https://example.org/archivable-resource"))));
-
-        mvc.perform(get("/api/v1/admin/resources"))
-            .andExpect(status().isOk())
-            .andExpect(content().string(containsString("https://example.org/archivable-resource")));
+        assertThat(catalogContains("/api/v1/resources", "https://example.org/archivable-resource")).isFalse();
+        assertThat(catalogContains("/api/v1/admin/resources", "https://example.org/archivable-resource")).isTrue();
     }
 
     @Test

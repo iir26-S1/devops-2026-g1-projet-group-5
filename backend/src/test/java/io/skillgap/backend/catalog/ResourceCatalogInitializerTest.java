@@ -38,7 +38,7 @@ class ResourceCatalogInitializerTest {
     @Test
     @Transactional
     void startupSeedsBaselineCatalog() {
-        assertThat(resources.count()).isEqualTo(6);
+        assertThat(resources.count()).isEqualTo(336);
 
         LearningResource terraform = resources
             .findByUrlIgnoreCase("https://developer.hashicorp.com/terraform/tutorials")
@@ -57,10 +57,18 @@ class ResourceCatalogInitializerTest {
     @Transactional
     void rerunningSeederIsIdempotent() {
         long before = resources.count();
+        LearningResource course = resources.findByCatalogCourseIdIn(List.of("80")).getFirst();
+        course.setActive(false);
+        course.setDescription("Edited by administrator");
+        resources.flush();
 
         initializer.run();
 
-        assertThat(resources.count()).isEqualTo(before).isEqualTo(6);
+        assertThat(resources.count()).isEqualTo(before).isEqualTo(336);
+        LearningResource preserved = resources.findByCatalogCourseIdIn(List.of("80")).getFirst();
+        assertThat(preserved.getId()).isEqualTo(course.getId());
+        assertThat(preserved.isActive()).isFalse();
+        assertThat(preserved.getDescription()).isEqualTo("Edited by administrator");
     }
 
     @Test
@@ -83,7 +91,7 @@ class ResourceCatalogInitializerTest {
     void everySeededResourceIsLinkedToAtLeastOneSkill() {
         List<LearningResource> all = resources.findAll();
 
-        assertThat(all).hasSize(6);
+        assertThat(all).hasSize(336);
         assertThat(all).allSatisfy(resource -> assertThat(resource.getSkills()).isNotEmpty());
     }
 }

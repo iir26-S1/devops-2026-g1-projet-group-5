@@ -4,7 +4,7 @@ import io.skillgap.backend.account.domain.UserAccount;
 import io.skillgap.backend.account.repository.UserAccountRepository;
 import io.skillgap.backend.authentication.service.AuthenticationFailedException;
 import io.skillgap.backend.catalog.domain.LearningResource;
-import io.skillgap.backend.catalog.repository.LearningResourceRepository;
+import io.skillgap.backend.catalog.service.LearningResourceService;
 import io.skillgap.backend.framework.domain.JobSkillRequirement;
 import io.skillgap.backend.framework.repository.RequirementRepository;
 import io.skillgap.backend.learningpath.domain.CurriculumMilestone;
@@ -41,7 +41,7 @@ public class LearningCurriculumService {
 
     private final UserAccountRepository userAccountRepository;
     private final RequirementRepository requirementRepository;
-    private final LearningResourceRepository learningResourceRepository;
+    private final LearningResourceService resourceService;
     private final LearningCurriculumRepository learningCurriculumRepository;
     private final CurriculumMilestoneRepository curriculumMilestoneRepository;
     private final LearningPathService learningPathService;
@@ -137,7 +137,7 @@ public class LearningCurriculumService {
             Long targetJobId,
             List<RecommendedCourseResponse> candidates
     ) {
-        Map<Long, LearningResource> resources = resolveCatalogResources(candidates);
+        Map<String, LearningResource> resources = resolveCatalogResources(candidates);
         Map<Long, Integer> observedLevels = skillLevelProvider.assessedLevels(learner.getId()).stream()
                 .collect(Collectors.toMap(AssessedSkillLevel::skillId, AssessedSkillLevel::currentLevel,
                         (first, duplicate) -> first));
@@ -163,7 +163,7 @@ public class LearningCurriculumService {
         List<CurriculumMilestone> milestones = new ArrayList<>();
         int position = 1;
         for (RecommendedCourseResponse candidate : ordered) {
-            LearningResource resource = resources.get(parseResourceId(candidate.courseId()));
+            LearningResource resource = resources.get(candidate.courseId());
             Long targetSkillId = MilestoneSelection.closedCompetencyId(candidate);
             JobSkillRequirement requirement = requirements.get(targetSkillId);
             if (requirement == null) {
@@ -192,26 +192,18 @@ public class LearningCurriculumService {
         return milestones;
     }
 
-    private Map<Long, LearningResource> resolveCatalogResources(List<RecommendedCourseResponse> candidates) {
-        List<Long> resourceIds = candidates.stream()
-                .map(candidate -> parseResourceId(candidate.courseId()))
-                .distinct()
-                .toList();
-        Map<Long, LearningResource> resources = learningResourceRepository.findWithSkillsByIdIn(resourceIds).stream()
-                .collect(Collectors.toMap(LearningResource::getId, resource -> resource));
-        for (Long resourceId : resourceIds) {
-            LearningResource resource = resources.get(resourceId);
-            if (resource == null) {
-                throw new CurriculumUnavailableException(
-                        "The recommended course " + resourceId + " is missing from the learning resource catalog");
-            }
-            if (!resource.isActive()) {
-                throw new CurriculumUnavailableException(
-                        "The recommended course " + resourceId + " is archived in the learning resource catalog");
-            }
-        }
+    private Map<String, LearningResource> resolveCatalogResources(List<RecommendedCourseResponse> candidates) {
+        List<String> courseIds = candidates.stream().map(RecommendedCourseResponse::courseId).distinct().toList();
+        Map<String, LearningResource> resources = resourceService.recommendedResources(courseIds).stream()
+                .collect(Collectors.toMap(LearningResource::getCatalogCourseId, resource -> resource));
         for (RecommendedCourseResponse candidate : candidates) {
-            LearningResource resource = resources.get(parseResourceId(candidate.courseId()));
+            String courseId = candidate.courseId();
+            LearningResource resource = resources.get(courseId);
+            if (resource == null || !resource.isActive()) {
+                String reason = resource == null ? "missing from" : "archived in";
+                throw new CurriculumUnavailableException(
+                        "The recommended course " + courseId + " is " + reason + " the learning resource catalog");
+            }
             if (!resource.getTitle().equals(candidate.title()) || !resource.getProvider().equals(candidate.provider())) {
                 throw new CurriculumUnavailableException(
                         "Recommended course " + candidate.courseId() + " does not match the learning resource catalog");
@@ -221,26 +213,12 @@ public class LearningCurriculumService {
     }
 
     private void requireActiveResource(CurriculumMilestone milestone) {
-        LearningResource resource = learningResourceRepository.findById(milestone.getResourceId())
+        LearningResource resource = resourceService.findResource(milestone.getResourceId())
                 .orElseThrow(() -> new CurriculumUnavailableException(
                         "The learning resource " + milestone.getResourceId() + " of milestone "
                                 + milestone.getId() + " no longer exists in the catalog"));
         if (!resource.isActive()) {
             throw MilestoneUnavailableException.archived(milestone.getId(), List.of(resource.getId()));
-        }
-    }
-
-    private static Long parseResourceId(String courseId) {
-        if (courseId == null || courseId.isBlank()) {
-            throw new CurriculumUnavailableException(
-                    "The recommendation engine returned a course without a catalog identifier");
-        }
-        try {
-            return Long.valueOf(courseId.trim());
-        } catch (NumberFormatException exception) {
-            throw new CurriculumUnavailableException(
-                    "The recommendation engine returned the non-numeric catalog identifier '" + courseId + "'",
-                    exception);
         }
     }
 

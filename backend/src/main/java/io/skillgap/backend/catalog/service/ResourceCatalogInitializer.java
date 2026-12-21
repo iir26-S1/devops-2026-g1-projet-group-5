@@ -1,5 +1,8 @@
 package io.skillgap.backend.catalog.service;
 
+import com.univocity.parsers.common.record.Record;
+import com.univocity.parsers.csv.CsvParser;
+import com.univocity.parsers.csv.CsvParserSettings;
 import io.skillgap.backend.catalog.domain.LearningResource;
 import io.skillgap.backend.catalog.domain.ResourceAccessType;
 import io.skillgap.backend.catalog.domain.ResourceDifficulty;
@@ -7,7 +10,13 @@ import io.skillgap.backend.catalog.domain.ResourceType;
 import io.skillgap.backend.catalog.repository.LearningResourceRepository;
 import io.skillgap.backend.framework.domain.Skill;
 import io.skillgap.backend.framework.service.FrameworkService;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
+import java.util.Map;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -15,6 +24,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.core.annotation.Order;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -105,6 +115,62 @@ public class ResourceCatalogInitializer implements CommandLineRunner {
             List.of("Angular / TypeScript")
         );
         log.info("Learning resource catalog seeding completed: {} created, {} already present", created, 6 - created);
+        importCourses();
+    }
+
+    private void importCourses() {
+        CsvParserSettings settings = new CsvParserSettings();
+        settings.setHeaderExtractionEnabled(true);
+        settings.setLineSeparatorDetectionEnabled(true);
+        List<Record> courses;
+        try (var input = new ClassPathResource("enriched_catalog.csv").getInputStream()) {
+            courses = new CsvParser(settings).parseAllRecords(input, StandardCharsets.UTF_8);
+        } catch (IOException exception) {
+            throw new UncheckedIOException("Cannot read the recommendation catalog", exception);
+        }
+
+        List<String> ids = courses.stream().map(row -> row.getString("id")).toList();
+        List<String> urls = courses.stream().map(row -> row.getString("url")).toList();
+        if (ids.isEmpty() || ids.contains(null) || urls.contains(null)
+                || ids.stream().distinct().count() != ids.size() || urls.stream().distinct().count() != urls.size()) {
+            throw new IllegalStateException("Recommendation catalog requires unique course IDs and URLs");
+        }
+        Map<String, LearningResource> byId = new HashMap<>();
+        Map<String, LearningResource> byUrl = new HashMap<>();
+        for (LearningResource resource : resources.findByCatalogCourseIdInOrUrlIn(ids, urls)) {
+            byId.put(resource.getCatalogCourseId(), resource);
+            byUrl.put(resource.getUrl(), resource);
+        }
+        Map<String, Skill> skills = new HashMap<>();
+        for (Record course : courses) {
+            String id = course.getString("id");
+            String url = course.getString("url");
+            LearningResource existing = byUrl.get(url);
+            if (byId.containsKey(id)) {
+                if (byId.get(id) != existing) {
+                    log.warn("Catalog course {} has a changed URL, preserving the stored resource", id);
+                }
+                continue;
+            }
+            if (existing != null) {
+                if (existing.getCatalogCourseId() != null) {
+                    throw new IllegalStateException("Catalog URL already belongs to another course for " + id);
+                }
+                existing.setCatalogCourseId(id);
+                continue;
+            }
+            Set<Skill> targets = Arrays.stream(course.getString("target_skills").split(";"))
+                    .map(String::trim)
+                    .map(name -> skills.computeIfAbsent(name, framework::requireSkillByName))
+                    .collect(Collectors.toCollection(LinkedHashSet::new));
+            LearningResource resource = new LearningResource(
+                    course.getString("title"), url, course.getString("provider"), course.getString("description"),
+                    ResourceType.valueOf(course.getString("type")), ResourceDifficulty.valueOf(course.getString("difficulty")),
+                    "und", ResourceAccessType.valueOf(course.getString("access_type")), course.getInt("estimated_hours"),
+                    targets);
+            resource.setCatalogCourseId(id);
+            resources.save(resource);
+        }
     }
 
     private int seed(
