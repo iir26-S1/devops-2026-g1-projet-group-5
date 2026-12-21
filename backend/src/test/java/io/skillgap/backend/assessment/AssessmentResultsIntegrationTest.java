@@ -105,6 +105,23 @@ class AssessmentResultsIntegrationTest {
     }
 
     @Test
+    void getHistory_returnsOnlyAuthenticatedLearnersReportsNewestFirst() throws Exception {
+        scoringService.evaluate(new AssessmentEvaluationCommand(
+                1105L, learner.getId(), 4L, "Cloud Platform Engineer",
+                Instant.parse("2026-12-01T12:00:00Z"), command(learner.getId()).competencies()));
+        scoringService.evaluate(new AssessmentEvaluationCommand(
+                1106L, otherLearner.getId(), 4L, "Cloud Platform Engineer",
+                Instant.parse("2026-12-02T12:00:00Z"), command(otherLearner.getId()).competencies()));
+
+        mockMvc.perform(get("/api/v1/assessments/history")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + jwtTokenService.createToken(learner)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].assessmentId").value(1105))
+                .andExpect(jsonPath("$[1].assessmentId").value(1104))
+                .andExpect(jsonPath("$[2]").doesNotExist());
+    }
+
+    @Test
     void getResults_withAttachedRecommendationMetadata_shouldReturnProvenance() throws Exception {
         scoringService.attachProvenance(
                 1104L,

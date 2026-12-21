@@ -55,6 +55,15 @@ export class AssessmentResultsApiService {
       .get<unknown>(`${this.base}/assessments/${assessmentId}/results`)
       .pipe(map((result) => validateAssessmentResult(result)));
   }
+
+  getHistory(): Observable<readonly AssessmentResultResponse[]> {
+    return this.http.get<unknown>(`${this.base}/assessments/history`).pipe(
+      map((payload) => {
+        if (!Array.isArray(payload)) throw contractViolation();
+        return payload.map(validateAssessmentResult);
+      })
+    );
+  }
 }
 
 export function validateAssessmentResult(result: unknown): AssessmentResultResponse {

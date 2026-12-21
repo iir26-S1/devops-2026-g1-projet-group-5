@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { DatePipe, PercentPipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Button } from 'primeng/button';
 import { Skeleton } from 'primeng/skeleton';
@@ -35,6 +36,8 @@ const SEVERITY_ORDER: Readonly<Record<DiagnosticGapSeverity, number>> = {
   standalone: true,
   imports: [
     RouterLink,
+    DatePipe,
+    PercentPipe,
     Button,
     Skeleton,
     EmptyStateComponent,
@@ -52,6 +55,8 @@ export class AssessmentResultsComponent {
   private activeLoad?: Subscription;
 
   readonly state = signal<AssessmentResultsState>({ status: 'loading' });
+  readonly history = signal<readonly AssessmentResultResponse[]>([]);
+  readonly comparisonId = signal<number | null>(null);
 
   readonly sortedScores = computed<readonly SkillScore[]>(() => {
     const current = this.state();
@@ -97,6 +102,36 @@ export class AssessmentResultsComponent {
     });
   }
 
+  loadHistory(currentId: number): void {
+    this.resultsApi.getHistory().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (reports) => {
+        const previous = reports.filter((report) => report.assessmentId !== currentId);
+        this.history.set(previous);
+        this.comparisonId.set(previous[0]?.assessmentId ?? null);
+      },
+      error: () => this.history.set([]),
+    });
+  }
+
+  selectComparison(value: string): void {
+    const id = Number(value);
+    this.comparisonId.set(Number.isInteger(id) && id > 0 ? id : null);
+  }
+
+  comparisonReport(): AssessmentResultResponse | null {
+    const id = this.comparisonId();
+    return this.history().find((report) => report.assessmentId === id) ?? null;
+  }
+
+  deltaFor(skillId: number): number | null {
+    const current = this.state();
+    const previous = this.comparisonReport();
+    if (current.status !== 'ready' || !previous) return null;
+    const oldScore = previous.skillScores.find((score) => score.skillId === skillId);
+    const newScore = current.result.skillScores.find((score) => score.skillId === skillId);
+    return oldScore && newScore ? newScore.currentLevel - oldScore.currentLevel : null;
+  }
+
   loadResults(rawId: string | null): void {
     this.activeLoad?.unsubscribe();
     this.activeLoad = undefined;
@@ -120,6 +155,7 @@ export class AssessmentResultsComponent {
       .subscribe({
         next: (result) => {
           this.state.set({ status: 'ready', result });
+          this.loadHistory(result.assessmentId);
         },
         error: (error: unknown) => {
           const problem = error instanceof HttpErrorResponse ? asProblemDetail(error.error) : null;

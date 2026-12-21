@@ -3,6 +3,7 @@ package io.skillgap.backend.assessment.web;
 import io.skillgap.backend.assessment.mapper.AssessmentResultMapper;
 import io.skillgap.backend.assessment.service.AssessmentScoringService;
 import io.skillgap.backend.assessment.web.dto.AssessmentResultResponse;
+import java.util.List;
 import io.skillgap.backend.authentication.service.AuthenticationFailedException;
 import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
@@ -22,6 +23,13 @@ public class AssessmentResultController {
 
     private final AssessmentScoringService scoringService;
     private final AssessmentResultMapper resultMapper;
+
+    @GetMapping("/history")
+    public List<AssessmentResultResponse> getHistory(@AuthenticationPrincipal Jwt jwt) {
+        return scoringService.getReportHistory(learnerId(jwt)).stream()
+                .map(resultMapper::toResponse)
+                .toList();
+    }
 
     @GetMapping("/{id}/results")
     public AssessmentResultResponse getResults(

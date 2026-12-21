@@ -952,6 +952,21 @@ paths:
         '409':
           $ref: '#/components/responses/ErrorResponse'
 
+  /assessments/history:
+    get:
+      summary: List the authenticated learner's completed assessment reports
+      operationId: getAssessmentHistory
+      responses:
+        '200':
+          description: Reports ordered by completion time, newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AssessmentResultResponse'
+        '401':
+          description: Authentication required
   /assessments/{id}/results:
     get:
       summary: Get diagnostic skill gap report for a completed assessment

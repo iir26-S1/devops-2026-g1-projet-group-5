@@ -65,8 +65,9 @@ describe('AssessmentResultsComponent', () => {
 
   beforeEach(async () => {
     paramMapSubject = new BehaviorSubject(convertToParamMap({ id: '1104' }));
-    apiSpy = jasmine.createSpyObj<AssessmentResultsApiService>('AssessmentResultsApiService', ['getResults']);
+    apiSpy = jasmine.createSpyObj<AssessmentResultsApiService>('AssessmentResultsApiService', ['getResults', 'getHistory']);
     apiSpy.getResults.and.returnValue(of(mockResult));
+    apiSpy.getHistory.and.returnValue(of([]));
 
     await TestBed.configureTestingModule({
       imports: [AssessmentResultsComponent],
