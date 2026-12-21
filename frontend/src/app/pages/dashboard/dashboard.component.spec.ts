@@ -36,6 +36,7 @@ describe('DashboardComponent', () => {
     const fixture = TestBed.createComponent(DashboardComponent);
     fixture.detectChanges();
     const http = TestBed.inject(HttpTestingController);
+    http.expectOne(`${environment.apiUrl}/learners/me/learning-path/curriculum/active`).flush(null, { status: 404, statusText: 'Not Found' });
     flushNoActiveSession(http);
     const request = http.expectOne(`${environment.apiUrl}/users/me`);
     request.flush({
@@ -58,6 +59,7 @@ describe('DashboardComponent', () => {
     const fixture = TestBed.createComponent(DashboardComponent);
     fixture.detectChanges();
     const http = TestBed.inject(HttpTestingController);
+    http.expectOne(`${environment.apiUrl}/learners/me/learning-path/curriculum/active`).flush(null, { status: 404, statusText: 'Not Found' });
     flushNoActiveSession(http);
 
     http.expectOne(`${environment.apiUrl}/users/me`).flush({
@@ -98,6 +100,7 @@ describe('DashboardComponent', () => {
     const fixture = TestBed.createComponent(DashboardComponent);
     fixture.detectChanges();
     const http = TestBed.inject(HttpTestingController);
+    http.expectOne(`${environment.apiUrl}/learners/me/learning-path/curriculum/active`).flush(null, { status: 404, statusText: 'Not Found' });
     flushNoActiveSession(http);
 
     http.expectOne(`${environment.apiUrl}/users/me`).flush({
@@ -123,6 +126,7 @@ describe('DashboardComponent', () => {
     const fixture = TestBed.createComponent(DashboardComponent);
     fixture.detectChanges();
     const http = TestBed.inject(HttpTestingController);
+    http.expectOne(`${environment.apiUrl}/learners/me/learning-path/curriculum/active`).flush(null, { status: 404, statusText: 'Not Found' });
     flushNoActiveSession(http);
 
     http.expectOne(`${environment.apiUrl}/users/me`).flush({
@@ -147,6 +151,7 @@ describe('DashboardComponent', () => {
     const fixture = TestBed.createComponent(DashboardComponent);
     fixture.detectChanges();
     const http = TestBed.inject(HttpTestingController);
+    http.expectOne(`${environment.apiUrl}/learners/me/learning-path/curriculum/active`).flush(null, { status: 404, statusText: 'Not Found' });
     flushNoActiveSession(http);
     http.expectOne(`${environment.apiUrl}/users/me`).flush(
       { title: 'Service unavailable' },
@@ -175,6 +180,7 @@ describe('DashboardComponent', () => {
     const fixture = TestBed.createComponent(DashboardComponent);
     fixture.detectChanges();
     const http = TestBed.inject(HttpTestingController);
+    http.expectOne(`${environment.apiUrl}/learners/me/learning-path/curriculum/active`).flush(null, { status: 404, statusText: 'Not Found' });
     http.expectOne(`${environment.apiUrl}/assessments/history`).flush([]);
 
     http.expectOne(`${environment.apiUrl}/assessments/sessions/active`).flush({
@@ -204,6 +210,7 @@ describe('DashboardComponent', () => {
     const fixture = TestBed.createComponent(DashboardComponent);
     fixture.detectChanges();
     const http = TestBed.inject(HttpTestingController);
+    http.expectOne(`${environment.apiUrl}/learners/me/learning-path/curriculum/active`).flush(null, { status: 404, statusText: 'Not Found' });
     http.expectOne(`${environment.apiUrl}/assessments/history`).flush([{
       assessmentId: 12,
       targetJobId: 1,
@@ -249,10 +256,47 @@ describe('DashboardComponent', () => {
     expect(skills[0].textContent).toContain('Review orchestration.');
   });
 
+  it('shows recommendations from the active curriculum and retries path errors', () => {
+    const fixture = TestBed.createComponent(DashboardComponent);
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    const pathUrl = `${environment.apiUrl}/learners/me/learning-path/curriculum/active`;
+    http.expectOne(pathUrl).flush(null, { status: 503, statusText: 'Unavailable' });
+    flushNoActiveSession(http);
+    http.expectOne(`${environment.apiUrl}/users/me`).flush({
+      id: 42, email: 'candidate@engineering.org', fullName: 'Candidate User',
+      role: 'LEARNER', targetJobId: null,
+    });
+    fixture.detectChanges();
+    const dashboard = fixture.nativeElement as HTMLElement;
+    expect(dashboard.textContent).toContain('Learning path could not be loaded.');
+    fixture.componentInstance.retryCurriculum();
+    http.expectOne(pathUrl).flush({
+      curriculumId: 7, targetJobId: 1, targetJobTitle: 'DevOps Engineer',
+      generatedAt: '2026-12-08T09:14:22Z', recommendationSource: 'ML_MODEL',
+      modelStatus: 'ONLINE', modelVersion: 'v1',
+      completedMilestones: 0, totalMilestones: 1, progressPercentage: 0,
+      milestones: [{
+        milestoneId: 32, order: 1, resourceId: 9, title: 'Kubernetes for Absolute Beginners',
+        provider: 'Udemy', resourceUrl: 'https://example.org/course', accessBadge: 'FREE',
+        estimatedHours: 6, difficulty: 'BEGINNER', targetSkillId: 5,
+        targetSkillName: 'Container Orchestration', observedLevel: null, targetLevel: 3,
+        completed: false, completedAt: null,
+      }],
+    });
+    fixture.detectChanges();
+    expect(dashboard.textContent).toContain('Active path for DevOps Engineer');
+    expect(dashboard.textContent).toContain('This path belongs to a different target profession.');
+    expect(dashboard.textContent).toContain('Kubernetes for Absolute Beginners');
+    expect(dashboard.textContent).toContain('Container Orchestration');
+    expect(dashboard.querySelector('a[href="/learning-path"]')).not.toBeNull();
+  });
+
   it('allows starting an assessment and retrying when history fails', () => {
     const fixture = TestBed.createComponent(DashboardComponent);
     fixture.detectChanges();
     const http = TestBed.inject(HttpTestingController);
+    http.expectOne(`${environment.apiUrl}/learners/me/learning-path/curriculum/active`).flush(null, { status: 404, statusText: 'Not Found' });
     http.expectOne(`${environment.apiUrl}/assessments/history`).flush(null, {
       status: 503, statusText: 'Service Unavailable',
     });

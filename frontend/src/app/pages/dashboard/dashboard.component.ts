@@ -11,6 +11,8 @@ import { UserResponse } from '../../features/auth/data-access/auth.models';
 import { AuthSessionService } from '../../features/auth/data-access/auth-session.service';
 import { AssessmentSessionApiService } from '../../shared/data-access/assessment-session-api.service';
 import { AssessmentResultsApiService } from '../../shared/data-access/assessment-results-api.service';
+import { LearningCurriculumApiService } from '../../shared/data-access/learning-curriculum-api.service';
+import { LearningCurriculum } from '../../shared/domain/learning-curriculum.models';
 import { ActiveAssessmentSessionResponse } from '../../shared/domain/assessment-session.models';
 import { AssessmentResultResponse, SkillScore } from '../../shared/domain/assessment-results.models';
 import { CompetencyResultRowComponent } from '../../shared/domain/competency-result-row/competency-result-row.component';
@@ -42,6 +44,12 @@ export type AssessmentHistoryState =
   | { status: 'ready'; latest: AssessmentResultResponse | null }
   | { status: 'error' };
 
+export type CurriculumState =
+  | { status: 'loading' }
+  | { status: 'empty' }
+  | { status: 'ready'; curriculum: LearningCurriculum }
+  | { status: 'error' };
+
 @Component({
   selector: 'app-dashboard',
   standalone: true,
@@ -54,10 +62,32 @@ export class DashboardComponent {
   private readonly frameworkApi = inject(FrameworkApiService);
   private readonly assessmentApi = inject(AssessmentSessionApiService);
   private readonly resultsApi = inject(AssessmentResultsApiService);
+  private readonly curriculumApi = inject(LearningCurriculumApiService);
   private readonly session = inject(AuthSessionService);
   private readonly refreshProfile = new Subject<void>();
   private readonly refreshActiveAssessment = new Subject<void>();
   private readonly refreshHistory = new Subject<void>();
+  private readonly refreshCurriculum = new Subject<void>();
+
+  readonly curriculumState = toSignal(
+    this.refreshCurriculum.pipe(
+      startWith(undefined),
+      switchMap(() => {
+        if (this.session.role() !== 'LEARNER') {
+          return of<CurriculumState>({ status: 'empty' });
+        }
+        return this.curriculumApi.getActive().pipe(
+          map((curriculum): CurriculumState => ({ status: 'ready', curriculum })),
+          catchError((error: unknown) => of<CurriculumState>(
+            error instanceof HttpErrorResponse && error.status === 404
+              ? { status: 'empty' }
+              : { status: 'error' }
+          ))
+        );
+      })
+    ),
+    { initialValue: { status: 'loading' } as CurriculumState }
+  );
 
   readonly historyState = toSignal(
     this.refreshHistory.pipe(
@@ -178,5 +208,9 @@ export class DashboardComponent {
 
   retryHistory(): void {
     this.refreshHistory.next();
+  }
+
+  retryCurriculum(): void {
+    this.refreshCurriculum.next();
   }
 }
