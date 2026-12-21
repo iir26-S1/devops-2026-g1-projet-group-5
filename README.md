@@ -98,6 +98,9 @@ La commande `down` arrête les conteneurs sans supprimer le volume PostgreSQL.
 En cas de problème, vérifier les ports, le secret dans `.env`, l'état des services
 avec `docker compose ps` et les journaux avec `docker compose logs`.
 
+Le [rapport de validation Compose](docs/deployment/compose-validation.md) décrit
+les vérifications effectuées, la persistance et les limites du test.
+
 ## Tests et qualité
 
 GitHub Actions exécute les contrôles des composants modifiés pour les push sur
