@@ -12,7 +12,7 @@ import { AuthSessionService } from '../../features/auth/data-access/auth-session
 import { AssessmentSessionApiService } from '../../shared/data-access/assessment-session-api.service';
 import { AssessmentResultsApiService } from '../../shared/data-access/assessment-results-api.service';
 import { LearningCurriculumApiService } from '../../shared/data-access/learning-curriculum-api.service';
-import { LearningCurriculum } from '../../shared/domain/learning-curriculum.models';
+import { CurriculumMilestone, LearningCurriculum } from '../../shared/domain/learning-curriculum.models';
 import { ActiveAssessmentSessionResponse } from '../../shared/domain/assessment-session.models';
 import { AssessmentResultResponse, SkillScore } from '../../shared/domain/assessment-results.models';
 import { CompetencyResultRowComponent } from '../../shared/domain/competency-result-row/competency-result-row.component';
@@ -88,6 +88,16 @@ export class DashboardComponent {
     ),
     { initialValue: { status: 'loading' } as CurriculumState }
   );
+
+  readonly upcomingMilestones = computed<readonly CurriculumMilestone[]>(() => {
+    const path = this.curriculumState();
+    if (path.status !== 'ready') {
+      return [];
+    }
+    return path.curriculum.milestones
+      .filter((milestone) => !milestone.completed)
+      .sort((a, b) => a.order - b.order || a.milestoneId - b.milestoneId);
+  });
 
   readonly historyState = toSignal(
     this.refreshHistory.pipe(

@@ -67,14 +67,22 @@
             @if (user.targetJobId !== path.curriculum.targetJobId) {
               <p class="mb-3 text-sm text-surface-600">This path belongs to a different target profession.</p>
             }
-            <h3 class="m-0 text-base font-semibold text-surface-900">Recommended resources</h3>
-            <ul class="mb-4 mt-2 divide-y divide-surface-200 pl-0 list-none">
-              @for (resource of path.curriculum.milestones; track resource.milestoneId) {
-                <li class="py-2 text-sm text-surface-700">
-                  <span class="font-medium">{{ resource.title }}</span> · {{ resource.provider }} · {{ resource.targetSkillName }}
-                </li>
-              }
-            </ul>
+            <h3 class="m-0 text-base font-semibold text-surface-900">Active modules and upcoming milestones</h3>
+            @if (upcomingMilestones().length) {
+              <ol class="mb-4 mt-2 divide-y divide-surface-200 pl-0 list-none">
+                @for (resource of upcomingMilestones(); track resource.milestoneId; let first = $first) {
+                  <li class="flex flex-wrap items-center justify-between gap-2 py-3 text-sm text-surface-700">
+                    <div>
+                      <p class="m-0 font-medium text-surface-900">{{ resource.title }}</p>
+                      <p class="m-0 mt-1 text-surface-600">{{ resource.targetSkillName }} · {{ resource.provider }} · {{ resource.estimatedHours }} hours</p>
+                    </div>
+                    <p-tag [value]="first ? 'Next milestone' : 'Upcoming'" severity="secondary"></p-tag>
+                  </li>
+                }
+              </ol>
+            } @else {
+              <p class="mb-4 mt-2 text-sm text-surface-600">All milestones in this path are completed.</p>
+            }
             <a routerLink="/learning-path" class="no-underline">
               <p-button label="View learning path" size="small" severity="secondary" [outlined]="true"></p-button>
             </a>

@@ -271,18 +271,24 @@ describe('DashboardComponent', () => {
     const dashboard = fixture.nativeElement as HTMLElement;
     expect(dashboard.textContent).toContain('Learning path could not be loaded.');
     fixture.componentInstance.retryCurriculum();
+    const milestone = {
+      milestoneId: 32, order: 2, resourceId: 9, title: 'Kubernetes for Absolute Beginners',
+      provider: 'Udemy', resourceUrl: 'https://example.org/course', accessBadge: 'FREE',
+      estimatedHours: 6, difficulty: 'BEGINNER', targetSkillId: 5,
+      targetSkillName: 'Container Orchestration', observedLevel: null, targetLevel: 3,
+      completed: false, completedAt: null,
+    };
     http.expectOne(pathUrl).flush({
       curriculumId: 7, targetJobId: 1, targetJobTitle: 'DevOps Engineer',
       generatedAt: '2026-12-08T09:14:22Z', recommendationSource: 'ML_MODEL',
       modelStatus: 'ONLINE', modelVersion: 'v1',
-      completedMilestones: 0, totalMilestones: 1, progressPercentage: 0,
-      milestones: [{
-        milestoneId: 32, order: 1, resourceId: 9, title: 'Kubernetes for Absolute Beginners',
-        provider: 'Udemy', resourceUrl: 'https://example.org/course', accessBadge: 'FREE',
-        estimatedHours: 6, difficulty: 'BEGINNER', targetSkillId: 5,
-        targetSkillName: 'Container Orchestration', observedLevel: null, targetLevel: 3,
-        completed: false, completedAt: null,
-      }],
+      completedMilestones: 1, totalMilestones: 3, progressPercentage: 33,
+      milestones: [
+        milestone,
+        { ...milestone, milestoneId: 31, order: 1, title: 'Docker fundamentals' },
+        { ...milestone, milestoneId: 33, order: 3, title: 'Linux basics',
+          completed: true, completedAt: '2026-12-15T10:00:00Z' },
+      ],
     });
     fixture.detectChanges();
     expect(dashboard.textContent).toContain('Active path for DevOps Engineer');
@@ -290,6 +296,12 @@ describe('DashboardComponent', () => {
     expect(dashboard.textContent).toContain('Kubernetes for Absolute Beginners');
     expect(dashboard.textContent).toContain('Container Orchestration');
     expect(dashboard.querySelector('a[href="/learning-path"]')).not.toBeNull();
+    const modules = Array.from(dashboard.querySelectorAll('ol li'));
+    expect(modules.length).toBe(2);
+    expect(modules[0].textContent).toContain('Docker fundamentals');
+    expect(modules[0].textContent).toContain('Next milestone');
+    expect(modules[1].textContent).toContain('Kubernetes for Absolute Beginners');
+    expect(dashboard.textContent).not.toContain('Linux basics');
   });
 
   it('allows starting an assessment and retrying when history fails', () => {
