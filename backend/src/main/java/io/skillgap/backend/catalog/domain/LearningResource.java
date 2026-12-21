@@ -32,6 +32,9 @@ public class LearningResource {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(unique = true)
+    private String catalogCourseId;
+
     @Column(nullable = false, length = 200)
     private String title;
 
