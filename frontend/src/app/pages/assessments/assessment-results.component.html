@@ -125,6 +125,33 @@
         </div>
       </section>
 
+      <section aria-labelledby="history-comparison-heading" class="border-y border-surface-200 py-5 flex flex-col gap-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 id="history-comparison-heading" class="text-lg font-semibold text-surface-900 m-0">Progress over time</h2>
+            <p class="text-sm text-surface-600 mt-1 mb-0">Compare competency levels with an earlier assessment.</p>
+          </div>
+          @if (history().length > 0) {
+            <label class="flex flex-col gap-1 text-xs text-surface-600">
+              Earlier assessment
+              <select class="border border-surface-300 bg-surface-0 text-surface-900 rounded-sm px-3 py-2" [value]="comparisonId()" (change)="selectComparison($any($event.target).value)">
+                @for (report of history(); track report.assessmentId) {
+                  <option [value]="report.assessmentId">{{ report.targetJobTitle }} · {{ report.completedAt | date:'mediumDate' }}</option>
+                }
+              </select>
+            </label>
+          }
+        </div>
+        @if (history().length === 0) {
+          <p class="text-sm text-surface-600 m-0">This is your first completed assessment. Future assessments will appear here for comparison.</p>
+        } @else {
+          <div class="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+            <span>Readiness: {{ comparisonReport()?.overallReadinessIndex | percent:'1.0-0' }} → {{ result.overallReadinessIndex | percent:'1.0-0' }}</span>
+            <span>Competency progress is matched by skill and shown below.</span>
+          </div>
+        }
+      </section>
+
       @if (result.provenance; as provenance) {
         <section
           aria-label="Recommendation provenance"
@@ -173,6 +200,15 @@
                 [targetLevel]="skill.targetLevel"
                 [rationale]="skill.rationale">
               </app-competency-result-row>
+              @if (comparisonReport(); as previous) {
+                @if (deltaFor(skill.skillId); as delta) {
+                  <p class="text-xs font-medium m-0 pb-3" [class.text-green-700]="delta > 0" [class.text-surface-600]="delta <= 0">
+                    {{ delta > 0 ? 'Improved' : delta < 0 ? 'Declined' : 'No level change' }}: {{ delta > 0 ? '+' : '' }}{{ delta }} level{{ delta === 1 || delta === -1 ? '' : 's' }} since assessment #{{ previous.assessmentId }}
+                  </p>
+                } @else {
+                  <p class="text-xs text-surface-500 m-0 pb-3">No matching competency in the earlier assessment.</p>
+                }
+              }
             }
           </div>
         }
