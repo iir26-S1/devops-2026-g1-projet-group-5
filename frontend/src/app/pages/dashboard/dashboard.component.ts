@@ -21,6 +21,7 @@ import { FrameworkApiService } from '../../shared/data-access/framework-api.serv
 import { JobDetail } from '../../shared/domain/framework.models';
 import { EmptyStateComponent } from '../../shared/ui/empty-state/empty-state.component';
 import { ErrorStateComponent } from '../../shared/ui/error-state/error-state.component';
+import { SkillRadarComponent } from './skill-radar.component';
 
 export type TargetProfessionState =
   | { status: 'none' }
@@ -55,7 +56,7 @@ export type CurriculumState =
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [RouterLink, Button, ButtonDirective, Tag, ProgressBar, PercentPipe, CompetencyResultRowComponent, EmptyStateComponent, ErrorStateComponent],
+  imports: [RouterLink, Button, ButtonDirective, Tag, ProgressBar, PercentPipe, CompetencyResultRowComponent, EmptyStateComponent, ErrorStateComponent, SkillRadarComponent],
   templateUrl: './dashboard.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

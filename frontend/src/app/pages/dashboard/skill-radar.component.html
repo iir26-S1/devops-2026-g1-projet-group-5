@@ -1,0 +1,46 @@
+<section class="border-b border-surface-200 py-6" aria-labelledby="skill-radar-heading">
+  <h2 id="skill-radar-heading" class="m-0 text-lg font-semibold text-surface-900">Skill profile radar</h2>
+  <p class="mb-4 mt-1 text-sm text-surface-600">Latest assessment compared with the assessed profession. Levels range from L1 to L5.</p>
+  @if (skills().length >= 3) {
+    <div class="grid items-center gap-5 sm:grid-cols-[minmax(0,20rem)_1fr]">
+      <div>
+        <div class="mb-2 flex flex-wrap gap-4 text-xs text-surface-600">
+          <span class="flex items-center gap-2"><span class="w-5 border-t-2 border-dashed border-surface-500"></span>Target</span>
+          <span class="flex items-center gap-2"><span class="w-5 border-t-2 [border-color:var(--p-primary-color)]"></span>Observed</span>
+        </div>
+        <svg viewBox="0 0 240 240" class="block w-full max-w-xs text-surface-300" aria-hidden="true">
+          @for (ring of rings(); track $index) {
+            <polygon [attr.points]="ring" fill="none" stroke="currentColor" stroke-width="1" />
+          }
+          @for (axis of axes(); track axis.number) {
+            <line x1="120" y1="120" [attr.x2]="axis.endX" [attr.y2]="axis.endY" stroke="currentColor" stroke-dasharray="2 2" />
+            <text [attr.x]="axis.labelX" [attr.y]="axis.labelY" text-anchor="middle" dominant-baseline="central" class="fill-surface-700 text-[11px] font-semibold">{{ axis.number }}</text>
+          }
+          <polygon [attr.points]="targetPoints()" fill="none" class="text-surface-500" stroke="currentColor" stroke-width="1.8" stroke-dasharray="4 3" />
+          <polygon [attr.points]="observedPoints()" fill="var(--p-primary-color)" fill-opacity="0.15" stroke="var(--p-primary-color)" stroke-width="2" />
+          @for (axis of axes(); track axis.number) {
+            <circle [attr.cx]="axis.observedX" [attr.cy]="axis.observedY" r="2.5" fill="var(--p-primary-color)" />
+          }
+        </svg>
+      </div>
+      <ol class="m-0 list-none divide-y divide-surface-200 p-0">
+        @for (axis of axes(); track axis.number) {
+          <li class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 py-2 text-sm">
+            <span class="min-w-0 break-words font-medium text-surface-900">{{ axis.number }}. {{ axis.skill.skillName }}</span>
+            <span class="text-surface-600">Observed L{{ axis.skill.currentLevel }} · Target L{{ axis.skill.targetLevel }}</span>
+          </li>
+        }
+      </ol>
+    </div>
+  } @else {
+    <ul class="m-0 list-none divide-y divide-surface-200 p-0">
+      @for (skill of skills(); track skill.skillId) {
+        <li class="flex flex-wrap justify-between gap-2 py-2 text-sm">
+          <span class="break-words font-medium text-surface-900">{{ skill.skillName }}</span>
+          <span class="text-surface-600">Observed L{{ skill.currentLevel }} · Target L{{ skill.targetLevel }}</span>
+        </li>
+      }
+    </ul>
+    <p class="mb-0 mt-2 text-sm text-surface-600">The radar requires at least three assessed skills.</p>
+  }
+</section>

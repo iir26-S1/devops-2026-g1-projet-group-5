@@ -38,6 +38,9 @@
             <a pButton [routerLink]="['/assessments', report.assessmentId, 'results']" class="no-underline" label="View assessment report" severity="secondary" size="small" [outlined]="true"></a>
           </div>
         </section>
+        @if (report.skillScores.length) {
+          <app-skill-radar [skills]="report.skillScores"></app-skill-radar>
+        }
         <section class="border-b border-surface-200 py-6" aria-labelledby="priority-skills-heading">
           <h2 id="priority-skills-heading" class="m-0 text-lg font-semibold text-surface-900">Priority skills</h2>
           @if (prioritySkills().length) {
