@@ -113,7 +113,7 @@ resource "azurerm_federated_identity_credential" "staging_power" {
   user_assigned_identity_id = azurerm_user_assigned_identity.staging_power.id
   issuer                    = "https://token.actions.githubusercontent.com"
   audience                  = ["api://AzureADTokenExchange"]
-  subject                   = "repo:iir26-S1/devops-2026-g1-projet-group-5:ref:refs/heads/main"
+  subject                   = "repo:iir26-S1@338206866/devops-2026-g1-projet-group-5@1437237254:ref:refs/heads/main"
 }
 
 resource "azurerm_role_definition" "staging_power" {
@@ -145,5 +145,5 @@ resource "azurerm_federated_identity_credential" "staging_deploy" {
   user_assigned_identity_id = azurerm_user_assigned_identity.staging_power.id
   issuer                    = "https://token.actions.githubusercontent.com"
   audience                  = ["api://AzureADTokenExchange"]
-  subject                   = "repo:iir26-S1/devops-2026-g1-projet-group-5:environment:staging"
+  subject                   = "repo:iir26-S1@338206866/devops-2026-g1-projet-group-5@1437237254:environment:staging"
 }

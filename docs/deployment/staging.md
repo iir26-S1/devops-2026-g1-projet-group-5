@@ -54,6 +54,11 @@ Terraform creates an Azure identity scoped to VM power operations. Set repositor
 
 Both workflows must be merged into `main` before their automatic and manual triggers are available. The staging VM was deallocated after initial validation. Check its current power state before use and deallocate it when it is not needed to avoid ongoing VM compute charges; storage and the static public IP may still be billed. The workflow reports VM power state, while deployment separately checks workload readiness. If the CI runner is offline, use Azure CLI or the Azure portal to start or deallocate the staging VM.
 
+The repository uses GitHub's immutable OIDC subjects. The Azure credentials
+include the GitHub owner and repository IDs for both the `main` branch and the
+`staging` environment. For a different repository, read its subject prefix from
+`gh api repos/OWNER/REPO/actions/oidc/customization/sub` before provisioning.
+
 ## Validation status
 
 On 2026-12-21, Terraform provisioned the staging VM and its restricted CI power identity in the Azure for Students subscription. A subsequent Terraform plan reported no changes. K3s v1.35.12+k3s1 was installed, all five deployments became ready, and PostgreSQL's local-path volume was bound.
