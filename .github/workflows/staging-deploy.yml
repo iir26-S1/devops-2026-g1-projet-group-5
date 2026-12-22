@@ -61,16 +61,21 @@ jobs:
           set -euo pipefail
           if [[ "$EVENT_NAME" == workflow_run ]]; then sha="$RUN_SHA"; else sha="$MANUAL_SHA"; fi
           [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
-          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          api="$GITHUB_API_URL/repos/$GITHUB_REPOSITORY"
+          github_get() {
+            curl --fail --silent --show-error --max-time 30 \
+              --header "Authorization: Bearer $GH_TOKEN" "$@"
+          }
+          head=$(github_get "$api/commits/main" | python3 -c 'import json, sys; print(json.load(sys.stdin)["sha"])')
           if [[ "$sha" != "$head" ]]; then
             echo '::notice::Skipping an outdated CI run.'
             echo 'deploy=false' >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          successful=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs" \
-            -f head_sha="$sha" -f event=push -f status=success \
-            --jq '[.workflow_runs[] | select(.head_branch == "main")] | length')
-          if (( successful < 1 )); then
+          runs=$(github_get --get "$api/actions/workflows/ci.yml/runs" \
+            --data-urlencode "head_sha=$sha" --data-urlencode 'branch=main' \
+            --data-urlencode 'event=push' --data-urlencode 'status=success')
+          if ! python3 -c 'import json, sys; sys.exit(not json.load(sys.stdin)["workflow_runs"])' <<< "$runs"; then
             echo 'No successful main push CI run exists for this commit.' >&2
             exit 1
           fi

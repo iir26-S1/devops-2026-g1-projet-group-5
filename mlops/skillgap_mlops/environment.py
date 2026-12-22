@@ -26,6 +26,8 @@ def collect_environment_metadata(repository_root: Path | None = None) -> dict[st
     environment: dict[str, str] = {"env.python": platform.python_version()}
     for distribution, key in _TRACKED_DISTRIBUTIONS.items():
         version = _distribution_version(distribution)
+        if distribution == "mlflow" and version is None:
+            version = _distribution_version("mlflow-skinny")
         if version is not None:
             environment[f"env.{key}"] = version
 

@@ -50,4 +50,8 @@ jobs:
         if: inputs.action == 'start'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh workflow run staging-deploy.yml --ref main --repo "$GITHUB_REPOSITORY"
+        run: |
+          curl --fail --silent --show-error --max-time 30 --output /dev/null \
+            --header "Authorization: Bearer $GH_TOKEN" \
+            --json '{"ref":"main"}' \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/workflows/staging-deploy.yml/dispatches"

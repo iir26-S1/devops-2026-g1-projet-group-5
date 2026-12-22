@@ -48,6 +48,11 @@ conda activate skillgap-mlops
 pip install -r mlops/requirements.txt
 ```
 
+For CLI-only work, use `mlops/requirements-ci.txt`. It includes the MLflow client
+and SQLite dependencies used by both CI jobs. The full install above includes
+the web UI and pulls Pillow through matplotlib. The Pillow fix for
+CVE-2026-137940 was unpublished when this dependency split was made.
+
 ## 2. Environment variables
 
 | Variable | Required | Purpose |
