@@ -1,0 +1,49 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: ml-service
+spec:
+  selector:
+    app: ml-service
+  ports:
+    - port: 8000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ml-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ml-service
+  template:
+    metadata:
+      labels:
+        app: ml-service
+    spec:
+      imagePullSecrets:
+        - name: ghcr-pull
+      containers:
+        - name: ml-service
+          image: ghcr.io/iir26-s1/skillgap-ml-service
+          ports:
+            - containerPort: 8000
+          env:
+            - { name: REDIS_URL, value: "redis://redis:6379/0" }
+            - { name: CATALOG_PATH, value: "/datasets/enriched_catalog.csv" }
+            - { name: MODEL_ONNX_PATH, value: "/app/model.onnx" }
+          startupProbe:
+            httpGet: { path: /api/v1/health, port: 8000 }
+            failureThreshold: 30
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /api/v1/health, port: 8000 }
+            periodSeconds: 20
+          readinessProbe:
+            httpGet: { path: /api/v1/health, port: 8000 }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 1Gi }

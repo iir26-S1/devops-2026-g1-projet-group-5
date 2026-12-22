@@ -100,6 +100,8 @@ avec `docker compose ps` et les journaux avec `docker compose logs`.
 
 Le [rapport de validation Compose](docs/deployment/compose-validation.md) décrit
 les vérifications effectuées, la persistance et les limites du test.
+Le [guide de staging Azure](docs/deployment/staging.md) décrit le déploiement
+Kubernetes et les commandes de démarrage et d’arrêt.
 
 ## Tests et qualité
 

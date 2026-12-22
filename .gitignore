@@ -63,3 +63,12 @@ postman/
 .vscode/settings.json
 skills-lock.json
 backend/.mvn/wrapper/mavenrc_pre.cmd
+
+# Terraform state and local settings
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.example.tfvars
+crash.log
+*.tfplan

@@ -1,0 +1,53 @@
+name: Staging power
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: Start or deallocate the staging VM
+        required: true
+        type: choice
+        options:
+          - start
+          - stop
+
+permissions:
+  actions: write
+  contents: read
+  id-token: write
+
+concurrency:
+  group: staging-control
+  cancel-in-progress: false
+
+jobs:
+  power:
+    if: github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, Linux, X64, group5-azure]
+    timeout-minutes: 20
+    steps:
+      - name: Sign in to Azure
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.STAGING_AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Change VM power state
+        env:
+          STAGING_ACTION: ${{ inputs.action }}
+        run: |
+          set -euo pipefail
+          resource_group=rg-skillgap-staging
+          vm_name=vm-skillgap-staging
+          case "$STAGING_ACTION" in
+            start) az vm start --resource-group "$resource_group" --name "$vm_name" ;;
+            stop) az vm deallocate --resource-group "$resource_group" --name "$vm_name" ;;
+            *) echo "Unsupported action" >&2; exit 1 ;;
+          esac
+          az vm get-instance-view --resource-group "$resource_group" --name "$vm_name" \
+            --query "instanceView.statuses[?starts_with(code, 'PowerState/')].displayStatus" -o tsv
+      - name: Request deployment after start
+        if: inputs.action == 'start'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run staging-deploy.yml --ref main --repo "$GITHUB_REPOSITORY"

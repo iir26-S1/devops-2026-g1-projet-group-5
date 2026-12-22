@@ -1,0 +1,5 @@
+subscription_id = "00000000-0000-0000-0000-000000000000"
+location        = "denmarkeast"
+admin_cidr      = "192.0.2.1/32"
+ci_runner_cidr  = "192.0.2.2/32"
+ssh_public_key  = "ssh-ed25519 REPLACE_WITH_YOUR_PUBLIC_KEY"
