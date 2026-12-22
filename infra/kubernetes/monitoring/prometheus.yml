@@ -1,0 +1,30 @@
+global:
+  scrape_interval: 15s
+  scrape_timeout: 10s
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: [127.0.0.1:9090]
+  - job_name: kube-state-metrics
+    static_configs:
+      - targets: [kube-state-metrics:8080]
+  - job_name: staging-http
+    metrics_path: /probe
+    params:
+      module: [http]
+    static_configs:
+      - targets: [http://frontend/]
+        labels: { service: frontend }
+      - targets: [http://frontend/api/v1/health]
+        labels: { service: frontend-api-proxy }
+      - targets: [http://backend:8080/api/v1/health]
+        labels: { service: backend }
+      - targets: [http://ml-service:8000/api/v1/health]
+        labels: { service: ml-service }
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: 127.0.0.1:9115

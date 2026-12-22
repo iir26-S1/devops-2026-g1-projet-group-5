@@ -413,4 +413,6 @@ jobs:
         with:
           version: v1.35.0
       - name: Render staging manifests
-        run: kubectl kustomize infra/kubernetes/staging >/dev/null
+        run: |
+          kubectl kustomize infra/kubernetes/staging >/dev/null
+          kubectl kustomize infra/kubernetes/monitoring >/dev/null
