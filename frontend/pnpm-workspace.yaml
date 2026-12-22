@@ -20,3 +20,5 @@ auditConfig:
     - CVE-2026-69151
     - CVE-2026-101896
     - CVE-2026-111752
+overrides:
+  '@angular/cdk>parse5': 8.1.1
